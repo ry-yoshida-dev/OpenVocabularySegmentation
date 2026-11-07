@@ -16,6 +16,7 @@ from open_vocabulary_segmentation import (
     Device,
     ImageSize,
     MaskLogits,
+    ObjectAppearance,
     ObjectPrompt,
     ObjectTracker,
     ObjectTrackerSettings,
@@ -162,6 +163,11 @@ def test_offline_session_rejects_invalid_requests() -> None:
     )
     with pytest.raises(ValueError, match="take binary masks"):
         session.prompt_object(0, 0, ObjectPrompt(mask=logits))
+    appearance: ObjectAppearance = ObjectAppearance(
+        embedding=np.ones(2, dtype=np.float32), backend=PromptableBackend.SAM2, weights_path="w"
+    )
+    with pytest.raises(ValueError, match="take no appearance"):
+        session.prompt_object(0, 0, ObjectPrompt.from_coordinates(positive_points=[(1, 1)], appearance=appearance))
     with pytest.raises(ValueError, match="inside the 20x10 image"):
         session.prompt_object(0, 0, ObjectPrompt.from_coordinates(positive_points=[(25, 1)]))
     with pytest.raises(ValueError, match="offline session"):

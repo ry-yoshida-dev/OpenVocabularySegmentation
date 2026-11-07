@@ -18,7 +18,7 @@ class TrackingSession(ABC):
 
     Objects are identified by non-negative integers chosen by the caller. A prompt on a frame adds a new object or
     corrects an existing one on that frame, replacing what was prompted for it there before. Prompts are points
-    and/or a box, or a binary mask alone; mask logits of image segmenters are rejected.
+    and/or a box, or a binary mask alone; mask logits and appearances of image segmenters are rejected.
 
     An offline session (``ObjectTracker.start_session``) knows every frame: prompt objects on any frames with
     ``prompt_objects``, then ``propagate`` them. A streaming session (``ObjectTracker.start_stream``) receives frames
@@ -317,6 +317,8 @@ class TrackingSession(ABC):
         for object_id, prompt in prompts.items():
             if object_id < 0:
                 raise ValueError(f"object identifiers must not be negative. got {object_id}")
+            if prompt.appearance is not None:
+                raise ValueError("video trackers take no appearance; appearances only guide image segmenters.")
             match prompt.mask:
                 case None:
                     pass

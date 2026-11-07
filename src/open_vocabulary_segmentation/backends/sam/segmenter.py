@@ -64,6 +64,8 @@ class SamPromptableSegmenter(MaskDecoderSegmenter):
             input_boxes=tensors.boxes,
             input_masks=tensors.masks,
             multimask_output=is_multimask,
+            attention_similarity=tensors.attention_similarity,
+            target_embedding=tensors.target_embedding,
         )
         mask_logits: torch.Tensor = outputs.pred_masks
         iou_scores: torch.Tensor = outputs.iou_scores

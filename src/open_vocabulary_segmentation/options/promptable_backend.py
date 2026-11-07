@@ -59,7 +59,7 @@ class PromptableBackend(StrEnum):
         Returns
         -------
         frozenset[PromptElement]
-            Points, boxes and masks for the SAM families, boxes for Florence-2.
+            Points, boxes, masks and appearances for the SAM families, boxes for Florence-2.
         """
         match self:
             case PromptableBackend.SAM | PromptableBackend.SAM2 | PromptableBackend.SAM3 | PromptableBackend.EDGETAM:

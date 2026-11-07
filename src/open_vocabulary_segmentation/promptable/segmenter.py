@@ -2,10 +2,14 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterator, Sequence
 from typing import ClassVar
 
+import numpy as np
+from image_container import BinaryImage
+from open_vocabulary_detector import ImageSize
 from PIL import Image
 
+from ..array_types import BoolArray
 from ..image import ImageInput, RgbImage
-from ..object_prompt import MaskLogits, ObjectPrompt
+from ..object_prompt import MaskLogits, ObjectAppearance, ObjectPrompt
 from ..options import MaskOutput, PromptableBackend, PromptElement
 from ..result import ObjectSegmentationResult
 from .encoded_image import EncodedImage
@@ -20,7 +24,11 @@ class PromptableSegmenter(ABC):
     An image is encoded once (``encode``), then prompted any number of times; ``segment`` also accepts raw images
     and encodes them on the fly. Prompts are validated against the image and the backend before any computation:
     unsupported prompt elements, coordinates off the image, binary masks of another size and mask logits of another
-    checkpoint or image are rejected.
+    checkpoint or image are rejected, as are appearances of another checkpoint.
+
+    Backends supporting ``PromptElement.APPEARANCE`` segment an object shown once on a reference image in other
+    images (PerSAM): ``learn_appearance`` turns the reference mask into an ``ObjectAppearance``, ``locate`` turns it
+    into a prompt on another image, and the appearance guides the decoder wherever a prompt carries it.
 
     Attributes
     ----------
@@ -93,6 +101,78 @@ class PromptableSegmenter(ABC):
             mini_batch: Sequence[ImageInput] = images[start : start + self.settings.batch_size]
             encodings.extend(self._encode_mini_batch([RgbImage.from_input(image) for image in mini_batch]))
         return encodings
+
+    def learn_appearance(self, reference: PromptableInput, mask: BinaryImage) -> ObjectAppearance:
+        """
+        Learn the appearance of the object a mask covers on a reference image.
+
+        Parameters
+        ----------
+        reference : PromptableInput
+            Raw reference image, or an encoding of this segmenter to skip the image encoder.
+        mask : BinaryImage
+            Mask of the object on the reference image.
+
+        Raises
+        ------
+        ValueError
+            If the backend does not support appearances, the encoding is from another segmenter, or the mask does
+            not cover the image or is empty.
+
+        Returns
+        -------
+        ObjectAppearance
+            Appearance valid for this segmenter on any image.
+        """
+        self._require_appearance_support()
+        reference_input: EncodedImage | Image.Image
+        image_size: ImageSize
+        if isinstance(reference, EncodedImage):
+            reference_input = reference
+            image_size = reference.image_size
+        else:
+            reference_input = RgbImage.from_input(reference)
+            image_size = ImageSize.from_image(reference_input)
+        mask_value: BoolArray = np.asarray(mask.value, dtype=np.bool_)
+        if mask_value.shape != (image_size.height, image_size.width):
+            raise ValueError(f"mask must have shape ({image_size.height}, {image_size.width}). got {mask_value.shape}")
+        if not bool(mask_value.any()):
+            raise ValueError("the reference mask is empty.")
+        return self._learn_appearance(self._encodings_of([reference_input])[0], mask_value)
+
+    def locate(self, image: PromptableInput, appearances: Sequence[ObjectAppearance]) -> list[ObjectPrompt]:
+        """
+        Build the prompt of every appearance on an image: PerSAM's location prior and target guidance.
+
+        Each prompt has a positive point where the image is most similar to the appearance, a negative point where
+        it is least similar, and the appearance itself, which guides the decoder. Refining the resulting masks with
+        their logits (``ObjectSegmentation.refine``) is PerSAM's cascaded post-refinement. The object is assumed to
+        be on the image; low ``score`` values of the segmentation hint that it is not.
+
+        Parameters
+        ----------
+        image : PromptableInput
+            Raw image, or an encoding of this segmenter; pass the encoding to ``segment`` as well to encode once.
+        appearances : Sequence[ObjectAppearance]
+            Appearances learned by this segmenter.
+
+        Raises
+        ------
+        ValueError
+            If the backend does not support appearances, the encoding is from another segmenter, or an appearance
+            comes from another checkpoint.
+
+        Returns
+        -------
+        list[ObjectPrompt]
+            One prompt per appearance, in input order.
+        """
+        self._require_appearance_support()
+        for appearance in appearances:
+            self._validate_appearance(appearance)
+        if not appearances:
+            return []
+        return self._locate(self._encodings_of([image])[0], appearances)
 
     def segment(
         self,
@@ -206,6 +286,62 @@ class PromptableSegmenter(ABC):
             Masks in prompt order.
         """
 
+    def _learn_appearance(self, encoding: EncodedImage, mask: BoolArray) -> ObjectAppearance:
+        """
+        Learn the appearance under a validated mask; backends supporting appearances override it.
+
+        Parameters
+        ----------
+        encoding : EncodedImage
+            Encoding of the reference image by this segmenter.
+        mask : BoolArray
+            Non-empty mask of the reference image, shape (H, W).
+
+        Raises
+        ------
+        NotImplementedError
+            If the backend declares appearance support without implementing it.
+
+        Returns
+        -------
+        ObjectAppearance
+            Appearance of the masked object.
+        """
+        raise NotImplementedError(f"{type(self).__name__} does not learn appearances.")
+
+    def _locate(self, encoding: EncodedImage, appearances: Sequence[ObjectAppearance]) -> list[ObjectPrompt]:
+        """
+        Build the prompts of validated appearances; backends supporting appearances override it.
+
+        Parameters
+        ----------
+        encoding : EncodedImage
+            Encoding of the image by this segmenter.
+        appearances : Sequence[ObjectAppearance]
+            At least one appearance of this segmenter.
+
+        Raises
+        ------
+        NotImplementedError
+            If the backend declares appearance support without implementing it.
+
+        Returns
+        -------
+        list[ObjectPrompt]
+            One prompt per appearance.
+        """
+        raise NotImplementedError(f"{type(self).__name__} does not locate appearances.")
+
+    def _require_appearance_support(self) -> None:
+        if PromptElement.APPEARANCE not in self.supported_prompt_elements:
+            raise ValueError(f"{type(self).__name__} does not support appearance prompts.")
+
+    def _validate_appearance(self, appearance: ObjectAppearance) -> None:
+        if not appearance.is_compatible_with(self.BACKEND, self.settings.weights_path):
+            raise ValueError(
+                f"appearances must come from this segmenter: got {appearance.backend} {appearance.weights_path}."
+            )
+
     def _encodings_of(self, images: Sequence[PromptableInput]) -> list[EncodedImage]:
         for image in images:
             if isinstance(image, EncodedImage):
@@ -235,6 +371,8 @@ class PromptableSegmenter(ABC):
                 raise ValueError(
                     f"{self.BACKEND} cannot segment from a mask alone; add points or a box to the mask prompt."
                 )
+            if prompt.appearance is not None:
+                self._validate_appearance(prompt.appearance)
 
     def _validate_prompts(self, encoding: EncodedImage, prompts: Sequence[ObjectPrompt]) -> None:
         for prompt in prompts:

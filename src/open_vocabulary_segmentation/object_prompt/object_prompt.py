@@ -10,17 +10,20 @@ from ..array_types import BoolArray, FloatArray
 from ..options import PromptElement
 from .mask_logits import MaskLogits
 from .mask_prompt import MaskPrompt
+from .object_appearance import ObjectAppearance
 
 
 @dataclass(frozen=True, eq=False)
 class ObjectPrompt:
     """
-    Points, box and mask telling a promptable model which single object to segment.
+    Points, box, mask and appearance telling a promptable model which single object to segment.
 
     Coordinates are absolute pixels of the image being segmented. Positive points lie on the object, negative points
     on what must be excluded; any combination of points, one box and one mask is accepted, as long as something
     marks the object (positive points, a box or a mask). A mask is either a binary mask of the image or the
-    ``MaskLogits`` of a previous prediction, the way SAM refines a mask click by click.
+    ``MaskLogits`` of a previous prediction, the way SAM refines a mask click by click. An ``ObjectAppearance``
+    learned from a reference image additionally guides the decoder towards that object (PerSAM); it does not mark
+    a location by itself.
 
     Attributes
     ----------
@@ -32,6 +35,8 @@ class ObjectPrompt:
         Box around the object in any ``Box2DFormat`` of ``geometry``.
     mask : MaskPrompt | None
         Binary mask of the image (``BinaryImage``) or logits of a previous prediction (``MaskLogits``).
+    appearance : ObjectAppearance | None
+        Appearance of the object learned from a reference image.
 
     Raises
     ------
@@ -43,6 +48,7 @@ class ObjectPrompt:
     negative_points: Points2D | None = None
     box: Box2D | None = None
     mask: MaskPrompt | None = None
+    appearance: ObjectAppearance | None = None
 
     def __post_init__(self) -> None:
         if self.positive_points is None and self.box is None and self.mask is None:
@@ -71,6 +77,7 @@ class ObjectPrompt:
         negative_points: Sequence[tuple[float, float]] = (),
         box_xyxy: tuple[float, float, float, float] | None = None,
         mask: MaskPrompt | None = None,
+        appearance: ObjectAppearance | None = None,
     ) -> "ObjectPrompt":
         """
         Build a prompt from plain coordinates, e.g. clicks of a user interface.
@@ -85,6 +92,8 @@ class ObjectPrompt:
             Box as ``(x_min, y_min, x_max, y_max)``.
         mask : MaskPrompt | None, optional
             Binary mask or logits of a previous prediction.
+        appearance : ObjectAppearance | None, optional
+            Appearance of the object learned from a reference image.
 
         Returns
         -------
@@ -100,6 +109,7 @@ class ObjectPrompt:
                 else Box2D.register(value=np.array(box_xyxy, dtype=np.float64), box2d_format=Box2DFormat.XYXY)
             ),
             mask=mask,
+            appearance=appearance,
         )
 
     @property
@@ -110,7 +120,7 @@ class ObjectPrompt:
         Returns
         -------
         frozenset[PromptElement]
-            ``POINT`` if any point is given, ``BOX`` and ``MASK`` if given.
+            ``POINT`` if any point is given, ``BOX``, ``MASK`` and ``APPEARANCE`` if given.
         """
         elements: set[PromptElement] = set()
         if self.point_count:
@@ -119,6 +129,8 @@ class ObjectPrompt:
             elements.add(PromptElement.BOX)
         if self.mask is not None:
             elements.add(PromptElement.MASK)
+        if self.appearance is not None:
+            elements.add(PromptElement.APPEARANCE)
         return frozenset(elements)
 
     @property
@@ -242,7 +254,7 @@ class ObjectPrompt:
         Returns
         -------
         ObjectPrompt
-            Prompt with the points of both, the box and the mask of this prompt.
+            Prompt with the points of both and the box, mask and appearance of this prompt.
         """
         return replace(
             self,
@@ -262,7 +274,7 @@ class ObjectPrompt:
         Returns
         -------
         ObjectPrompt
-            Prompt with the points and box of this prompt and ``mask``.
+            Prompt with the points, box and appearance of this prompt and ``mask``.
         """
         return replace(self, mask=mask)
 

@@ -16,11 +16,14 @@ class PromptSignature:
         Whether the prompt has a box.
     is_mask_given : bool
         Whether the prompt has a mask.
+    is_appearance_given : bool
+        Whether the prompt has an appearance.
     """
 
     point_count: int
     is_box_given: bool
     is_mask_given: bool
+    is_appearance_given: bool
 
     @classmethod
     def of(cls, prompt: ObjectPrompt) -> "PromptSignature":
@@ -35,10 +38,13 @@ class PromptSignature:
         Returns
         -------
         PromptSignature
-            Point count and presence of box and mask.
+            Point count and presence of box, mask and appearance.
         """
         return cls(
-            point_count=prompt.point_count, is_box_given=prompt.box is not None, is_mask_given=prompt.mask is not None
+            point_count=prompt.point_count,
+            is_box_given=prompt.box is not None,
+            is_mask_given=prompt.mask is not None,
+            is_appearance_given=prompt.appearance is not None,
         )
 
     @property

@@ -100,9 +100,8 @@ class ModelFrame:
         """
         Turn a binary mask of the image into low-resolution mask logits in the model input frame.
 
-        The mask is resized like the image, padded like the image and downsampled to the mask prompt resolution;
-        inside pixels map to ``+MASK_PROMPT_LOGIT``, outside pixels to ``-MASK_PROMPT_LOGIT``, with a smooth
-        transition along the boundary.
+        Inside pixels of the ``to_mask_coverage`` grid map to ``+MASK_PROMPT_LOGIT``, outside pixels to
+        ``-MASK_PROMPT_LOGIT``, with a smooth transition along the boundary.
 
         Parameters
         ----------
@@ -121,6 +120,33 @@ class ModelFrame:
         Float32Array
             Mask logits, shape (mask_input_size, mask_input_size).
         """
+        coverage: Float32Array = self.to_mask_coverage(mask, mask_input_size)
+        return ((coverage * 2.0 - 1.0) * self.MASK_PROMPT_LOGIT).astype(np.float32)
+
+    def to_mask_coverage(self, mask: BoolArray, grid_size: int) -> Float32Array:
+        """
+        Fraction of every cell of a square grid over the model input that a binary mask of the image covers.
+
+        The mask is resized like the image, padded like the image and downsampled to the grid with antialiasing, so
+        the boundary is smoothed over neighboring cells while the covered area is kept.
+
+        Parameters
+        ----------
+        mask : BoolArray
+            Mask of the source image, shape (H, W).
+        grid_size : int
+            Side of the grid, e.g. the mask prompt or the image embedding.
+
+        Raises
+        ------
+        ValueError
+            If the mask does not cover the source image.
+
+        Returns
+        -------
+        Float32Array
+            Coverage in ``[0, 1]``, shape (grid_size, grid_size).
+        """
         if mask.shape != (self.image_size.height, self.image_size.width):
             raise ValueError(
                 f"mask must have shape ({self.image_size.height}, {self.image_size.width}). got {mask.shape}"
@@ -137,7 +163,6 @@ class ModelFrame:
             resized, (0, self.input_size - self.resized_size.width, 0, self.input_size - self.resized_size.height)
         )
         downsampled: torch.Tensor = functional.interpolate(
-            padded, size=(mask_input_size, mask_input_size), mode="bilinear", align_corners=False, antialias=True
+            padded, size=(grid_size, grid_size), mode="bilinear", align_corners=False, antialias=True
         )
-        logits: torch.Tensor = (downsampled[0, 0].clamp(0.0, 1.0) * 2.0 - 1.0) * self.MASK_PROMPT_LOGIT
-        return logits.numpy().astype(np.float32)
+        return downsampled[0, 0].clamp(0.0, 1.0).numpy().astype(np.float32)

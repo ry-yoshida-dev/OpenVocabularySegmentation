@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 from geometry import Box2DFormat, Boxes2D
 from huggingface_hub import try_to_load_from_cache
+from image_container import BinaryImage
 from PIL import Image, ImageDraw
 
 from open_vocabulary_segmentation import (
@@ -17,6 +18,7 @@ from open_vocabulary_segmentation import (
     ImageExemplars,
     MaskGenerationOptions,
     MaskGenerationResult,
+    ObjectAppearance,
     ObjectPrompt,
     ObjectSegmentationResult,
     ObjectTrackerSettings,
@@ -167,6 +169,37 @@ def test_promptable_model_segments_points_boxes_and_refinements(backend: Prompta
         assert iou(mask, circle_mask()) >= MIN_IOU
     refined: ObjectSegmentationResult = segmenter.segment(encoding, [result[0].refine()])
     assert iou(refined.masks[0], circle_mask()) >= MIN_IOU
+
+
+@pytest.mark.parametrize(
+    ("backend", "weights_path", "is_distractor_drawn"),
+    [
+        (PromptableBackend.SAM, "facebook/sam-vit-base", False),
+        (PromptableBackend.SAM2, "facebook/sam2.1-hiera-tiny", True),
+        (PromptableBackend.SAM3, GATED_SAM3_WEIGHTS, True),
+        (PromptableBackend.EDGETAM, EDGETAM_WEIGHTS, True),
+    ],
+)
+def test_appearance_finds_the_reference_object_on_another_image(
+    backend: PromptableBackend, weights_path: str, is_distractor_drawn: bool
+) -> None:
+    skip_if_gated(weights_path)
+    segmenter: PromptableSegmenter = PromptableSegmenterSettings(
+        backend=backend, weights_path=weights_path, device=Device.CPU
+    ).build()
+    appearance: ObjectAppearance = segmenter.learn_appearance(build_circle_image(), BinaryImage(value=circle_mask()))
+    target: Image.Image = Image.new("RGB", (400, 300), (255, 255, 255))
+    if is_distractor_drawn:
+        ImageDraw.Draw(target).rectangle((30, 40, 150, 160), fill=(30, 60, 220))
+    ImageDraw.Draw(target).ellipse((230, 120, 350, 240), fill=(220, 30, 30))
+    rows, columns = np.mgrid[:300, :400]
+    target_mask: BoolArray = ((columns - 290) / 60) ** 2 + ((rows - 180) / 60) ** 2 <= 1.0
+    encoding = segmenter.encode(target)
+    prompts: list[ObjectPrompt] = segmenter.locate(encoding, [appearance])
+    result: ObjectSegmentationResult = segmenter.segment(encoding, prompts)
+    assert iou(result.masks[0], target_mask) >= MIN_IOU
+    refined: ObjectSegmentationResult = segmenter.segment(encoding, [result[0].refine()])
+    assert iou(refined.masks[0], target_mask) >= MIN_IOU
 
 
 def test_florence2_segments_boxes() -> None:

@@ -9,18 +9,26 @@ from open_vocabulary_segmentation import (
     ImageSize,
     MaskLogits,
     MaskOutput,
+    ObjectAppearance,
     ObjectPrompt,
     Precision,
     PromptableBackend,
     PromptElement,
 )
 from open_vocabulary_segmentation.array_types import BoolArray, Float32Array
-from open_vocabulary_segmentation.backends.mask_decoder import DecodedMasks, PointLabel, PromptSignature, PromptTensors
+from open_vocabulary_segmentation.backends.mask_decoder import (
+    AppearanceGuidance,
+    DecodedMasks,
+    PointLabel,
+    PromptSignature,
+    PromptTensors,
+)
 from open_vocabulary_segmentation.promptable import ModelFrame
 from open_vocabulary_segmentation.runtime import TorchRuntime
 
 IMAGE_SIZE: ImageSize = ImageSize(width=40, height=20)
 RUNTIME: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
+IMAGE_EMBEDDING: torch.Tensor = torch.ones(1, 2, 2, 2)
 
 
 def test_from_coordinates_builds_points_and_box() -> None:
@@ -135,24 +143,27 @@ def test_prompt_tensors_layout() -> None:
         ObjectPrompt.from_coordinates(positive_points=[(10, 10)], negative_points=[(20, 5)], box_xyxy=(0, 0, 40, 20)),
         ObjectPrompt.from_coordinates(positive_points=[(5, 5)], negative_points=[(6, 6)], box_xyxy=(0, 0, 20, 10)),
     ]
-    tensors: PromptTensors = PromptTensors.build(prompts, frame, 4, RUNTIME)
+    tensors: PromptTensors = PromptTensors.build(prompts, frame, 4, RUNTIME, IMAGE_EMBEDDING)
     assert tensors.points is not None and tensors.labels is not None and tensors.boxes is not None
     assert tuple(tensors.points.shape) == (1, 2, 2, 2)
     assert tensors.labels[0, 0].tolist() == [PointLabel.POSITIVE, PointLabel.NEGATIVE]
     assert tensors.boxes[0, 1].tolist() == pytest.approx([0, 0, 8, 4])
     assert tensors.masks is None
+    assert tensors.attention_similarity is None and tensors.target_embedding is None
     mask_only: PromptTensors = PromptTensors.build(
-        [ObjectPrompt(mask=BinaryImage(value=np.ones((20, 40), dtype=np.bool_)))], frame, 4, RUNTIME
+        [ObjectPrompt(mask=BinaryImage(value=np.ones((20, 40), dtype=np.bool_)))], frame, 4, RUNTIME, IMAGE_EMBEDDING
     )
     assert mask_only.points is not None and mask_only.labels is not None and mask_only.masks is not None
     assert mask_only.labels.tolist() == [[[PointLabel.NOT_A_POINT]]]
     assert tuple(mask_only.masks.shape) == (1, 1, 4, 4)
     box_only: PromptTensors = PromptTensors.build(
-        [ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], frame, 4, RUNTIME
+        [ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], frame, 4, RUNTIME, IMAGE_EMBEDDING
     )
     assert box_only.points is None
     with pytest.raises(ValueError, match="share one signature"):
-        PromptTensors.build([prompts[0], ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], frame, 4, RUNTIME)
+        PromptTensors.build(
+            [prompts[0], ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], frame, 4, RUNTIME, IMAGE_EMBEDDING
+        )
 
 
 def test_decoded_masks_keep_the_best_candidate() -> None:
@@ -175,3 +186,77 @@ def test_mask_output_chooses_the_head() -> None:
     assert MaskOutput.BEST_OF_MULTIPLE.is_multimask(is_ambiguous=False)
     assert MaskOutput.ALL_CANDIDATES.is_every_candidate_kept
     assert not MaskOutput.BEST_OF_MULTIPLE.is_every_candidate_kept
+
+
+def build_appearance(embedding: list[float]) -> ObjectAppearance:
+    return ObjectAppearance(
+        embedding=np.array(embedding, dtype=np.float32), backend=PromptableBackend.SAM2, weights_path="stub"
+    )
+
+
+def test_appearances_are_validated_and_kept_by_refinements() -> None:
+    with pytest.raises(ValueError, match="shape"):
+        ObjectAppearance(embedding=np.zeros((2, 2), dtype=np.float32), backend=PromptableBackend.SAM, weights_path="a")
+    with pytest.raises(ValueError, match="finite"):
+        build_appearance([np.nan, 1.0])
+    appearance: ObjectAppearance = build_appearance([1.0, 0.0])
+    assert appearance.is_compatible_with(PromptableBackend.SAM2, "stub")
+    assert not appearance.is_compatible_with(PromptableBackend.SAM2, "other")
+    assert not appearance.is_compatible_with(PromptableBackend.SAM, "stub")
+    prompt: ObjectPrompt = ObjectPrompt.from_coordinates(positive_points=[(1, 1)], appearance=appearance)
+    assert prompt.elements == frozenset({PromptElement.POINT, PromptElement.APPEARANCE})
+    assert prompt.is_ambiguous
+    refined: ObjectPrompt = prompt.with_points(negative_points=Points2D(value=np.array([[2.0, 2.0]])))
+    assert refined.appearance is appearance
+    assert refined.with_mask(None).appearance is appearance
+    assert PromptSignature.of(prompt).is_appearance_given
+    assert not PromptSignature.of(ObjectPrompt.from_coordinates(positive_points=[(1, 1)])).is_appearance_given
+    with pytest.raises(ValueError, match="positive points, a box or a mask"):
+        ObjectPrompt(appearance=appearance)
+
+
+def test_appearance_guidance_follows_persam() -> None:
+    image_embedding: torch.Tensor = torch.zeros(1, 2, 2, 2)
+    image_embedding[0, 0] = torch.tensor([[1.0, 1.0], [0.0, 0.0]])
+    image_embedding[0, 1] = torch.tensor([[0.0, 1.0], [1.0, 0.0]])
+    guidance: AppearanceGuidance = AppearanceGuidance.build(
+        [build_appearance([2.0, 0.0]), build_appearance([0.0, 1.0])], image_embedding
+    )
+    half: float = float(np.sqrt(0.5))
+    assert guidance.similarity[0].flatten().tolist() == pytest.approx([1.0, half, 0.0, 0.0])
+    assert guidance.similarity[1].flatten().tolist() == pytest.approx([0.0, half, 1.0, 0.0])
+    attention_similarity: torch.Tensor = guidance.attention_similarity
+    assert tuple(attention_similarity.shape) == (2, 1, 1, 4)
+    flat: torch.Tensor = guidance.similarity[0].flatten()
+    expected: torch.Tensor = ((flat - flat.mean()) / flat.std()).sigmoid()
+    assert attention_similarity[0, 0, 0].tolist() == pytest.approx(expected.tolist())
+    assert guidance.target_embedding.tolist() == [[[[2.0, 0.0]], [[0.0, 1.0]]]]
+    with pytest.raises(ValueError, match="2 channels"):
+        AppearanceGuidance.build([build_appearance([1.0, 0.0, 0.0])], image_embedding)
+    with pytest.raises(ValueError, match="at least one appearance"):
+        AppearanceGuidance.build([], image_embedding)
+
+
+def test_prompt_tensors_carry_the_guidance_of_appearances() -> None:
+    frame: ModelFrame = ModelFrame(image_size=IMAGE_SIZE, resized_size=ImageSize(width=16, height=16), input_size=16)
+    prompts: list[ObjectPrompt] = [
+        ObjectPrompt.from_coordinates(positive_points=[(1, 1)], appearance=build_appearance([1.0, 0.0])),
+        ObjectPrompt.from_coordinates(positive_points=[(2, 2)], appearance=build_appearance([0.0, 1.0])),
+    ]
+    tensors: PromptTensors = PromptTensors.build(prompts, frame, 8, RUNTIME, IMAGE_EMBEDDING)
+    assert tensors.attention_similarity is not None and tensors.target_embedding is not None
+    assert tuple(tensors.attention_similarity.shape) == (2, 1, 1, 4)
+    assert tuple(tensors.target_embedding.shape) == (1, 2, 1, 2)
+
+
+def test_mask_coverage_keeps_the_covered_area() -> None:
+    frame: ModelFrame = ModelFrame(image_size=IMAGE_SIZE, resized_size=ImageSize(width=16, height=8), input_size=16)
+    mask: BoolArray = np.zeros((20, 40), dtype=np.bool_)
+    mask[:, :20] = True
+    coverage: Float32Array = frame.to_mask_coverage(mask, 2)
+    assert float(coverage.sum()) == pytest.approx(1.0)
+    assert int(coverage.argmax()) == 0
+    assert bool(((coverage >= 0.0) & (coverage <= 1.0)).all())
+    assert frame.to_mask_logits(mask, 2).flatten().tolist() == pytest.approx(
+        (coverage.flatten() * 20.0 - 10.0).tolist()
+    )

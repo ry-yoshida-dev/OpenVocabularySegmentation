@@ -4,16 +4,19 @@ from typing import ClassVar
 
 import numpy as np
 import torch
+from geometry import Points2D
 from open_vocabulary_detector import ImageSize
 from PIL import Image
+from torch.nn import functional
 
-from ...array_types import BoolArray, FloatArray
-from ...object_prompt import MaskLogits, ObjectPrompt
+from ...array_types import BoolArray, Float32Array, FloatArray, IntArray
+from ...object_prompt import MaskLogits, ObjectAppearance, ObjectPrompt
 from ...options import MaskOutput
 from ...promptable import EncodedImage, ModelFrame, PromptableSegmenter, PromptableSegmenterSettings
 from ...result import ObjectSegmentationResult
 from ...runtime import TorchRuntime
 from ..checkpoint_config import CheckpointConfig
+from .appearance_guidance import AppearanceGuidance
 from .decoded_masks import DecodedMasks
 from .preprocessed_images import PreprocessedImages
 from .prompt_mask import PromptMask
@@ -35,6 +38,12 @@ class MaskDecoderSegmenter(PromptableSegmenter):
     The mask prompt and the low-resolution logits are ``MASK_TO_EMBEDDING_RATIO`` times the side of the main image
     embedding (256 for SAM and SAM 2, 288 for SAM 3). Subclasses provide the model-specific steps through
     ``_preprocess``, ``_embed``, ``_decode`` and ``_upscale``; the main embedding must be the last feature tensor.
+
+    Appearances follow PerSAM: an appearance is the main embedding of the reference image averaged under the
+    reference mask, weighted by the fraction of each embedding cell the mask covers; ``locate`` places the positive
+    and negative points at the pixel centers of the highest and lowest cosine similarity upscaled to the image like
+    mask logits. Prompts with appearances bias the decoder's token-to-image attention by the standardized
+    similarity and add the appearance to the prompt tokens (``AppearanceGuidance``).
     """
 
     MASK_THRESHOLD: ClassVar[float] = 0.0
@@ -165,6 +174,7 @@ class MaskDecoderSegmenter(PromptableSegmenter):
                     encoding.frame,
                     self._mask_input_size_of(encoding),
                     self._runtime,
+                    encoding.features[-1],
                 )
                 with torch.inference_mode():
                     decoded: DecodedMasks = self._decode(encoding.features, tensors, is_multimask)
@@ -184,6 +194,47 @@ class MaskDecoderSegmenter(PromptableSegmenter):
             mask_logits=tuple(prompt_mask.mask_logits for prompt_mask in prompt_masks),
             image_size=image_size,
         )
+
+    def _learn_appearance(self, encoding: EncodedImage, mask: BoolArray) -> ObjectAppearance:
+        image_embedding: torch.Tensor = encoding.features[-1][0].float().cpu()
+        coverage: Float32Array = encoding.frame.to_mask_coverage(mask, int(image_embedding.shape[-1]))
+        weights: torch.Tensor = torch.from_numpy(coverage).flatten()
+        embedding: torch.Tensor = image_embedding.flatten(1) @ weights / weights.sum()
+        return ObjectAppearance(
+            embedding=embedding.numpy().astype(np.float32),
+            backend=self.BACKEND,
+            weights_path=self.settings.weights_path,
+        )
+
+    def _locate(self, encoding: EncodedImage, appearances: Sequence[ObjectAppearance]) -> list[ObjectPrompt]:
+        guidance: AppearanceGuidance = AppearanceGuidance.build(appearances, encoding.features[-1])
+        mask_input_size: int = self._mask_input_size_of(encoding)
+        width: int = encoding.image_size.width
+        prompts: list[ObjectPrompt] = []
+        for start in range(0, len(appearances), self.UPSCALE_CHUNK_SIZE):
+            similarity: torch.Tensor = functional.interpolate(
+                guidance.similarity[start : start + self.UPSCALE_CHUNK_SIZE, None].cpu(),
+                size=(mask_input_size, mask_input_size),
+                mode="bilinear",
+                align_corners=False,
+            )[:, 0]
+            upscaled: torch.Tensor = self._upscale(similarity, encoding.frame).flatten(1)
+            highest_indices: IntArray = upscaled.argmax(dim=1).numpy()
+            lowest_indices: IntArray = upscaled.argmin(dim=1).numpy()
+            for offset in range(len(highest_indices)):
+                prompts.append(
+                    ObjectPrompt(
+                        positive_points=self._pixel_center_of(int(highest_indices[offset]), width),
+                        negative_points=self._pixel_center_of(int(lowest_indices[offset]), width),
+                        appearance=appearances[start + offset],
+                    )
+                )
+        return prompts
+
+    @staticmethod
+    def _pixel_center_of(flat_index: int, width: int) -> Points2D:
+        row, column = divmod(flat_index, width)
+        return Points2D(value=np.array([[column + 0.5, row + 0.5]], dtype=np.float64))
 
     def _prompt_masks_of(
         self, decoded: DecodedMasks, prompt_indices: Sequence[int], encoding: EncodedImage

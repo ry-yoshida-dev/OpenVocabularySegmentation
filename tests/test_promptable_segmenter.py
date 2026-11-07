@@ -17,9 +17,11 @@ from open_vocabulary_segmentation import (
     ImageSize,
     MaskLogits,
     MaskOutput,
+    ObjectAppearance,
     ObjectPrompt,
     ObjectSegmentationResult,
     PromptableBackend,
+    PromptElement,
 )
 from open_vocabulary_segmentation.array_types import BoolArray
 
@@ -188,3 +190,45 @@ def test_settings_and_checkpoint_are_checked(monkeypatch: pytest.MonkeyPatch) ->
         StubPromptableSegmenter(build_promptable_settings(PromptableBackend.SAM))
     with pytest.raises(ValueError, match="decode_batch_size"):
         build_promptable_settings(decode_batch_size=0)
+
+
+def test_appearances_are_learned_under_the_mask_and_located_on_other_images(
+    segmenter: StubPromptableSegmenter,
+) -> None:
+    reference: EncodedImage = segmenter.encode(build_image())
+    appearance: ObjectAppearance = segmenter.learn_appearance(reference, BinaryImage(value=box_mask(24, 0, 32, 32)))
+    assert segmenter.embedded_batch_sizes == [1]
+    assert appearance.embedding[0] == pytest.approx(1.0)
+    assert appearance.embedding[1] > 2.5
+    assert appearance.is_compatible_with(PromptableBackend.SAM2, "stub")
+    target: Image.Image = Image.new("RGB", (64, 48))
+    prompts: list[ObjectPrompt] = segmenter.locate(target, [appearance, appearance])
+    assert len(prompts) == 2
+    for prompt in prompts:
+        assert prompt.appearance is appearance
+        assert prompt.positive_points is not None and prompt.negative_points is not None
+        assert float(prompt.positive_points.value[0][0]) >= 48.0
+        assert float(prompt.negative_points.value[0][0]) < 16.0
+    result: ObjectSegmentationResult = segmenter.segment(target, prompts)
+    assert len(result) == 2
+    guided = segmenter.decoded_tensors[-1]
+    assert guided.attention_similarity is not None and guided.target_embedding is not None
+    assert tuple(guided.attention_similarity.shape) == (2, 1, 1, 16)
+    assert guided.target_embedding[0, 0, 0].tolist() == pytest.approx(appearance.embedding.tolist())
+    assert segmenter.locate(target, []) == []
+
+
+def test_appearance_inputs_are_validated(segmenter: StubPromptableSegmenter) -> None:
+    with pytest.raises(ValueError, match="reference mask is empty"):
+        segmenter.learn_appearance(build_image(), BinaryImage(value=box_mask(0, 0, 0, 0)))
+    with pytest.raises(ValueError, match="mask must have shape"):
+        segmenter.learn_appearance(build_image(), BinaryImage(value=np.ones((4, 4), dtype=np.bool_)))
+    foreign: ObjectAppearance = ObjectAppearance(
+        embedding=np.ones(2, dtype=np.float32), backend=PromptableBackend.SAM2, weights_path="other"
+    )
+    with pytest.raises(ValueError, match="appearances must come from this segmenter"):
+        segmenter.locate(build_image(), [foreign])
+    with pytest.raises(ValueError, match="appearances must come from this segmenter"):
+        segmenter.segment(build_image(), [ObjectPrompt.from_coordinates(positive_points=[(4, 4)], appearance=foreign)])
+    assert segmenter.embedded_batch_sizes == []
+    assert PromptElement.APPEARANCE not in PromptableBackend.FLORENCE2.supported_prompt_elements

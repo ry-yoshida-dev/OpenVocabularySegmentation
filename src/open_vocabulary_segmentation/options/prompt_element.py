@@ -13,8 +13,12 @@ class PromptElement(StrEnum):
         Box around the object.
     MASK : str
         Rough mask of the object, either a binary mask or the mask logits of a previous prediction.
+    APPEARANCE : str
+        Appearance of the object learned from a reference image (``ObjectAppearance``), guiding the decoder towards
+        it (PerSAM).
     """
 
     POINT = "point"
     BOX = "box"
     MASK = "mask"
+    APPEARANCE = "appearance"

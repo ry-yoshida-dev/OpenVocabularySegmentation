@@ -49,7 +49,8 @@ class StubPromptableSegmenter(MaskDecoderSegmenter):
     Mask decoder that paints boxes and 3x3 squares around positive points into its logits, so masks are predictable.
 
     The image is stretched over a 16x16 input; the low-resolution logits are the 16x16 input frame itself. With the
-    three-mask head the candidates get the scores of ``CANDIDATE_SCORES``.
+    three-mask head the candidates get the scores of ``CANDIDATE_SCORES``. The 4x4 embedding has a constant channel
+    and a channel rising from left to right, so appearances learned on the right resemble the right edge most.
     """
 
     BACKEND: ClassVar[PromptableBackend] = PromptableBackend.SAM2
@@ -59,6 +60,7 @@ class StubPromptableSegmenter(MaskDecoderSegmenter):
         self.embedded_batch_sizes: list[int] = []
         self.decoded_prompt_counts: list[int] = []
         self.multimask_flags: list[bool] = []
+        self.decoded_tensors: list[PromptTensors] = []
 
     def _preprocess(self, images: Sequence[Image.Image]) -> PreprocessedImages:
         original_sizes: torch.Tensor = torch.tensor([[image.height, image.width] for image in images])
@@ -66,12 +68,15 @@ class StubPromptableSegmenter(MaskDecoderSegmenter):
 
     def _embed(self, pixel_values: torch.Tensor) -> list[tuple[torch.Tensor, ...]]:
         self.embedded_batch_sizes.append(int(pixel_values.shape[0]))
-        return [(torch.zeros(1, 2, EMBEDDING_SIZE, EMBEDDING_SIZE),) for _ in range(pixel_values.shape[0])]
+        embedding: torch.Tensor = torch.ones(1, 2, EMBEDDING_SIZE, EMBEDDING_SIZE)
+        embedding[0, 1] = torch.arange(EMBEDDING_SIZE, dtype=torch.float32)[None, :]
+        return [(embedding.clone(),) for _ in range(pixel_values.shape[0])]
 
     def _decode(self, features: tuple[torch.Tensor, ...], tensors: PromptTensors, is_multimask: bool) -> DecodedMasks:
         prompt_count: int = self._prompt_count(tensors)
         self.decoded_prompt_counts.append(prompt_count)
         self.multimask_flags.append(is_multimask)
+        self.decoded_tensors.append(tensors)
         logits: torch.Tensor = torch.full((prompt_count, INPUT_SIZE, INPUT_SIZE), -INSIDE_LOGIT)
         if tensors.masks is not None:
             logits = functional.interpolate(tensors.masks.float(), size=(INPUT_SIZE, INPUT_SIZE))[:, 0].clone()

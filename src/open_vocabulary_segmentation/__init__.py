@@ -15,7 +15,7 @@ from open_vocabulary_detector import (
 from .exemplars import BoxExemplars, ImageExemplars
 from .generation import AutomaticMaskGenerator, MaskGenerationOptions, MaskGeneratorSettings
 from .image import ImageInput
-from .object_prompt import MaskLogits, MaskPrompt, ObjectPrompt
+from .object_prompt import MaskLogits, MaskPrompt, ObjectAppearance, ObjectPrompt
 from .options import (
     MaskOutput,
     Precision,
@@ -77,6 +77,7 @@ __all__ = [
     "MaskOutput",
     "MaskOverlayRenderer",
     "MaskPrompt",
+    "ObjectAppearance",
     "ObjectPrompt",
     "ObjectSegmentation",
     "ObjectSegmentationResult",
