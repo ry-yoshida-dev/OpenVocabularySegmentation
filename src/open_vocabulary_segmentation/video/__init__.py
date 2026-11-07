@@ -6,7 +6,14 @@ from .concept_tracking import (
     ConceptTrackingSession,
     TrackedSegmentation,
 )
-from .object_tracking import ObjectTracker, ObjectTrackerSettings, TrackedFrame, TrackedObject, TrackingSession
+from .object_tracking import (
+    ObjectTracker,
+    ObjectTrackerSettings,
+    ObjectTrackingParameters,
+    TrackedFrame,
+    TrackedObject,
+    TrackingSession,
+)
 
 __all__ = [
     "ConceptFrame",
@@ -16,6 +23,7 @@ __all__ = [
     "ConceptTrackingSession",
     "ObjectTracker",
     "ObjectTrackerSettings",
+    "ObjectTrackingParameters",
     "TrackedFrame",
     "TrackedObject",
     "TrackedSegmentation",

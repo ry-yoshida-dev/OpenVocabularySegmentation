@@ -6,3 +6,9 @@ object_tracker:
   is_frame_storage_on_device: false
   is_tracking_state_on_device: false
   stream_conditioning_frame_limit: 8
+  parameters:
+    is_multimask_enabled: null
+    is_multimask_used_on_tracking: null
+    multimask_minimum_point_count: null
+    multimask_maximum_point_count: null
+    attended_conditioning_frame_count: null

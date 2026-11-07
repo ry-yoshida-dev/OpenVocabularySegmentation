@@ -6,6 +6,7 @@ from open_vocabulary_detector import Device, ImageSize
 from PIL import Image
 from transformers import (
     EdgeTamVideoModel,
+    PreTrainedConfig,
     Sam2VideoModel,
     Sam2VideoProcessor,
     Sam3TrackerVideoModel,
@@ -14,7 +15,7 @@ from transformers import (
 
 from ...options import TrackerBackend
 from ...runtime import TorchRuntime
-from ...video.object_tracking import ObjectTracker, ObjectTrackerSettings, TrackingSession
+from ...video.object_tracking import ObjectTracker, ObjectTrackerSettings, ObjectTrackingParameters, TrackingSession
 from ..checkpoint_config import CheckpointConfig
 from .model_types import MemoryInferenceSession, MemoryTrackerModel, MemoryTrackerProcessor
 from .session import MemoryTrackingSession
@@ -26,24 +27,29 @@ class MemoryObjectTracker(ObjectTracker):
     (``Sam3TrackerVideoModel``) and EdgeTAM (``EdgeTamVideoModel``).
 
     The SAM 2 and EdgeTAM checkpoints are video checkpoints driven by the SAM 2 video processor; the SAM 3 tracker
-    loads from the SAM 3 checkpoint (``sam3_video``), whose detector weights it ignores.
+    loads from the SAM 3 checkpoint (``sam3_video``), whose detector weights it ignores. ``ObjectTrackingParameters``
+    override the mask head and memory selection in the configuration of the loaded model, which the model reads on
+    every frame; a point count range left empty by mixing an override with the checkpoint value is rejected.
     """
+
+    ALL_CONDITIONING_FRAMES: ClassVar[int] = -1
 
     BACKENDS: ClassVar[frozenset[TrackerBackend]] = frozenset(TrackerBackend)
 
     def __init__(self, settings: ObjectTrackerSettings) -> None:
         """
-        Check the checkpoint, then load the processor and model.
+        Check the checkpoint, then load the processor and model and apply the parameter overrides.
 
         Parameters
         ----------
         settings : ObjectTrackerSettings
-            Backend, checkpoint, device and precision.
+            Backend, checkpoint, device, precision and parameter overrides.
 
         Raises
         ------
         ValueError
-            If the checkpoint is not one of the backend's model types.
+            If the checkpoint is not one of the backend's model types, or the multimask point count range of the
+            overrides and the checkpoint is empty.
         """
         super().__init__(settings)
         CheckpointConfig.require_model_type(settings.weights_path, settings.backend.model_types)
@@ -61,6 +67,27 @@ class MemoryObjectTracker(ObjectTracker):
                 self._model = EdgeTamVideoModel.from_pretrained(settings.weights_path)
                 self._processor = Sam2VideoProcessor.from_pretrained(settings.weights_path)
         self._runtime.prepare_model(self._model)
+        self._apply(settings.parameters)
+
+    def _apply(self, parameters: ObjectTrackingParameters) -> None:
+        config: PreTrainedConfig = self._model.config
+        if parameters.is_multimask_enabled is not None:
+            config.multimask_output_in_sam = parameters.is_multimask_enabled
+        if parameters.is_multimask_used_on_tracking is not None:
+            config.multimask_output_for_tracking = parameters.is_multimask_used_on_tracking
+        if parameters.multimask_minimum_point_count is not None:
+            config.multimask_min_pt_num = parameters.multimask_minimum_point_count
+        if parameters.multimask_maximum_point_count is not None:
+            config.multimask_max_pt_num = parameters.multimask_maximum_point_count
+        if parameters.attended_conditioning_frame_count is not None:
+            config.max_cond_frame_num = parameters.attended_conditioning_frame_count or self.ALL_CONDITIONING_FRAMES
+        minimum_point_count: int = int(config.multimask_min_pt_num)
+        maximum_point_count: int = int(config.multimask_max_pt_num)
+        if minimum_point_count > maximum_point_count:
+            raise ValueError(
+                f"the multimask point count range [{minimum_point_count}, {maximum_point_count}] is empty; override "
+                + "multimask_minimum_point_count and multimask_maximum_point_count together."
+            )
 
     def _start_offline(self, frames: Sequence[Image.Image]) -> TrackingSession:
         frame_device: torch.device = self._device_of(self.settings.is_frame_storage_on_device)

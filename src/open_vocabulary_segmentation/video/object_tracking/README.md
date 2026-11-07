@@ -17,6 +17,8 @@ already tracked condition later propagations.
   the footprint stays bounded even when the stream is prompted again and again.
 
 Each `TrackedFrame` holds the mask and the presence probability of every object; occluded objects have empty masks.
+`ObjectTrackingParameters` override when the three-mask head resolves ambiguous prompts and how many prompted frames
+each frame attends to.
 
 ## Components
 
@@ -24,7 +26,8 @@ Each `TrackedFrame` holds the mask and the presence probability of every object;
 | --------- | ----------- |
 | [tracker.py](./tracker.py) | `ObjectTracker`: base holding the model; validates frames and opens sessions. |
 | [session.py](./session.py) | `TrackingSession`: prompt validation, propagation passes and streaming, independent of the model. |
-| [settings.py](./settings.py) | `ObjectTrackerSettings`: backend, weights, device, precision, frame and state placement, stream limit; `build()` loads the tracker. |
+| [settings.py](./settings.py) | `ObjectTrackerSettings`: backend, weights, device, precision, frame and state placement, stream limit, parameter overrides; `build()` loads the tracker. |
+| [parameters.py](./parameters.py) | `ObjectTrackingParameters`: overrides of the three-mask head and of the prompted frames each frame attends to. |
 | [tracked_frame.py](./tracked_frame.py) | `TrackedFrame`: masks and presence of every object on one frame; lookup by id, visible objects, object map. |
 | [tracked_object.py](./tracked_object.py) | `TrackedObject`: one object on one frame with its box, area and polygons. |
 

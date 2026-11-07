@@ -1,9 +1,10 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from open_vocabulary_detector import Device
 
 from ...options import Precision, TrackerBackend
+from .parameters import ObjectTrackingParameters
 
 if TYPE_CHECKING:
     from .tracker import ObjectTracker
@@ -35,6 +36,8 @@ class ObjectTrackerSettings:
     stream_conditioning_frame_limit : int
         Maximum number of prompted frames per object a stream keeps in its memory: the first one and the latest
         ones, so re-prompting a stream again and again keeps its footprint bounded.
+    parameters : ObjectTrackingParameters
+        Overrides of the mask head and memory selection.
 
     Raises
     ------
@@ -49,6 +52,7 @@ class ObjectTrackerSettings:
     is_frame_storage_on_device: bool = False
     is_tracking_state_on_device: bool = False
     stream_conditioning_frame_limit: int = 8
+    parameters: ObjectTrackingParameters = field(default_factory=ObjectTrackingParameters)
 
     def __post_init__(self) -> None:
         if not self.weights_path.strip():

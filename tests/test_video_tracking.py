@@ -1,4 +1,5 @@
 from collections.abc import Iterator, Mapping, Sequence
+from types import SimpleNamespace
 from typing import ClassVar
 
 import numpy as np
@@ -6,6 +7,7 @@ import pytest
 import torch
 from image_container import BinaryImage
 from PIL import Image
+from transformers import Sam2VideoConfig
 
 from open_vocabulary_segmentation import (
     ConceptFrame,
@@ -20,6 +22,7 @@ from open_vocabulary_segmentation import (
     ObjectPrompt,
     ObjectTracker,
     ObjectTrackerSettings,
+    ObjectTrackingParameters,
     Prompt,
     PromptableBackend,
     PropagationDirection,
@@ -29,6 +32,7 @@ from open_vocabulary_segmentation import (
     TrackingSession,
 )
 from open_vocabulary_segmentation.array_types import BoolArray
+from open_vocabulary_segmentation.backends.memory_tracker import MemoryObjectTracker
 from open_vocabulary_segmentation.backends.memory_tracker.history_pruner import HistoryPruner
 
 FRAME_SIZE: ImageSize = ImageSize(width=20, height=10)
@@ -309,6 +313,35 @@ def test_concept_tracking_parameters_validate() -> None:
         ConceptTrackerSettings(weights_path="stub", tracker_score_threshold=2.0)
     with pytest.raises(ValueError, match="stream_lost_track_frame_count"):
         ConceptTrackerSettings(weights_path="stub", stream_lost_track_frame_count=0)
+
+
+def test_object_tracking_parameters_validate_and_override_the_model_configuration() -> None:
+    assert (
+        ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights_path="stub").parameters.is_multimask_enabled is None
+    )
+    with pytest.raises(ValueError, match="must not be negative"):
+        ObjectTrackingParameters(multimask_maximum_point_count=-1)
+    with pytest.raises(ValueError, match="must not exceed"):
+        ObjectTrackingParameters(multimask_minimum_point_count=2, multimask_maximum_point_count=1)
+    with pytest.raises(ValueError, match="at least 2"):
+        ObjectTrackingParameters(attended_conditioning_frame_count=1)
+    tracker: MemoryObjectTracker = object.__new__(MemoryObjectTracker)
+    config: Sam2VideoConfig = Sam2VideoConfig()
+    tracker._model = SimpleNamespace(config=config)
+    tracker._apply(
+        ObjectTrackingParameters(
+            is_multimask_enabled=False,
+            is_multimask_used_on_tracking=False,
+            multimask_maximum_point_count=3,
+            attended_conditioning_frame_count=2,
+        )
+    )
+    assert not config.multimask_output_in_sam and not config.multimask_output_for_tracking
+    assert (config.multimask_min_pt_num, config.multimask_max_pt_num, config.max_cond_frame_num) == (0, 3, 2)
+    tracker._apply(ObjectTrackingParameters(attended_conditioning_frame_count=0))
+    assert config.max_cond_frame_num == MemoryObjectTracker.ALL_CONDITIONING_FRAMES
+    with pytest.raises(ValueError, match="range"):
+        tracker._apply(ObjectTrackingParameters(multimask_minimum_point_count=4))
 
 
 def test_propagation_direction_passes() -> None:
