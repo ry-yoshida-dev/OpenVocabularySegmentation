@@ -22,9 +22,9 @@ dependencies = [
     "torch",
     "torchvision",
     "transformers>=5.0",
-    "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git@7a019d2696877c2beff959d8bb4b2e1efc9880c1",
-    "open-vocabulary-detector @ git+https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git@6e2300c7e7cc75c97b09e34cda9eefef71b6029e",
-    "image-container @ git+https://github.com/ry-yoshida-dev/ImageContainer.git@f165e519c628f4e6de84f572aa5bb9f403118f46",
+    "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git",
+    "open-vocabulary-detector @ git+https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git",
+    "image-container @ git+https://github.com/ry-yoshida-dev/ImageContainer.git",
     "opencv-contrib-python",
 ]
 
