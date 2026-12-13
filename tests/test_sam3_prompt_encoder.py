@@ -1,6 +1,7 @@
 from typing import cast
 
 import numpy as np
+import torch
 from geometry import Box2DFormat, Boxes2D
 from inference_engine import TorchRuntime
 from PIL import Image
@@ -9,6 +10,10 @@ from transformers import Sam3Model, Sam3Processor
 
 from open_vocabulary_segmentation import Device, Precision, Prompt, TextQuery, VisualQuery, VisualReference
 from open_vocabulary_segmentation.backends.sam3 import PromptEncoder, PromptEncoding
+
+
+def distinct_values(tensor: torch.Tensor) -> set[float]:
+    return set(cast(list[float], tensor.flatten().tolist()))
 
 
 def reference_with(box_count: int) -> VisualReference:
@@ -34,11 +39,11 @@ def test_visual_query_reads_the_visual_text_and_the_geometry_of_its_references()
     assert tuple(encoding.features.shape) == (3, geometry_start + geometry_count, StubSam3.HIDDEN_SIZE)
     assert encoding.attention_mask.sum(dim=1).tolist() == [text_count, text_count + geometry_count, text_count]
     assert encoding.attention_mask[1, geometry_start:].tolist() == [1] * geometry_count
-    assert encoding.features[0, :text_count].unique().tolist() == [0.0]
-    assert encoding.features[1, :text_count].unique().tolist() == [1.0]
-    assert encoding.features[2, :text_count].unique().tolist() == [2.0]
-    assert encoding.features[1, geometry_start : geometry_start + 3].unique().tolist() == [-1.0]
-    assert encoding.features[1, geometry_start + 3 :].unique().tolist() == [-2.0]
+    assert distinct_values(encoding.features[0, :text_count]) == {0.0}
+    assert distinct_values(encoding.features[1, :text_count]) == {1.0}
+    assert distinct_values(encoding.features[2, :text_count]) == {2.0}
+    assert distinct_values(encoding.features[1, geometry_start : geometry_start + 3]) == {-1.0}
+    assert distinct_values(encoding.features[1, geometry_start + 3 :]) == {-2.0}
     assert encoding.features[0, geometry_start:].abs().sum().item() == 0.0
 
 

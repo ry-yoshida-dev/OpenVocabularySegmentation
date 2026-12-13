@@ -1,3 +1,5 @@
+from typing import cast
+
 import numpy as np
 import pytest
 import torch
@@ -229,7 +231,7 @@ def test_appearance_guidance_follows_persam() -> None:
     assert tuple(attention_similarity.shape) == (2, 1, 1, 4)
     flat: torch.Tensor = guidance.similarity[0].flatten()
     expected: torch.Tensor = ((flat - flat.mean()) / flat.std()).sigmoid()
-    assert attention_similarity[0, 0, 0].tolist() == pytest.approx(expected.tolist())
+    assert attention_similarity[0, 0, 0].tolist() == pytest.approx(cast(list[float], expected.tolist()))
     assert guidance.target_embedding.tolist() == [[[[2.0, 0.0]], [[0.0, 1.0]]]]
     with pytest.raises(ValueError, match="2 channels"):
         AppearanceGuidance.build([build_appearance([1.0, 0.0, 0.0])], image_embedding)

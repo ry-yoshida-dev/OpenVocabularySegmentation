@@ -1,6 +1,6 @@
 from collections.abc import Iterator, Mapping, Sequence
 from types import SimpleNamespace
-from typing import ClassVar
+from typing import ClassVar, cast
 
 import numpy as np
 import pytest
@@ -32,7 +32,7 @@ from open_vocabulary_segmentation import (
     TrackingSession,
 )
 from open_vocabulary_segmentation.array_types import BoolArray
-from open_vocabulary_segmentation.backends.memory_tracker import MemoryObjectTracker
+from open_vocabulary_segmentation.backends.memory_tracker import MemoryObjectTracker, MemoryTrackerModel
 from open_vocabulary_segmentation.backends.memory_tracker.history_pruner import HistoryPruner
 
 FRAME_SIZE: ImageSize = ImageSize(width=20, height=10)
@@ -327,8 +327,8 @@ def test_object_tracking_parameters_validate_and_override_the_model_configuratio
         ObjectTrackingParameters(attended_conditioning_frame_count=1)
     tracker: MemoryObjectTracker = object.__new__(MemoryObjectTracker)
     config: Sam2VideoConfig = Sam2VideoConfig()
-    tracker._model = SimpleNamespace(config=config)
-    tracker._apply(
+    tracker._model = cast(MemoryTrackerModel, SimpleNamespace(config=config))  # pyright: ignore[reportPrivateUsage]
+    tracker._apply(  # pyright: ignore[reportPrivateUsage]
         ObjectTrackingParameters(
             is_multimask_enabled=False,
             is_multimask_used_on_tracking=False,
@@ -338,10 +338,10 @@ def test_object_tracking_parameters_validate_and_override_the_model_configuratio
     )
     assert not config.multimask_output_in_sam and not config.multimask_output_for_tracking
     assert (config.multimask_min_pt_num, config.multimask_max_pt_num, config.max_cond_frame_num) == (0, 3, 2)
-    tracker._apply(ObjectTrackingParameters(attended_conditioning_frame_count=0))
+    tracker._apply(ObjectTrackingParameters(attended_conditioning_frame_count=0))  # pyright: ignore[reportPrivateUsage]
     assert config.max_cond_frame_num == MemoryObjectTracker.ALL_CONDITIONING_FRAMES
     with pytest.raises(ValueError, match="range"):
-        tracker._apply(ObjectTrackingParameters(multimask_minimum_point_count=4))
+        tracker._apply(ObjectTrackingParameters(multimask_minimum_point_count=4))  # pyright: ignore[reportPrivateUsage]
 
 
 def test_propagation_direction_passes() -> None:

@@ -84,7 +84,7 @@ def read_frames(path: Path) -> Iterator[ImageContainerType]:
             is_read, frame = capture.read()
             if not is_read:
                 return
-            yield ImageContainer.register(np.ascontiguousarray(frame), ChannelOrder.BGR)
+            yield ImageContainer.register(np.ascontiguousarray(frame, dtype=np.uint8), ChannelOrder.BGR)
     finally:
         capture.release()
 

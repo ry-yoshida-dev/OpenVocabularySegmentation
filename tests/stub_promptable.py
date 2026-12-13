@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import ClassVar
+from typing import ClassVar, cast
 
 import pytest
 import torch
@@ -81,13 +81,14 @@ class StubPromptableSegmenter(MaskDecoderSegmenter):
         if tensors.masks is not None:
             logits = functional.interpolate(tensors.masks.float(), size=(INPUT_SIZE, INPUT_SIZE))[:, 0].clone()
         if tensors.boxes is not None:
-            for index, (x_min, y_min, x_max, y_max) in enumerate(tensors.boxes[0].round().long().tolist()):
+            boxes: list[list[int]] = cast(list[list[int]], tensors.boxes[0].round().long().tolist())
+            for index, (x_min, y_min, x_max, y_max) in enumerate(boxes):
                 logits[index, y_min:y_max, x_min:x_max] = INSIDE_LOGIT
         if tensors.points is not None and tensors.labels is not None:
             for index in range(prompt_count):
-                for (x, y), label in zip(
-                    tensors.points[0, index].round().long().tolist(), tensors.labels[0, index].tolist(), strict=True
-                ):
+                points: list[list[int]] = cast(list[list[int]], tensors.points[0, index].round().long().tolist())
+                labels: list[int] = cast(list[int], tensors.labels[0, index].tolist())
+                for (x, y), label in zip(points, labels, strict=True):
                     if label == PointLabel.POSITIVE:
                         logits[index, max(0, y - 1) : y + 2, max(0, x - 1) : x + 2] = INSIDE_LOGIT
         if is_multimask:

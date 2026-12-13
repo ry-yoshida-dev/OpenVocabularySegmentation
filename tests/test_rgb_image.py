@@ -3,7 +3,6 @@ import numpy.typing as npt
 from image_container import ChannelOrder, ImageContainer
 from PIL import Image
 
-from open_vocabulary_segmentation.array_types import FloatArray, IntArray
 from open_vocabulary_segmentation.image import RgbImage
 
 
@@ -20,9 +19,9 @@ def test_containers_are_converted_from_their_channel_order() -> None:
 
 
 def test_high_bit_depth_grayscale_is_stretched_instead_of_clipped() -> None:
-    depth: IntArray = np.array([[1000, 11000, 41000]], dtype=np.uint16)
+    depth: npt.NDArray[np.uint16] = np.array([[1000, 11000, 41000]], dtype=np.uint16)
     converted: Image.Image = RgbImage.from_input(Image.fromarray(depth))
     assert converted.mode == "RGB"
     assert np.asarray(converted)[0, :, 0].tolist() == [0, 64, 255]
-    values: FloatArray = np.array([[np.nan, 2.0, 2.0]], dtype=np.float32)
+    values: npt.NDArray[np.float32] = np.array([[np.nan, 2.0, 2.0]], dtype=np.float32)
     assert np.asarray(RgbImage.from_input(Image.fromarray(values)))[0, :, 0].tolist() == [0, 0, 0]
