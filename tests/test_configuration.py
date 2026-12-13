@@ -16,13 +16,16 @@ from open_vocabulary_segmentation import (
     Device,
     MaskGeneratorSettings,
     ObjectTrackerSettings,
+    OnnxExecutionProvider,
     Precision,
     PromptableBackend,
     PromptableSegmenterSettings,
+    RuntimeKind,
     SegmentationThresholds,
     SegmenterBackend,
     SegmenterSettings,
     TrackerBackend,
+    TritonProtocol,
 )
 
 PRESET_DIRECTORY: Path = Path(open_vocabulary_segmentation.__file__).parent / "config"
@@ -147,6 +150,12 @@ def test_backend_capabilities() -> None:
     assert not PromptableBackend.SAM.is_mask_only_prompt_supported
     assert PromptableBackend.SAM3.is_mask_only_prompt_supported
     assert "sam3_video" in TrackerBackend.SAM3.model_types
+    assert [backend for backend in SegmenterBackend if backend.is_exported] == [
+        SegmenterBackend.SAM,
+        SegmenterBackend.SAM2,
+        SegmenterBackend.SAM3,
+        SegmenterBackend.EDGETAM,
+    ]
 
 
 def test_box_detector_must_match_the_backend() -> None:
@@ -172,6 +181,30 @@ def test_box_detector_must_match_the_backend() -> None:
         box_detector=detector_settings,
     )
     assert settings.box_detector == detector_settings
+    exported: SegmenterSettings = dataclasses.replace(
+        settings,
+        weights_path="exports/sam2",
+        batch_size=2,
+        device=Device.CPU,
+        runtime=RuntimeKind.TRITON,
+        onnx_providers=(OnnxExecutionProvider.CPU,),
+        triton_url="triton:8001",
+        triton_protocol=TritonProtocol.GRPC,
+    )
+    assert exported.promptable_settings() == PromptableSegmenterSettings(
+        backend=PromptableBackend.SAM2,
+        weights_path="exports/sam2",
+        batch_size=2,
+        device=Device.CPU,
+        runtime=RuntimeKind.TRITON,
+        onnx_providers=(OnnxExecutionProvider.CPU,),
+        triton_url="triton:8001",
+        triton_protocol=TritonProtocol.GRPC,
+    )
+    with pytest.raises(ValueError, match="not box-prompted"):
+        SegmenterSettings(
+            backend=SegmenterBackend.SAM3, weights_path="facebook/sam3", thresholds=thresholds
+        ).promptable_settings()
 
 
 def test_invalid_settings_raise() -> None:

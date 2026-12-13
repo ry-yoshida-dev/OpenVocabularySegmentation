@@ -7,15 +7,11 @@ import torch
 from inference_engine import (
     Device,
     GraphDestination,
-    GraphExportTarget,
     OnnxExporter,
-    OnnxFileTarget,
     Precision,
     RuntimeKind,
     TorchRuntime,
     TritonModelConfig,
-    TritonModelRepository,
-    TritonRepositoryTarget,
 )
 from PIL import Image
 
@@ -23,6 +19,7 @@ from ..backends.mask_decoder import MaskDecoderModules, MaskDecoderSegmenter, Pr
 from ..object_prompt import ObjectPrompt
 from ..options import PromptableBackend
 from ..promptable import EncodedImage, PromptableSegmenter, PromptableSegmenterSettings
+from .export_targets import ExportTargets
 from .manifest import PromptableExportManifest
 
 
@@ -79,8 +76,7 @@ class PromptableSegmenterOnnxExporter:
             If ``runtime`` is not ``PYTORCH`` or ``backend`` is not exportable.
         """
         segmenter_class: type[MaskDecoderSegmenter[PretrainedProcessor]] = self._segmenter_class(settings)
-        target: OnnxFileTarget = OnnxFileTarget(directory)
-        return self._export(settings, segmenter_class, directory, target, target)
+        return self._export(settings, segmenter_class, directory, ExportTargets.onnx(directory))
 
     def export_triton(
         self,
@@ -116,17 +112,11 @@ class PromptableSegmenterOnnxExporter:
             directory name.
         """
         segmenter_class: type[MaskDecoderSegmenter[PretrainedProcessor]] = self._segmenter_class(settings)
-        repository: TritonModelRepository = TritonModelRepository(
-            directory / PromptableExportManifest.TRITON_REPOSITORY_DIRECTORY
-        )
-        prefix: str = Path(settings.weights_path).name if model_name_prefix is None else model_name_prefix
-        encoder_config: TritonModelConfig = TritonModelConfig() if config is None else config
         return self._export(
             settings,
             segmenter_class,
             directory,
-            TritonRepositoryTarget(repository, prefix, encoder_config),
-            TritonRepositoryTarget(repository, prefix, dataclasses.replace(encoder_config, max_batch_size=0)),
+            ExportTargets.triton(directory, settings.weights_path, model_name_prefix, config),
         )
 
     def _segmenter_class(
@@ -149,12 +139,11 @@ class PromptableSegmenterOnnxExporter:
         settings: PromptableSegmenterSettings,
         segmenter_class: type[MaskDecoderSegmenter[PretrainedProcessor]],
         directory: Path,
-        encoder_target: GraphExportTarget,
-        decoder_target: GraphExportTarget,
+        targets: ExportTargets,
     ) -> PromptableExportManifest:
-        image_graph: GraphDestination = encoder_target.destination(self.IMAGE_ENCODER_ROLE)
-        single_graph: GraphDestination = decoder_target.destination(self.SINGLE_MASK_DECODER_ROLE)
-        multi_graph: GraphDestination = decoder_target.destination(self.MULTI_MASK_DECODER_ROLE)
+        image_graph: GraphDestination = targets.batched.destination(self.IMAGE_ENCODER_ROLE)
+        single_graph: GraphDestination = targets.unbatched.destination(self.SINGLE_MASK_DECODER_ROLE)
+        multi_graph: GraphDestination = targets.unbatched.destination(self.MULTI_MASK_DECODER_ROLE)
         modules: MaskDecoderModules = segmenter_class.load_modules(settings.weights_path)
         cpu_settings: PromptableSegmenterSettings = dataclasses.replace(
             settings, device=Device.CPU, precision=Precision.FLOAT32
@@ -178,7 +167,7 @@ class PromptableSegmenterOnnxExporter:
         manifest: PromptableExportManifest = PromptableExportManifest(
             backend=settings.backend,
             source_weights_path=settings.weights_path,
-            runtime=encoder_target.runtime,
+            runtime=targets.runtime,
             image_encoder=image_graph.name,
             single_mask_decoder=single_graph.name,
             multi_mask_decoder=multi_graph.name,

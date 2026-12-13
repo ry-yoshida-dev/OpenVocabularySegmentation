@@ -8,9 +8,9 @@ the object marked by points, a box, a mask or a reference mask on another image 
 an image (`AutomaticMaskGenerator`), and objects or concepts through a video (`ObjectTracker`, `ConceptTracker`).
 Models are swapped by configuration only: each interface is built from a settings dataclass, normally loaded from a
 YAML preset under [config/](src/open_vocabulary_segmentation/config/README.md), and returns the same result types for
-every backend. The promptable SAM-family segmenters (SAM, SAM 2, the SAM 3 tracker and EdgeTAM) also run on ONNX
-Runtime after `PromptableSegmenterSettings.export_onnx`, or on a Triton Inference Server after `export_triton`, with
-the same segmenter code and results.
+every backend. The promptable SAM-family segmenters (SAM, SAM 2, the SAM 3 tracker and EdgeTAM), the box-prompted
+segmenters built on them, and SAM 3 concept segmentation also run on ONNX Runtime after `export_onnx`, or on a Triton
+Inference Server after `export_triton`, with the same segmenter code and results.
 
 | Backend | Models | Presets | Interfaces |
 | ------- | ------ | ------- | ---------- |
@@ -96,6 +96,19 @@ segmenter = dataclasses.replace(
     triton_url="localhost:8001",
     triton_protocol=TritonProtocol.GRPC,
 ).build()
+```
+
+`SegmenterSettings` exports the same way: SAM 3 as its vision, text, geometry and detector graphs, box-prompted
+backends as the graphs of their promptable segmenter:
+
+```python
+concept = SegmenterSettings(
+    backend=SegmenterBackend.SAM3,
+    weights_path="vil-uob/sam3-litetext-s0",
+    thresholds=SegmentationThresholds(confidence_threshold=0.5, nms_iou_threshold=0.5),
+)
+concept.export_onnx(Path("exports/sam3"))
+segmenter = dataclasses.replace(concept, weights_path="exports/sam3", runtime=RuntimeKind.ONNX).build()
 ```
 
 Video tracking:

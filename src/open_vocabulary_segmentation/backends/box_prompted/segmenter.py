@@ -16,7 +16,7 @@ from PIL import Image
 from ...array_types import BoolArray, FloatArray, IntArray
 from ...exemplars import ImageExemplars
 from ...object_prompt import ObjectPrompt
-from ...options import MaskOutput, PromptableBackend, SegmenterBackend
+from ...options import MaskOutput, SegmenterBackend
 from ...promptable import EncodedImage, PromptableSegmenter, PromptableSegmenterSettings
 from ...result import ObjectSegmentationResult, SegmentationResult
 from ...segmenter import OpenVocabularySegmenter
@@ -55,19 +55,10 @@ class BoxPromptedSegmenter(OpenVocabularySegmenter):
         """
         super().__init__(settings)
         box_detector_settings: DetectorSettings | None = settings.box_detector
-        promptable_backend: PromptableBackend | None = settings.backend.promptable_backend
-        if box_detector_settings is None or promptable_backend is None:
+        if box_detector_settings is None or settings.backend.promptable_backend is None:
             raise ValueError(f"{type(self).__name__} needs box_detector settings and a box-prompted backend.")
         self._box_detector: OpenVocabularyDetector = box_detector_settings.build()
-        self._mask_segmenter: PromptableSegmenter = self._build_mask_segmenter(
-            PromptableSegmenterSettings(
-                backend=promptable_backend,
-                weights_path=settings.weights_path,
-                batch_size=settings.batch_size,
-                device=settings.device,
-                precision=settings.precision,
-            )
-        )
+        self._mask_segmenter: PromptableSegmenter = self._build_mask_segmenter(settings.promptable_settings())
 
     @property
     def box_detector(self) -> OpenVocabularyDetector:

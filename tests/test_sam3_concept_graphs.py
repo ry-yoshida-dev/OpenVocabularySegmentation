@@ -5,8 +5,9 @@ import numpy as np
 import pytest
 import torch
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import Array, Device, GraphRuntime, Precision, TorchRuntime
+from inference_engine import Device, Precision, TorchRuntime
 from PIL import Image
+from recording_graph import RecordingGraph
 from transformers import BatchEncoding, Sam3Model, Sam3Processor
 
 from open_vocabulary_segmentation import (
@@ -26,30 +27,6 @@ from open_vocabulary_segmentation.backends.sam3.graphs import Sam3ConceptTowers,
 
 TOLERANCE: float = 1e-5
 IMAGE_SIZES: tuple[tuple[int, int], ...] = ((40, 30), (30, 50), (36, 36))
-
-
-class RecordingGraph(GraphRuntime):
-    """Graph that runs another and records every call."""
-
-    def __init__(self, graph: GraphRuntime) -> None:
-        self.graph: GraphRuntime = graph
-        self.calls: list[tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]]] = []
-
-    @property
-    def input_names(self) -> tuple[str, ...]:
-        return self.graph.input_names
-
-    @property
-    def output_names(self) -> tuple[str, ...]:
-        return self.graph.output_names
-
-    def run_tensors(self, inputs: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
-        outputs: dict[str, torch.Tensor] = self.graph.run_tensors(inputs)
-        self.calls.append((dict(inputs), outputs))
-        return outputs
-
-    def _run(self, inputs: dict[str, Array]) -> dict[str, Array]:
-        return self.graph.run(inputs)
 
 
 def noise_image(size: tuple[int, int], seed: int) -> Image.Image:

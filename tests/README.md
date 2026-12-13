@@ -20,7 +20,7 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 | [test_mask_generation.py](./test_mask_generation.py) | Crop layout, point grids, cut detection, region cleanup, generation options, the generator and its result. |
 | [test_video_tracking.py](./test_video_tracking.py) | `TrackedFrame`, `ConceptFrame`, offline and streaming session validation, propagation passes, resets and stream history pruning. |
 | [test_rgb_image.py](./test_rgb_image.py) | `RgbImage` conversion of RGB, channel-ordered containers and high bit depth grayscale images. |
-| [test_configuration.py](./test_configuration.py) | Every YAML preset matching its settings schema recursively, preset coverage of every backend, backend capabilities and settings validation. |
+| [test_configuration.py](./test_configuration.py) | Every YAML preset matching its settings schema recursively, preset coverage of every backend, backend capabilities, settings validation and the promptable settings of box-prompted backends. |
 | [test_segmenter.py](./test_segmenter.py) | Shared mini-batching, post-processing (threshold, mask NMS, sorting), merging of queries per class, `ImageContainer` inputs, exemplar validation, query kind and backend checks. |
 | [test_segmentation_result.py](./test_segmentation_result.py) | `SegmentationResult` construction, boxes from masks, selection by class, query, area and rank, mask NMS, class and union masks, label maps, counts, and `MaskOverlap`. |
 | [test_segmentation.py](./test_segmentation.py) | `Segmentation` crop slices, crops keeping the container type, cutouts in RGB, size checks and polygons. |
@@ -28,6 +28,9 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 | [test_box_prompted.py](./test_box_prompted.py) | Detector boxes masked by a promptable segmenter with the detector's confidences and queries, skipped images, shared passes, clipping and checkpoint checks. |
 | [test_florence2_polygons.py](./test_florence2_polygons.py) | Florence-2 polygon parsing, rasterization and location tokens of region prompts. |
 | [stub_sam3.py](./stub_sam3.py) | `StubSam3`: SAM 3 concept graphs and a processor whose features reveal texts and geometry calls. |
+| [test_sam3_concept_export.py](./test_sam3_concept_export.py) | SAM 3 concept segmentation exported to ONNX and Triton (HTTP and gRPC) giving the detector outputs and semantic maps of PyTorch for text, visual and exemplar queries; manifest, server batching, runtime checks. |
+| [recording_graph.py](./recording_graph.py) | `RecordingGraph`: runs a graph and records its inputs and outputs. |
+| [triton_serving.py](./triton_serving.py) | `serve`: the Triton repository of an export served in process. |
 | [test_sam3_concept_graphs.py](./test_sam3_concept_graphs.py) | The SAM 3 concept graphs giving the outputs of `Sam3Model.forward` for text queries, exemplars of several images padded to the longest, and the geometry of visual references. |
 | [test_sam3_prompt_encoder.py](./test_sam3_prompt_encoder.py) | SAM 3 visual queries as the visual text plus reference geometry, padding and geometry reuse. |
 | [test_sam3_prompt_encoding.py](./test_sam3_prompt_encoding.py) | SAM 3 text features repeated per image, reuse per prompt and validation. |

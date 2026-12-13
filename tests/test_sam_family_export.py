@@ -1,5 +1,4 @@
 import dataclasses
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -8,6 +7,7 @@ import pytest
 from image_container import BinaryImage
 from inference_engine.testing import InProcessTritonServer
 from PIL import Image
+from triton_serving import URL, serve
 
 from open_vocabulary_segmentation import (
     Device,
@@ -53,7 +53,6 @@ PROMPTS: list[ObjectPrompt] = [
 REGION: tuple[slice, slice] = (slice(8, 30), slice(10, 40))
 # Relative tolerance: float32 ONNX Runtime kernels differ from PyTorch's in the last bits.
 TOLERANCE: float = 1e-4
-URL: str = "triton.test:8001"
 
 
 def torch_settings(checkpoint: Path, backend: PromptableBackend) -> PromptableSegmenterSettings:
@@ -129,14 +128,6 @@ def assert_same_segmentations(
         scale: float = float(np.abs(expected_logits).max())
         np.testing.assert_allclose(logits, expected_logits, rtol=TOLERANCE, atol=TOLERANCE * scale)
         np.testing.assert_allclose(result.scores, expected_result.scores, atol=TOLERANCE)
-
-
-def serve(monkeypatch: pytest.MonkeyPatch, directory: Path, protocol: TritonProtocol) -> InProcessTritonServer:
-    server: InProcessTritonServer = InProcessTritonServer(
-        directory / PromptableExportManifest.TRITON_REPOSITORY_DIRECTORY, protocol, URL
-    )
-    monkeypatch.setitem(sys.modules, protocol.client_module, server.client_module())
-    return server
 
 
 @pytest.fixture(scope="module", params=BACKENDS, ids=[backend.value for backend in BACKENDS])

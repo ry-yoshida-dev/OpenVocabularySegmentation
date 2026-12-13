@@ -23,8 +23,9 @@ one-to-one onto the fields of a settings dataclass (enums written by value, nest
 Box-prompted presets (`sam`, `sam2`, `edgetam`) carry a `box_detector` section in the format of
 `open_vocabulary_detector.DetectorSettings`, using Grounding DINO tiny; replace it with any detector preset of that
 package. Every preset runs in `float32`; on a GPU, `bfloat16` is the precision SAM 2 and SAM 3 were trained in.
-Promptable and generation presets load the checkpoint with PyTorch; to serve a SAM-family checkpoint with ONNX Runtime
-or Triton, export it, then set `runtime` and point `weights_path` at the export directory.
+Segmenter, promptable and generation presets load the checkpoint with PyTorch; to serve a SAM-family or SAM 3
+checkpoint with ONNX Runtime or Triton, export it (box-prompted segmenters export their promptable segmenter), then set
+`runtime` and point `weights_path` at the export directory.
 A preset is a starting point to copy into an application config.
 
 ## Examples

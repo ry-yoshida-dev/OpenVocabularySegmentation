@@ -70,3 +70,19 @@ class SegmenterBackend(StrEnum):
                 return True
             case SegmenterBackend.SAM3 | SegmenterBackend.FLORENCE2 | SegmenterBackend.FLORENCE2_REFERRING:
                 return False
+
+    @property
+    def is_exported(self) -> bool:
+        """
+        Whether the family is exported to ONNX and runs from an export directory in ONNX Runtime or Triton.
+
+        Returns
+        -------
+        bool
+            True for ``SAM``, ``SAM2``, ``EDGETAM`` (their promptable segmenter) and ``SAM3``.
+        """
+        match self:
+            case SegmenterBackend.SAM | SegmenterBackend.SAM2 | SegmenterBackend.EDGETAM | SegmenterBackend.SAM3:
+                return True
+            case SegmenterBackend.FLORENCE2 | SegmenterBackend.FLORENCE2_REFERRING:
+                return False
