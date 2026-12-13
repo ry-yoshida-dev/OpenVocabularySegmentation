@@ -26,6 +26,9 @@ from open_vocabulary_segmentation.backends.sam3 import ExemplarTensors, PromptEn
 from open_vocabulary_segmentation.backends.sam3.graphs import Sam3ConceptTowers, Sam3DetectorGraph
 
 TOLERANCE: float = 1e-5
+# Exemplars are encoded one image at a time and padded, while the reference encodes them as one batch: the two
+# sum in a different order, so float32 rounding may differ slightly more on some BLAS builds.
+PADDED_TOLERANCE: float = 1e-4
 IMAGE_SIZES: tuple[tuple[int, int], ...] = ((40, 30), (30, 50), (36, 36))
 
 
@@ -75,11 +78,11 @@ def text_inputs(processor: Sam3Processor, text: str, count: int) -> BatchEncodin
     return tokens
 
 
-def assert_same_outputs(outputs: Mapping[str, torch.Tensor], expected: object) -> None:
+def assert_same_outputs(outputs: Mapping[str, torch.Tensor], expected: object, tolerance: float = TOLERANCE) -> None:
     for name in Sam3DetectorGraph.OUTPUT_NAMES:
         reference: object = getattr(expected, name)
         assert isinstance(reference, torch.Tensor)
-        torch.testing.assert_close(outputs[name], reference, atol=TOLERANCE, rtol=TOLERANCE)
+        torch.testing.assert_close(outputs[name], reference, atol=tolerance, rtol=tolerance)
 
 
 def test_text_queries_match_the_model_forward(
@@ -138,7 +141,7 @@ def test_exemplars_of_several_images_match_the_padded_model_forward(
         int(exemplar_tokens["attention_mask"][0].sum()) + 3 + 1,
         int(exemplar_tokens["attention_mask"][0].sum()) + 1 + 1,
     ]
-    assert_same_outputs(exemplar_outputs, expected_exemplars)
+    assert_same_outputs(exemplar_outputs, expected_exemplars, PADDED_TOLERANCE)
 
 
 def test_visual_queries_read_the_geometry_of_their_reference_images(
