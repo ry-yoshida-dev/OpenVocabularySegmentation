@@ -21,8 +21,9 @@ class MemoryTrackerTowers:
 
     Attributes
     ----------
-    vision : GraphRuntime
-        ``TrackerVisionGraph``.
+    vision : GraphRuntime | None
+        ``TrackerVisionGraph``; ``None`` for a model without an image encoder, whose features are given to it (the
+        tracker of SAM 3 video).
     single_mask_decoder : GraphRuntime
         ``TrackerMaskDecoderGraph`` with the one-mask head.
     multi_mask_decoder : GraphRuntime
@@ -38,13 +39,15 @@ class MemoryTrackerTowers:
         If the vision graph does not return every image feature the tracker reads.
     """
 
-    vision: GraphRuntime
+    vision: GraphRuntime | None
     single_mask_decoder: GraphRuntime
     multi_mask_decoder: GraphRuntime
     memory_attention: GraphRuntime
     memory_encoder: GraphRuntime
 
     def __post_init__(self) -> None:
+        if self.vision is None:
+            return
         missing: set[str] = set(TrackerVisionGraph.OUTPUT_NAMES) - set(self.vision.output_names)
         if missing:
             raise ValueError(f"the vision graph must return every image feature. missing {sorted(missing)}")
@@ -67,7 +70,8 @@ class MemoryTrackerTowers:
             ),
             "memory_attention": MemoryAttentionAdapter(self.memory_attention),
             "memory_encoder": MemoryEncoderAdapter(self.memory_encoder),
-            "get_image_features": ImageFeaturesAdapter(self.vision),
         }
+        if self.vision is not None:
+            adapters["get_image_features"] = ImageFeaturesAdapter(self.vision)
         for name, adapter in adapters.items():
             setattr(model, name, adapter)

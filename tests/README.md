@@ -9,7 +9,7 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 
 | Component | Description |
 | --------- | ----------- |
-| [conftest.py](./conftest.py) | Shared fixtures (a prompt mixing text and visual queries, tiny random SAM, SAM 2, EdgeTAM and SAM 3 tracker checkpoints, tiny random SAM 2, SAM 3 tracker and EdgeTAM video checkpoints, and a tiny SAM 3 concept checkpoint with a tokenizer of single letters) and the `--run-slow` option. |
+| [conftest.py](./conftest.py) | Shared fixtures (a prompt mixing text and visual queries, tiny random SAM, SAM 2, EdgeTAM and SAM 3 tracker checkpoints, tiny random SAM 2, SAM 3 tracker and EdgeTAM video checkpoints, and tiny SAM 3 concept and SAM 3 video checkpoints with a tokenizer of single letters) and the `--run-slow` option. |
 | [stub_promptable.py](./stub_promptable.py) | `StubPromptableSegmenter`: a SAM-family segmenter on stub graphs, the decoder painting the mask prompt, boxes and points into its logits, and checkpoint patching. |
 | [test_sam_family_graphs.py](./test_sam_family_graphs.py) | The graphs of SAM, SAM 2, EdgeTAM and the SAM 3 tracker decoding points, boxes, both, single points, masks and appearances as the `transformers` models do, with both mask heads. |
 | [test_sam_family_export.py](./test_sam_family_export.py) | ONNX and Triton (HTTP and gRPC, on an in-process server) exports of SAM, SAM 2, EdgeTAM and the SAM 3 tracker matching PyTorch over image mini-batches, every prompt kind, and the masks and appearances of the PyTorch segmenter; export files and serving configs, runtime and backend checks. |
@@ -35,6 +35,7 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 | [test_tracker_export.py](./test_tracker_export.py) | Video trackers exported to ONNX and Triton (HTTP and gRPC) tracking as with PyTorch, the files of an export, unbatched Triton models and runtime checks. |
 | [test_tracker_graphs.py](./test_tracker_graphs.py) | Video trackers on graphs tracking exactly as the `transformers` models alone, offline and streaming, with box and mask prompts, and the memory attention taking whole memory frames. |
 | [test_sam3_concept_graphs.py](./test_sam3_concept_graphs.py) | The SAM 3 concept graphs giving the outputs of `Sam3Model.forward` for text queries, exemplars of several images padded to the longest, and the geometry of visual references. |
+| [test_sam3_video_graphs.py](./test_sam3_video_graphs.py) | SAM 3 video concept tracking on graphs tracking exactly as the `transformers` video model alone, offline and streaming, and the graphs it runs. |
 | [test_sam3_prompt_encoder.py](./test_sam3_prompt_encoder.py) | SAM 3 visual queries as the visual text plus reference geometry, padding and geometry reuse. |
 | [test_sam3_prompt_encoding.py](./test_sam3_prompt_encoding.py) | SAM 3 text features repeated per image, reuse per prompt and validation. |
 | [test_package_import.py](./test_package_import.py) | Importing the package loads no backend (`transformers` models). |

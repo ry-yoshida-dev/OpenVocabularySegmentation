@@ -1,11 +1,11 @@
 from collections.abc import Sequence
-from typing import ClassVar, cast
+from typing import ClassVar
 
 import torch
 from inference_engine import Device, TorchRuntime
 from open_vocabulary_detector import ImageSize, Prompt, PromptKind
 from PIL import Image
-from transformers import Sam3Model, Sam3VideoModel, Sam3VideoProcessor
+from transformers import Sam3VideoModel, Sam3VideoProcessor
 from transformers.models.sam3_video.modeling_sam3_video import Sam3VideoInferenceSession
 
 from ...video.concept_tracking import (
@@ -16,7 +16,7 @@ from ...video.concept_tracking import (
 )
 from ..checkpoint_config import CheckpointConfig
 from .concept_tracking_session import Sam3ConceptTrackingSession
-from .graphs import Sam3ConceptModules
+from .graphs import Sam3VideoModules, Sam3VideoTowers
 from .prompt_encoder import PromptEncoder
 
 
@@ -31,18 +31,24 @@ class Sam3ConceptTracker(ConceptTracker):
     ``ConceptTrackingParameters`` override the thresholds of this fusion on the loaded model; a hot start shorter
     than its frame counts is rejected, since it would silently disable the removal. Mask post-processing
     (hole filling, speck removal, NMS) needs the optional ``kernels`` package; without it, ``transformers`` skips it.
+
+    The vision encoder (with the tracker neck), the detector and the heavy modules of the tracker run as graphs
+    (``Sam3VideoTowers``); the video model keeps the session and the fusion logic.
     """
 
     MODEL_TYPES: ClassVar[frozenset[str]] = frozenset({"sam3_video"})
 
-    def __init__(self, settings: ConceptTrackerSettings) -> None:
+    def __init__(self, settings: ConceptTrackerSettings, towers: Sam3VideoTowers | None = None) -> None:
         """
-        Check the checkpoint, then load the processor and model and apply the parameter overrides.
+        Check the checkpoint, then load the processor and model, make the model run its graphs and apply the
+        parameter overrides.
 
         Parameters
         ----------
         settings : ConceptTrackerSettings
             Checkpoint, thresholds, device and precision.
+        towers : Sam3VideoTowers | None, optional
+            Graphs to run in place of the heavy modules of the model; by default its own modules with PyTorch.
 
         Raises
         ------
@@ -52,18 +58,42 @@ class Sam3ConceptTracker(ConceptTracker):
             If the checkpoint does not hold a SAM 3 detector.
         """
         super().__init__(settings)
-        CheckpointConfig.require_model_type(settings.weights_path, self.MODEL_TYPES)
         self._runtime: TorchRuntime = TorchRuntime(settings.device, settings.precision)
-        self._processor: Sam3VideoProcessor = Sam3VideoProcessor.from_pretrained(settings.weights_path)
-        self._model: Sam3VideoModel = Sam3VideoModel.from_pretrained(settings.weights_path)
+        self._model: Sam3VideoModel
+        self._processor: Sam3VideoProcessor
+        self._model, self._processor = self.load_model(settings)
         self._runtime.prepare_model(self._model)
-        detector: object = cast(object, self._model.detector_model)
-        if not isinstance(detector, Sam3Model):
-            raise TypeError(f"unexpected SAM 3 video detector: {type(detector)}")
-        self._prompt_encoder: PromptEncoder = PromptEncoder(
-            Sam3ConceptModules.of(detector).to_towers(self._runtime), self._processor
-        )
+        if towers is None:
+            towers = Sam3VideoModules.of(self._model).to_towers(self._runtime)
+        towers.install(self._model)
+        self._prompt_encoder: PromptEncoder = PromptEncoder(towers.concept, self._processor)
         self._apply(settings.parameters)
+
+    @classmethod
+    def load_model(cls, settings: ConceptTrackerSettings) -> tuple[Sam3VideoModel, Sam3VideoProcessor]:
+        """
+        Check the checkpoint and load the ``transformers`` video model and its processor, in float32 on the CPU.
+
+        Parameters
+        ----------
+        settings : ConceptTrackerSettings
+            Checkpoint.
+
+        Returns
+        -------
+        tuple[Sam3VideoModel, Sam3VideoProcessor]
+            Video model with its own modules, and its processor.
+
+        Raises
+        ------
+        ValueError
+            If the checkpoint is not a ``sam3_video`` checkpoint.
+        """
+        CheckpointConfig.require_model_type(settings.weights_path, cls.MODEL_TYPES)
+        return (
+            Sam3VideoModel.from_pretrained(settings.weights_path),
+            Sam3VideoProcessor.from_pretrained(settings.weights_path),
+        )
 
     @property
     def supported_prompt_kinds(self) -> frozenset[PromptKind]:

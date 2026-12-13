@@ -32,6 +32,9 @@ from transformers import (
     Sam3TrackerVideoConfig,
     Sam3TrackerVideoModel,
     Sam3TrackerVideoProcessor,
+    Sam3VideoConfig,
+    Sam3VideoModel,
+    Sam3VideoProcessor,
     SamConfig,
     SamImageProcessor,
     SamModel,
@@ -105,6 +108,13 @@ VIDEO_MEMORY_CONFIG: dict[str, object] = {
     "memory_fuser_intermediate_dim": 64,
     "num_maskmem": 3,
     "max_object_pointers_in_encoder": 4,
+}
+# Masks of the tiny SAM 3 video model at its 16-cell resolution, every detection kept and tracked without a hot start.
+SAM3_VIDEO_CONFIG: dict[str, object] = {
+    "low_res_mask_size": 16,
+    "hotstart_delay": 0,
+    "score_threshold_detection": 0.0,
+    "new_det_thresh": 0.0,
 }
 # Standard deviation of the random weights: the default initialization of tiny models gives logits near 1e-5, which
 # no prompt visibly changes.
@@ -256,18 +266,20 @@ def save_sam3_tracker(directory: Path) -> None:
     Sam3TrackerProcessor(image_processor=image_processor).save_pretrained(directory)
 
 
-def save_sam3_concept(directory: Path) -> None:
-    """
-    Save a tiny random SAM 3 detector, with a tokenizer of single lowercase letters and an image processor at
-    ``SAM3_INPUT_SIZE``.
-    """
-    layers: dict[str, object] = {"hidden_size": DECODER_HIDDEN_SIZE, "num_attention_heads": 2, "intermediate_size": 64}
+def sam3_vocabulary() -> dict[str, int]:
+    """Vocabulary of single lowercase letters, with CLIP's start and end tokens."""
     vocabulary: dict[str, int] = {"<|startoftext|>": 0, "<|endoftext|>": 1}
     for letter in string.ascii_lowercase:
         vocabulary[letter] = len(vocabulary)
         vocabulary[f"{letter}</w>"] = len(vocabulary)
+    return vocabulary
+
+
+def sam3_detector_config(hidden_size: int) -> Sam3Config:
+    """Tiny SAM 3 detector of the given width, with a CLIP text encoder over ``sam3_vocabulary``."""
+    layers: dict[str, object] = {"hidden_size": hidden_size, "num_attention_heads": 2, "intermediate_size": 64}
     text_config: CLIPTextConfig = CLIPTextConfig(
-        vocab_size=len(vocabulary),
+        vocab_size=len(sam3_vocabulary()),
         hidden_size=32,
         intermediate_size=64,
         num_hidden_layers=1,
@@ -278,24 +290,73 @@ def save_sam3_concept(directory: Path) -> None:
         eos_token_id=1,
         pad_token_id=1,
     )
+    return Sam3Config(
+        vision_config=sam3_vision_config(hidden_size),
+        text_config=text_config.to_dict(),
+        geometry_encoder_config={**layers, "num_layers": 1},
+        detr_encoder_config={**layers, "num_layers": 1},
+        detr_decoder_config={**layers, "num_layers": 2, "num_queries": 8},
+        mask_decoder_config={"hidden_size": hidden_size, "num_attention_heads": 2},
+    )
+
+
+def sam3_image_processor() -> Sam3ImageProcessor:
+    return Sam3ImageProcessor(
+        size={"height": SAM3_INPUT_SIZE, "width": SAM3_INPUT_SIZE}, mask_size={"height": 16, "width": 16}
+    )
+
+
+def save_sam3_concept(directory: Path) -> None:
+    """
+    Save a tiny random SAM 3 detector, with a tokenizer of single lowercase letters and an image processor at
+    ``SAM3_INPUT_SIZE``.
+    """
+    randomized(Sam3Model(sam3_detector_config(DECODER_HIDDEN_SIZE))).save_pretrained(directory)
+    Sam3Processor(
+        image_processor=sam3_image_processor(), tokenizer=CLIPTokenizer(vocab=sam3_vocabulary(), merges=[])
+    ).save_pretrained(directory)
+
+
+def save_sam3_video(directory: Path) -> None:
+    """
+    Save a tiny random SAM 3 video model, its detector and tracker as wide as ``VIDEO_HIDDEN_SIZE``, detecting every
+    query from the first frame (``SAM3_VIDEO_CONFIG``).
+    """
+    tracker: dict[str, object] = {
+        **VIDEO_MEMORY_CONFIG,
+        "vision_config": sam3_vision_config(VIDEO_HIDDEN_SIZE),
+        "prompt_encoder_config": video_prompt_encoder_config(SAM3_INPUT_SIZE, 14),
+        "mask_decoder_config": VIDEO_MASK_DECODER_CONFIG,
+        "image_size": SAM3_INPUT_SIZE,
+        "memory_attention_feed_forward_hidden_size": 64,
+    }
     randomized(
-        Sam3Model(
-            Sam3Config(
-                vision_config=sam3_vision_config(),
-                text_config=text_config.to_dict(),
-                geometry_encoder_config={**layers, "num_layers": 1},
-                detr_encoder_config={**layers, "num_layers": 1},
-                detr_decoder_config={**layers, "num_layers": 2, "num_queries": 8},
-                mask_decoder_config={"hidden_size": DECODER_HIDDEN_SIZE, "num_attention_heads": 2},
+        Sam3VideoModel(
+            Sam3VideoConfig.from_dict(
+                {
+                    **SAM3_VIDEO_CONFIG,
+                    "detector_config": sam3_detector_config(VIDEO_HIDDEN_SIZE).to_dict(),
+                    "tracker_config": tracker,
+                }
             )
         )
     ).save_pretrained(directory)
-    image_processor: Sam3ImageProcessor = Sam3ImageProcessor(
-        size={"height": SAM3_INPUT_SIZE, "width": SAM3_INPUT_SIZE}, mask_size={"height": 16, "width": 16}
-    )
-    Sam3Processor(
-        image_processor=image_processor, tokenizer=CLIPTokenizer(vocab=vocabulary, merges=[])
+    Sam3VideoProcessor(
+        image_processor=sam3_image_processor(),
+        video_processor=Sam2VideoVideoProcessor(size={"height": SAM3_INPUT_SIZE, "width": SAM3_INPUT_SIZE}),
+        tokenizer=CLIPTokenizer(vocab=sam3_vocabulary(), merges=[]),
     ).save_pretrained(directory)
+
+
+@pytest.fixture(scope="session")
+def sam3_video_checkpoint(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """
+    Tiny random SAM 3 video checkpoint with its processor.
+    """
+    directory: Path = tmp_path_factory.mktemp("sam3_video")
+    torch.manual_seed(0)
+    save_sam3_video(directory)
+    return directory
 
 
 @pytest.fixture(scope="session")

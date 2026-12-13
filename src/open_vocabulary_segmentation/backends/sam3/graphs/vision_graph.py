@@ -50,9 +50,34 @@ class Sam3VisionGraph(ImageEncoderGraph):
         ValueError
             If the model returns another number of feature maps.
         """
-        vision: Sam3VisionOutput = self.model.get_vision_features(pixel_values=cast(torch.FloatTensor, pixel_values))
+        return self.detector_features(
+            self.model.get_vision_features(pixel_values=cast(torch.FloatTensor, pixel_values))
+        )
+
+    @classmethod
+    def detector_features(
+        cls, vision: Sam3VisionOutput
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """
+        Select the features the detector reads from the output of the vision encoder.
+
+        Parameters
+        ----------
+        vision : Sam3VisionOutput
+            Output of ``get_vision_features``.
+
+        Returns
+        -------
+        tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]
+            The three first FPN levels from the highest resolution, then the position encoding of the third.
+
+        Raises
+        ------
+        ValueError
+            If the vision encoder returns another number of FPN levels.
+        """
         features: tuple[torch.Tensor, ...] = tuple(vision.fpn_hidden_states[:-1])
         positions: tuple[torch.Tensor, ...] = tuple(vision.fpn_position_encoding[:-1])
-        if len(features) != len(self.OUTPUT_NAMES) - 1:
-            raise ValueError(f"expected {len(self.OUTPUT_NAMES)} FPN levels. got {len(features) + 1}")
+        if len(features) != len(cls.OUTPUT_NAMES) - 1:
+            raise ValueError(f"expected {len(cls.OUTPUT_NAMES)} FPN levels. got {len(features) + 1}")
         return features[0], features[1], features[2], positions[-1]

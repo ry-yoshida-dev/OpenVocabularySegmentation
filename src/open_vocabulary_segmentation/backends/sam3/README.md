@@ -22,8 +22,9 @@ Every capability of SAM 3 in `transformers`, from one checkpoint (`facebook/sam3
   the text and visual queries with stable track ids and per-frame tracker scores; each query is registered with
   its encoded features under its own prompt key. A backward pass starts on its start frame,
   although `transformers` starts one frame earlier. Streams drop lost tracks and free the per-frame fusion records,
-  since SAM 3 removes no track of a stream. Mask post-processing (hole filling, NMS) needs the optional `kernels`
-  package.
+  since SAM 3 removes no track of a stream. The vision encoder, the detector and the heavy modules of the tracker
+  run as graphs ([graphs/](./graphs/README.md)), tracking exactly as the video model alone. Mask post-processing
+  (hole filling, NMS) needs the optional `kernels` package.
 
 Video object tracking with the SAM 3 tracker is in [memory_tracker/](../memory_tracker/README.md).
 `facebook/sam3.1` ships only the original `.pt` weights, which `transformers` cannot load.
@@ -33,9 +34,9 @@ Video object tracking with the SAM 3 tracker is in [memory_tracker/](../memory_t
 | Component | Description |
 | --------- | ----------- |
 | [segmenter.py](./segmenter.py) | `Sam3Segmenter`: text, visual, exemplar and visual-only concepts on the graphs of its towers; instances and semantic probabilities; loads the graph modules of a checkpoint. |
-| [graphs/](./graphs/README.md) | The four graphs of concept segmentation, their PyTorch modules and towers. |
+| [graphs/](./graphs/README.md) | The four graphs of concept segmentation and the graphs of video concept tracking, their PyTorch modules and towers. |
 | [promptable_segmenter.py](./promptable_segmenter.py) | `Sam3PromptableSegmenter`: interactive segmentation with the SAM 3 tracker, the SAM 2 segmenter with its own model and processor. |
-| [concept_tracker.py](./concept_tracker.py) | `Sam3ConceptTracker`: loads SAM 3 video, applies parameter overrides and opens sessions. |
+| [concept_tracker.py](./concept_tracker.py) | `Sam3ConceptTracker`: loads SAM 3 video, runs it on the graphs of its towers, applies parameter overrides and opens sessions. |
 | [concept_tracking_session.py](./concept_tracking_session.py) | `Sam3ConceptTrackingSession`: propagation, streaming, reset, track removal and frame results. |
 | [fusion_state_pruner.py](./fusion_state_pruner.py) | `FusionStatePruner`: frees the per-frame and per-track fusion records of a stream. |
 | [prompt_encoder.py](./prompt_encoder.py) | `PromptEncoder`: encodes images, text and visual queries, and the geometry of boxes on an image, caching the geometry of reference images. |

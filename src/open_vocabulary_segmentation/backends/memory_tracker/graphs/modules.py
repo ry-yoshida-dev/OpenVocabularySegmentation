@@ -20,8 +20,8 @@ class MemoryTrackerModules:
 
     Attributes
     ----------
-    vision : SegmenterGraphModule
-        Image encoder.
+    vision : SegmenterGraphModule | None
+        Image encoder; ``None`` for a model without one.
     single_mask_decoder : SegmenterGraphModule
         Mask decoder with the one-mask head.
     multi_mask_decoder : SegmenterGraphModule
@@ -32,7 +32,7 @@ class MemoryTrackerModules:
         Memory encoder.
     """
 
-    vision: SegmenterGraphModule
+    vision: SegmenterGraphModule | None
     single_mask_decoder: SegmenterGraphModule
     multi_mask_decoder: SegmenterGraphModule
     memory_attention: SegmenterGraphModule
@@ -54,7 +54,7 @@ class MemoryTrackerModules:
             Modules sharing the weights of ``model``.
         """
         return cls(
-            vision=TrackerVisionGraph(model),
+            vision=None if model.vision_encoder is None else TrackerVisionGraph(model),
             single_mask_decoder=TrackerMaskDecoderGraph(model.mask_decoder, is_multimask=False),
             multi_mask_decoder=TrackerMaskDecoderGraph(model.mask_decoder, is_multimask=True),
             memory_attention=MemoryAttentionGraph(
@@ -78,7 +78,7 @@ class MemoryTrackerModules:
             Towers backed by ``TorchGraphRuntime``.
         """
         return MemoryTrackerTowers(
-            vision=self.vision.to_graph(runtime),
+            vision=None if self.vision is None else self.vision.to_graph(runtime),
             single_mask_decoder=self.single_mask_decoder.to_graph(runtime),
             multi_mask_decoder=self.multi_mask_decoder.to_graph(runtime),
             memory_attention=self.memory_attention.to_graph(runtime),

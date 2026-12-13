@@ -1,8 +1,9 @@
+from collections.abc import Mapping
 from typing import ClassVar, cast
 
 import torch
 from transformers.modeling_outputs import BaseModelOutputWithPooling
-from transformers.models.sam3.modeling_sam3 import Sam3VisionEncoderOutput
+from transformers.models.sam3.modeling_sam3 import Sam3ImageSegmentationOutput, Sam3VisionEncoderOutput
 
 from ...mask_decoder import SegmenterGraphModule
 from ..model_outputs import Sam3ConceptModel, Sam3SegmentationOutput
@@ -56,6 +57,29 @@ class Sam3DetectorGraph(SegmenterGraphModule):
         axes: dict[str, dict[int, str]] = {name: {0: self.IMAGE_AXIS} for name in self.FEATURE_NAMES}
         axes.update({name: {0: self.IMAGE_AXIS, 1: self.TOKEN_AXIS} for name in self.PROMPT_INPUT_NAMES})
         return axes
+
+    @staticmethod
+    def model_output(outputs: Mapping[str, torch.Tensor]) -> Sam3ImageSegmentationOutput:
+        """
+        Wrap the outputs of the graph in the output type of ``Sam3Model``, which its post-processing reads.
+
+        Parameters
+        ----------
+        outputs : Mapping[str, torch.Tensor]
+            Outputs of the graph by name.
+
+        Returns
+        -------
+        Sam3ImageSegmentationOutput
+            The same tensors as a model output.
+        """
+        return Sam3ImageSegmentationOutput(
+            pred_masks=cast(torch.FloatTensor, outputs["pred_masks"]),
+            pred_boxes=cast(torch.FloatTensor, outputs["pred_boxes"]),
+            pred_logits=cast(torch.FloatTensor, outputs["pred_logits"]),
+            presence_logits=cast(torch.FloatTensor, outputs["presence_logits"]),
+            semantic_seg=cast(torch.FloatTensor, outputs["semantic_seg"]),
+        )
 
     def forward(
         self,

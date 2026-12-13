@@ -8,7 +8,8 @@ puts adapters in their place in the model, so the model keeps its session, its c
 pointers, their temporal encoding, the prompt encoder and the small heads, and tracks exactly as it does alone.
 
 - **Vision**: `pixel_values` in, the two projected high-resolution maps, the main features and their position
-  encodings out, as `get_image_features` returns them.
+  encodings out, as `get_image_features` returns them. A model without its own vision encoder (the tracker of SAM 3
+  video) has no vision graph: its owner supplies the features.
 - **Mask decoder**: the frame features and the prompt embeddings in, mask logits, predicted IoU, output tokens and
   object score logits out; one graph per mask head.
 - **Memory attention**: the main features of the current frame, the spatial memory with one axis per memory frame and

@@ -1,5 +1,5 @@
 from collections.abc import Mapping, Sequence
-from typing import ClassVar, cast
+from typing import ClassVar
 
 import numpy as np
 import torch
@@ -17,7 +17,7 @@ from ...result import SegmentationResult, SemanticSegmentationResult
 from ...segmenter import OpenVocabularySegmenter
 from ...settings import SegmenterSettings
 from ..checkpoint_config import CheckpointConfig
-from .graphs import Sam3ConceptModules, Sam3ConceptTowers
+from .graphs import Sam3ConceptModules, Sam3ConceptTowers, Sam3DetectorGraph
 from .model_outputs import Sam3ConceptModel
 from .prediction import Sam3Prediction
 from .prompt_encoder import PromptEncoder
@@ -308,13 +308,7 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         )
         inputs.update(prompt_features=prompt_features, prompt_mask=prompt_mask)
         outputs: dict[str, torch.Tensor] = detector.run_tensors(detector.select_inputs(inputs))
-        segmentation: Sam3ImageSegmentationOutput = Sam3ImageSegmentationOutput(
-            pred_masks=cast(torch.FloatTensor, outputs["pred_masks"]),
-            pred_boxes=cast(torch.FloatTensor, outputs["pred_boxes"]),
-            pred_logits=cast(torch.FloatTensor, outputs["pred_logits"]),
-            presence_logits=cast(torch.FloatTensor, outputs["presence_logits"]),
-            semantic_seg=cast(torch.FloatTensor, outputs["semantic_seg"]),
-        )
+        segmentation: Sam3ImageSegmentationOutput = Sam3DetectorGraph.model_output(outputs)
         self._collect(segmentation, group.image_indices, query_id, class_id, prediction)
 
     def _collect(
