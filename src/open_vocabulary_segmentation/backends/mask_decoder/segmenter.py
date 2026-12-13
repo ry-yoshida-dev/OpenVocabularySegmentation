@@ -1,6 +1,6 @@
 from abc import abstractmethod
 from collections.abc import Sequence
-from typing import ClassVar, Final, TypeIs
+from typing import ClassVar, Final, TypeGuard
 
 import numpy as np
 import torch
@@ -95,7 +95,7 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
     @staticmethod
     def is_class_of(
         segmenter_class: type[PromptableSegmenter],
-    ) -> TypeIs[type["MaskDecoderSegmenter[PretrainedProcessor]"]]:
+    ) -> TypeGuard[type["MaskDecoderSegmenter[PretrainedProcessor]"]]:
         """
         Whether a promptable segmenter class is a SAM-family segmenter running graphs.
 
