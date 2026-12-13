@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 
 import torch
+from inference_engine import TorchGraphRuntime, TorchRuntime
 
 
 class SegmenterGraphModule(torch.nn.Module, ABC):
@@ -47,3 +48,19 @@ class SegmenterGraphModule(torch.nn.Module, ABC):
         dict[str, dict[int, str]]
             Axis names by axis index, per input name.
         """
+
+    def to_graph(self, runtime: TorchRuntime) -> TorchGraphRuntime:
+        """
+        Run the module with PyTorch, moving and casting it in place.
+
+        Parameters
+        ----------
+        runtime : TorchRuntime
+            Device and precision to run on.
+
+        Returns
+        -------
+        TorchGraphRuntime
+            Graph taking ``input_names`` and returning ``output_names``.
+        """
+        return TorchGraphRuntime(self, runtime, self.input_names, self.output_names)

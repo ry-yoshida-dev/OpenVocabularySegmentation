@@ -3,12 +3,11 @@ from typing import cast
 import numpy as np
 import torch
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import TorchRuntime
 from PIL import Image
 from stub_sam3 import StubSam3
-from transformers import Sam3Model, Sam3Processor
+from transformers import Sam3Processor
 
-from open_vocabulary_segmentation import Device, Precision, Prompt, TextQuery, VisualQuery, VisualReference
+from open_vocabulary_segmentation import Prompt, TextQuery, VisualQuery, VisualReference
 from open_vocabulary_segmentation.backends.sam3 import PromptEncoder, PromptEncoding
 
 
@@ -25,7 +24,7 @@ def reference_with(box_count: int) -> VisualReference:
 
 
 def build_encoder(stub: StubSam3) -> PromptEncoder:
-    return PromptEncoder(cast(Sam3Model, stub), cast(Sam3Processor, stub), TorchRuntime(Device.CPU, Precision.FLOAT32))
+    return PromptEncoder(stub.towers, cast(Sam3Processor, stub))
 
 
 def test_visual_query_reads_the_visual_text_and_the_geometry_of_its_references() -> None:

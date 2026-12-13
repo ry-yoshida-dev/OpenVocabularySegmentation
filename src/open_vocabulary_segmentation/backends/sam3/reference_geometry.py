@@ -6,7 +6,8 @@ import torch
 @dataclass(frozen=True, eq=False)
 class ReferenceGeometry:
     """
-    Geometry prompt tokens of the boxes of one visual reference, encoded on its reference image.
+    Geometry prompt tokens of boxes encoded on their image: the boxes of a visual reference on its reference image, or
+    the box exemplars of a segmented image.
 
     Attributes
     ----------
@@ -40,6 +41,6 @@ class ReferenceGeometry:
         Returns
         -------
         int
-            Boxes of the reference plus one.
+            Boxes plus one.
         """
         return int(self.features.shape[0])

@@ -31,7 +31,7 @@ Points, boxes and binary masks are mapped into the model input frame by `ModelFr
 | [towers.py](./towers.py) | `MaskDecoderTowers`: the image encoder and the one-mask and three-mask decoder graphs, run by any `GraphRuntime`. |
 | [pretrained_processor.py](./pretrained_processor.py) | `PretrainedProcessor`: what the segmenters need of every processor, saving it next to exported graphs. |
 | [modules.py](./modules.py) | `MaskDecoderModules`: the PyTorch modules of those graphs, run with PyTorch or exported. |
-| [graph_module.py](./graph_module.py) | `SegmenterGraphModule`: base of the graph modules, naming their inputs, outputs and dynamic axes. |
+| [graph_module.py](./graph_module.py) | `SegmenterGraphModule`: base of the graph modules (also of SAM 3 concept segmentation), naming their inputs, outputs and dynamic axes, and run with PyTorch by `to_graph`. |
 | [image_encoder_graph.py](./image_encoder_graph.py) | `ImageEncoderGraph`: base of the image encoder graphs, `pixel_values` in and the image features out. |
 | [mask_decoder_graph.py](./mask_decoder_graph.py) | `MaskDecoderGraph`: base of the decoder graphs, image features and `PromptArrays` in, `masks` and `iou_scores` out, with dynamic prompt and token counts. |
 | [prompt_embedding.py](./prompt_embedding.py) | `PromptEmbedding`: sparse and dense embeddings of a `transformers` prompt encoder computed from `PromptArrays`, identical to the encoder's own for every signature. |

@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import cast
 
@@ -59,6 +60,55 @@ class PromptEncoding:
             True if ``prompt`` equals the prompt of the encoding.
         """
         return self.prompt == prompt
+
+    def row(self, query_id: int) -> tuple[torch.Tensor, torch.Tensor]:
+        """
+        Padded row of one query.
+
+        Parameters
+        ----------
+        query_id : int
+            Index of the query in ``prompt.queries``.
+
+        Returns
+        -------
+        tuple[torch.Tensor, torch.Tensor]
+            Features, shape (T, D), and attention mask, shape (T,).
+        """
+        return self.features[query_id], self.attention_mask[query_id]
+
+    @staticmethod
+    def padded_rows(rows: Sequence[tuple[torch.Tensor, torch.Tensor]]) -> tuple[torch.Tensor, torch.Tensor]:
+        """
+        Stack prompt rows of different lengths, padding each with masked-out zeros to the longest.
+
+        Parameters
+        ----------
+        rows : Sequence[tuple[torch.Tensor, torch.Tensor]]
+            Features, shape (T_i, D), and attention mask, shape (T_i,), of each row, on one device.
+
+        Returns
+        -------
+        tuple[torch.Tensor, torch.Tensor]
+            Features, shape (N, T, D), and attention mask as ``long``, shape (N, T).
+
+        Raises
+        ------
+        ValueError
+            If ``rows`` is empty.
+        """
+        if not rows:
+            raise ValueError("rows must contain at least one row.")
+        token_count: int = max(int(features.shape[0]) for features, _ in rows)
+        first_features: torch.Tensor = rows[0][0]
+        features: torch.Tensor = first_features.new_zeros((len(rows), token_count, int(first_features.shape[1])))
+        attention_mask: torch.Tensor = torch.zeros(
+            (len(rows), token_count), dtype=torch.long, device=first_features.device
+        )
+        for index, (row_features, row_mask) in enumerate(rows):
+            features[index, : row_features.shape[0]] = row_features
+            attention_mask[index, : row_mask.shape[0]] = row_mask.long()
+        return features, attention_mask
 
     def text_embeddings(self, query_id: int, batch_size: int) -> BaseModelOutputWithPooling:
         """

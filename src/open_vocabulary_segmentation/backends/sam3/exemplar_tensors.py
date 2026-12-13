@@ -4,7 +4,6 @@ from typing import ClassVar
 
 import numpy as np
 import torch
-from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize
 
 from ...array_types import FloatArray, IntArray
@@ -14,7 +13,7 @@ from ...exemplars import BoxExemplars
 @dataclass(frozen=True, eq=False)
 class ExemplarTensors:
     """
-    Box exemplars of a group of images in the layout ``Sam3Model`` reads.
+    Box exemplars of a group of images in the layout the SAM 3 geometry encoder reads.
 
     Boxes are normalized by their image size and written as ``(cx, cy, w, h)``; images with fewer boxes than the
     group maximum are padded with boxes labeled ``PADDING_LABEL``, which SAM 3 masks out.
@@ -22,7 +21,7 @@ class ExemplarTensors:
     Attributes
     ----------
     boxes : torch.Tensor
-        Normalized CXCYWH boxes on the runtime device and dtype, shape (B, M, 4).
+        Normalized CXCYWH boxes in float32 on the CPU, shape (B, M, 4).
     labels : torch.Tensor
         ``1`` for positive, ``0`` for negative and ``PADDING_LABEL`` for padding boxes, shape (B, M).
     """
@@ -35,9 +34,7 @@ class ExemplarTensors:
     labels: torch.Tensor
 
     @classmethod
-    def build(
-        cls, exemplars: Sequence[BoxExemplars], image_sizes: Sequence[ImageSize], runtime: TorchRuntime
-    ) -> "ExemplarTensors":
+    def build(cls, exemplars: Sequence[BoxExemplars], image_sizes: Sequence[ImageSize]) -> "ExemplarTensors":
         """
         Normalize and pad the exemplars of a group of images.
 
@@ -47,8 +44,6 @@ class ExemplarTensors:
             Exemplars of each image of the group.
         image_sizes : Sequence[ImageSize]
             Size of each image of the group.
-        runtime : TorchRuntime
-            Device and dtype of the model.
 
         Raises
         ------
@@ -73,7 +68,4 @@ class ExemplarTensors:
             extents: FloatArray = normalized[:, 2:] - normalized[:, :2]
             boxes[index, : len(normalized)] = np.concatenate([centers, extents], axis=1)
             labels[index, : len(normalized)] = np.where(entry.is_positive, cls.POSITIVE_LABEL, cls.NEGATIVE_LABEL)
-        return cls(
-            boxes=runtime.to_model_input(torch.from_numpy(boxes)),
-            labels=runtime.to_device(torch.from_numpy(labels)),
-        )
+        return cls(boxes=torch.from_numpy(boxes.astype(np.float32)), labels=torch.from_numpy(labels))

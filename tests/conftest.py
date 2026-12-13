@@ -1,3 +1,4 @@
+import string
 from collections.abc import Callable
 from pathlib import Path
 
@@ -7,12 +8,18 @@ import torch
 from geometry import Box2DFormat, Boxes2D
 from PIL import Image
 from transformers import (
+    CLIPTextConfig,
+    CLIPTokenizer,
     EdgeTamConfig,
     EdgeTamModel,
     Sam2Config,
     Sam2ImageProcessor,
     Sam2Model,
     Sam2Processor,
+    Sam3Config,
+    Sam3ImageProcessor,
+    Sam3Model,
+    Sam3Processor,
     Sam3TrackerConfig,
     Sam3TrackerModel,
     Sam3TrackerProcessor,
@@ -169,7 +176,7 @@ def save_edgetam(directory: Path) -> None:
     sam2_processor(SAM_INPUT_SIZE).save_pretrained(directory)
 
 
-def save_sam3_tracker(directory: Path) -> None:
+def sam3_vision_config() -> dict[str, object]:
     backbone: dict[str, object] = {
         "model_type": "sam3_vit_model",
         "hidden_size": 32,
@@ -182,11 +189,15 @@ def save_sam3_tracker(directory: Path) -> None:
         "global_attn_indexes": [1],
         "pretrain_image_size": SAM3_INPUT_SIZE,
     }
-    vision: dict[str, object] = {
+    return {
         "backbone_config": backbone,
         "fpn_hidden_size": DECODER_HIDDEN_SIZE,
         "backbone_feature_sizes": SAM2_FEATURE_SIZES,
     }
+
+
+def save_sam3_tracker(directory: Path) -> None:
+    vision: dict[str, object] = sam3_vision_config()
     randomized(
         Sam3TrackerModel(
             Sam3TrackerConfig(
@@ -200,6 +211,59 @@ def save_sam3_tracker(directory: Path) -> None:
         size={"height": SAM3_INPUT_SIZE, "width": SAM3_INPUT_SIZE}, mask_size={"height": 16, "width": 16}
     )
     Sam3TrackerProcessor(image_processor=image_processor).save_pretrained(directory)
+
+
+def save_sam3_concept(directory: Path) -> None:
+    """
+    Save a tiny random SAM 3 detector, with a tokenizer of single lowercase letters and an image processor at
+    ``SAM3_INPUT_SIZE``.
+    """
+    layers: dict[str, object] = {"hidden_size": DECODER_HIDDEN_SIZE, "num_attention_heads": 2, "intermediate_size": 64}
+    vocabulary: dict[str, int] = {"<|startoftext|>": 0, "<|endoftext|>": 1}
+    for letter in string.ascii_lowercase:
+        vocabulary[letter] = len(vocabulary)
+        vocabulary[f"{letter}</w>"] = len(vocabulary)
+    text_config: CLIPTextConfig = CLIPTextConfig(
+        vocab_size=len(vocabulary),
+        hidden_size=32,
+        intermediate_size=64,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        max_position_embeddings=32,
+        projection_dim=32,
+        bos_token_id=0,
+        eos_token_id=1,
+        pad_token_id=1,
+    )
+    randomized(
+        Sam3Model(
+            Sam3Config(
+                vision_config=sam3_vision_config(),
+                text_config=text_config.to_dict(),
+                geometry_encoder_config={**layers, "num_layers": 1},
+                detr_encoder_config={**layers, "num_layers": 1},
+                detr_decoder_config={**layers, "num_layers": 2, "num_queries": 8},
+                mask_decoder_config={"hidden_size": DECODER_HIDDEN_SIZE, "num_attention_heads": 2},
+            )
+        )
+    ).save_pretrained(directory)
+    image_processor: Sam3ImageProcessor = Sam3ImageProcessor(
+        size={"height": SAM3_INPUT_SIZE, "width": SAM3_INPUT_SIZE}, mask_size={"height": 16, "width": 16}
+    )
+    Sam3Processor(
+        image_processor=image_processor, tokenizer=CLIPTokenizer(vocab=vocabulary, merges=[])
+    ).save_pretrained(directory)
+
+
+@pytest.fixture(scope="session")
+def sam3_concept_checkpoint(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """
+    Tiny random SAM 3 concept segmentation checkpoint with its processor.
+    """
+    directory: Path = tmp_path_factory.mktemp("sam3_concept")
+    torch.manual_seed(0)
+    save_sam3_concept(directory)
+    return directory
 
 
 def sam2_processor(input_size: int) -> Sam2Processor:

@@ -1,14 +1,12 @@
 import numpy as np
 import pytest
+import torch
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import TorchRuntime
 
 from open_vocabulary_segmentation import (
     BoxExemplars,
-    Device,
     ImageExemplars,
     ImageSize,
-    Precision,
     Prompt,
     SegmentationResult,
 )
@@ -61,15 +59,14 @@ def test_image_exemplars_are_keyed_by_stripped_class_names() -> None:
 def test_exemplar_tensors_are_normalized_cxcywh_and_padded() -> None:
     first: BoxExemplars = BoxExemplars(positive_boxes=boxes([[0, 0, 50, 50]]), negative_boxes=boxes([[50, 0, 100, 50]]))
     second: BoxExemplars = BoxExemplars(positive_boxes=boxes([[0, 0, 10, 10]]))
-    tensors: ExemplarTensors = ExemplarTensors.build(
-        [first, second], [IMAGE_SIZE, ImageSize(width=20, height=20)], TorchRuntime(Device.CPU, Precision.FLOAT32)
-    )
+    tensors: ExemplarTensors = ExemplarTensors.build([first, second], [IMAGE_SIZE, ImageSize(width=20, height=20)])
     assert tuple(tensors.boxes.shape) == (2, 2, 4)
     assert tensors.boxes[0, 0].tolist() == pytest.approx([0.25, 0.5, 0.5, 1.0])
     assert tensors.boxes[1, 0].tolist() == pytest.approx([0.25, 0.25, 0.5, 0.5])
+    assert tensors.boxes.dtype == torch.float32
     assert tensors.labels.tolist() == [[1, 0], [1, ExemplarTensors.PADDING_LABEL]]
     with pytest.raises(ValueError, match="expected exemplars for 1 images"):
-        ExemplarTensors.build([first, second], [IMAGE_SIZE], TorchRuntime(Device.CPU, Precision.FLOAT32))
+        ExemplarTensors.build([first, second], [IMAGE_SIZE])
 
 
 def test_sam3_prediction_merges_query_runs() -> None:

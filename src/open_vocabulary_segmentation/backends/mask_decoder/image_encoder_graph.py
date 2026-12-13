@@ -5,8 +5,8 @@ from .graph_module import SegmenterGraphModule
 
 class ImageEncoderGraph(SegmenterGraphModule):
     """
-    Image encoder graph of a SAM-family model: ``pixel_values`` of a mini-batch in, the image features out, the main
-    embedding last.
+    Image encoder graph of a SAM-family model: ``pixel_values`` of a mini-batch in, the image features out, with a
+    dynamic batch size.
 
     Subclasses set ``OUTPUT_NAMES`` and return the features in that order.
     """

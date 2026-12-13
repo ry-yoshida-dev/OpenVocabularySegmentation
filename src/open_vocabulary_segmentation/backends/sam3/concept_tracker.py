@@ -16,6 +16,7 @@ from ...video.concept_tracking import (
 )
 from ..checkpoint_config import CheckpointConfig
 from .concept_tracking_session import Sam3ConceptTrackingSession
+from .graphs import Sam3ConceptModules
 from .prompt_encoder import PromptEncoder
 
 
@@ -59,7 +60,9 @@ class Sam3ConceptTracker(ConceptTracker):
         detector: object = cast(object, self._model.detector_model)
         if not isinstance(detector, Sam3Model):
             raise TypeError(f"unexpected SAM 3 video detector: {type(detector)}")
-        self._prompt_encoder: PromptEncoder = PromptEncoder(detector, self._processor, self._runtime)
+        self._prompt_encoder: PromptEncoder = PromptEncoder(
+            Sam3ConceptModules.of(detector).to_towers(self._runtime), self._processor
+        )
         self._apply(settings.parameters)
 
     @property

@@ -1,26 +1,86 @@
 from collections.abc import Sequence
-from types import SimpleNamespace
 from typing import ClassVar
 
 import torch
+from inference_engine import Device, Precision, TorchGraphRuntime, TorchRuntime
 from PIL import Image
+
+from open_vocabulary_segmentation.backends.sam3.graphs import (
+    Sam3ConceptTowers,
+    Sam3DetectorGraph,
+    Sam3GeometryGraph,
+    Sam3TextGraph,
+    Sam3VisionGraph,
+)
+
+
+class StubVision(torch.nn.Module):
+    def forward(self, pixel_values: torch.Tensor) -> tuple[torch.Tensor, ...]:
+        features: torch.Tensor = torch.zeros(len(pixel_values), 1, 2, 2)
+        return features, features, features, features
+
+
+class StubText(torch.nn.Module):
+    def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
+        return input_ids.unsqueeze(-1).expand(-1, -1, StubSam3.HIDDEN_SIZE).float()
+
+
+class StubGeometry(torch.nn.Module):
+    def __init__(self) -> None:
+        super().__init__()
+        self.call_count: int = 0
+
+    def forward(
+        self,
+        boxes: torch.Tensor,
+        box_labels: torch.Tensor,
+        backbone_features_2: torch.Tensor,
+        position_encoding: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        self.call_count += 1
+        token_count: int = int(boxes.shape[1]) + 1
+        features: torch.Tensor = torch.full((1, token_count, StubSam3.HIDDEN_SIZE), float(-self.call_count))
+        return features, torch.ones(1, token_count, dtype=torch.long)
+
+
+class StubDetector(torch.nn.Module):
+    def forward(self, prompt_features: torch.Tensor, prompt_mask: torch.Tensor) -> tuple[torch.Tensor, ...]:
+        return tuple(torch.zeros(len(prompt_features)) for _ in Sam3DetectorGraph.OUTPUT_NAMES)
 
 
 class StubSam3:
     """
-    SAM 3 detector and processor in one: text features encode the token count, geometry features the box count.
+    SAM 3 graphs and processor in one: text features encode the token ids, geometry features the box count.
 
-    Every text reads ``TEXT_TOKEN_COUNT`` valid tokens; a geometry encoding has one token per box plus the CLS token,
-    filled with the number of the call so that cached geometry is recognized.
+    Every text reads ``TEXT_TOKEN_COUNT`` valid tokens whose ids are the index of the text; a geometry encoding has one
+    token per box plus the CLS token, filled with minus the number of the call so that cached geometry is recognized.
     """
 
     HIDDEN_SIZE: ClassVar[int] = 4
     TEXT_TOKEN_COUNT: ClassVar[int] = 3
 
     def __init__(self) -> None:
-        self.geometry_call_count: int = 0
         self.tokenizer: StubSam3 = self
         self.image_processor: StubSam3 = self
+        self._geometry: StubGeometry = StubGeometry()
+        runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
+        self.towers: Sam3ConceptTowers = Sam3ConceptTowers(
+            vision=TorchGraphRuntime(StubVision(), runtime, ("pixel_values",), Sam3VisionGraph.OUTPUT_NAMES),
+            text=TorchGraphRuntime(StubText(), runtime, Sam3TextGraph.INPUT_NAMES, Sam3TextGraph.OUTPUT_NAMES),
+            geometry=TorchGraphRuntime(
+                self._geometry,
+                runtime,
+                (*Sam3GeometryGraph.BOX_INPUT_NAMES, *Sam3GeometryGraph.FEATURE_NAMES),
+                Sam3GeometryGraph.OUTPUT_NAMES,
+            ),
+            detector=TorchGraphRuntime(
+                StubDetector(), runtime, Sam3DetectorGraph.PROMPT_INPUT_NAMES, Sam3DetectorGraph.OUTPUT_NAMES
+            ),
+        )
+
+    @property
+    def geometry_call_count(self) -> int:
+        return self._geometry.call_count
 
     def __call__(
         self,
@@ -38,24 +98,3 @@ class StubSam3:
         attention_mask[:, : self.TEXT_TOKEN_COUNT] = 1
         input_ids: torch.Tensor = torch.arange(len(texts)).unsqueeze(1).expand(-1, max_length)
         return {"input_ids": input_ids, "attention_mask": attention_mask}
-
-    def get_text_features(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> SimpleNamespace:
-        features: torch.Tensor = input_ids.unsqueeze(-1).expand(-1, -1, self.HIDDEN_SIZE).float()
-        return SimpleNamespace(pooler_output=features)
-
-    def get_vision_features(self, pixel_values: torch.Tensor) -> SimpleNamespace:
-        features: tuple[torch.Tensor, ...] = (torch.zeros(1, 1, 2, 2), torch.zeros(1, 1, 1, 1))
-        return SimpleNamespace(fpn_hidden_states=features, fpn_position_encoding=features)
-
-    def geometry_encoder(
-        self,
-        box_embeddings: torch.Tensor,
-        box_mask: torch.Tensor,
-        box_labels: torch.Tensor,
-        img_feats: tuple[torch.Tensor, ...],
-        img_pos_embeds: tuple[torch.Tensor, ...],
-    ) -> SimpleNamespace:
-        self.geometry_call_count += 1
-        token_count: int = int(box_embeddings.shape[1]) + 1
-        features: torch.Tensor = torch.full((1, token_count, self.HIDDEN_SIZE), float(-self.geometry_call_count))
-        return SimpleNamespace(last_hidden_state=features, attention_mask=torch.ones(1, token_count, dtype=torch.bool))

@@ -1,13 +1,13 @@
-from collections.abc import Sequence
-from dataclasses import replace
+from collections.abc import Mapping, Sequence
 from typing import ClassVar, cast
 
 import numpy as np
 import torch
-from inference_engine import TorchRuntime
+from inference_engine import GraphRuntime, TorchRuntime
 from open_vocabulary_detector import ImageSize, Prompt, PromptKind
 from PIL import Image
-from transformers import BatchFeature, Sam3LiteTextModel, Sam3Model, Sam3Processor
+from transformers import Sam3LiteTextModel, Sam3Model, Sam3Processor
+from transformers.models.sam3.modeling_sam3 import Sam3ImageSegmentationOutput
 
 from ...array_types import BoolArray, Float32Array, FloatArray, IntArray
 from ...exemplars import BoxExemplars, ImageExemplars
@@ -17,12 +17,13 @@ from ...result import SegmentationResult, SemanticSegmentationResult
 from ...segmenter import OpenVocabularySegmenter
 from ...settings import SegmenterSettings
 from ..checkpoint_config import CheckpointConfig
-from .exemplar_tensors import ExemplarTensors
-from .model_outputs import Sam3SegmentationOutput, Sam3VisionOutput
+from .graphs import Sam3ConceptModules, Sam3ConceptTowers
+from .model_outputs import Sam3ConceptModel
 from .prediction import Sam3Prediction
 from .prompt_encoder import PromptEncoder
 from .prompt_encoding import PromptEncoding
 from .query_group import QueryGroup
+from .reference_geometry import ReferenceGeometry
 
 
 class Sam3Segmenter(OpenVocabularySegmenter):
@@ -36,11 +37,13 @@ class Sam3Segmenter(OpenVocabularySegmenter):
     ``PromptEncoder.VISUAL_TEXT``. Besides instances, the semantic head gives a probability map per class
     (``segment_semantic_images``).
 
-    The images of a mini-batch are encoded once, the queries of a prompt are encoded once and reused while the same
-    prompt is segmented, and the detection and mask decoders run once per query over the images without
-    exemplars of its class and once over the images with exemplars, whose box counts are padded with ignored
-    boxes. An instance scores the product of its query match and the presence of the concept in the image. Queries
-    run independently, so one object may be found by several queries; the class-wise NMS merges those of one class.
+    The model runs as the four graphs of ``Sam3ConceptTowers`` (vision, text, geometry, detector), by PyTorch or, from
+    an export, by ONNX Runtime or a Triton server. The images of a mini-batch are encoded once, the queries of a
+    prompt are encoded once and reused while the same prompt is segmented, and the detector runs once per query
+    over the images without exemplars of its class and once over the images with exemplars. The exemplars of each
+    image are encoded on it, and the prompt rows of the images are padded to the longest with masked-out tokens.
+    An instance scores the product of its query match and the presence of the concept in the image. Queries run
+    independently, so one object may be found by several queries; the class-wise NMS merges those of one class.
 
     When no instance of a query passes the threshold, the ``transformers``
     post-processing returns its masks at model resolution, so empty results are rebuilt at the image size.
@@ -51,33 +54,65 @@ class Sam3Segmenter(OpenVocabularySegmenter):
     LITE_TEXT_MODEL_TYPES: ClassVar[frozenset[str]] = frozenset({"sam3_lite_text"})
     MASK_THRESHOLD: ClassVar[float] = 0.5
 
-    def __init__(self, settings: SegmenterSettings) -> None:
+    def __init__(self, settings: SegmenterSettings, towers: Sam3ConceptTowers | None = None) -> None:
         """
-        Check the checkpoint, then load the processor and model.
+        Load the processor, and the graphs unless given.
 
         Parameters
         ----------
         settings : SegmenterSettings
             SAM 3 checkpoint, batching, device, precision and thresholds.
+        towers : Sam3ConceptTowers | None, optional
+            Graphs to run; None loads the checkpoint and runs it with PyTorch on ``device`` in ``precision``.
+
+        Raises
+        ------
+        ValueError
+            If the graphs are loaded and the checkpoint is not one of ``MODEL_TYPES``.
+        """
+        super().__init__(settings)
+        self._processor: Sam3Processor = Sam3Processor.from_pretrained(settings.weights_path)
+        self._towers: Sam3ConceptTowers = (
+            self.load_modules(settings.weights_path).to_towers(TorchRuntime(settings.device, settings.precision))
+            if towers is None
+            else towers
+        )
+        self._prompt_encoder: PromptEncoder = PromptEncoder(self._towers, self._processor)
+        self._visual_only_encoder: PromptEncoder = PromptEncoder(self._towers, self._processor)
+        self._active_encoding: PromptEncoding | None = None
+        self._visual_only_encoding: PromptEncoding | None = None
+
+    @classmethod
+    def load_modules(cls, weights_path: str, attention_implementation: str | None = None) -> Sam3ConceptModules:
+        """
+        Load the detector of a checkpoint in float32 on the CPU and wrap its graphs.
+
+        Parameters
+        ----------
+        weights_path : str
+            Hugging Face Hub model id or local checkpoint directory.
+        attention_implementation : str | None, optional
+            ``attn_implementation`` of ``transformers``; None keeps the default. ONNX export takes ``"eager"``,
+            since the decomposition of scaled dot-product attention fails to trace the detector.
+
+        Returns
+        -------
+        Sam3ConceptModules
+            Modules of the four graphs.
 
         Raises
         ------
         ValueError
             If the checkpoint is not one of ``MODEL_TYPES``.
         """
-        super().__init__(settings)
-        model_type: str = CheckpointConfig.require_model_type(settings.weights_path, self.MODEL_TYPES)
-        self._runtime: TorchRuntime = TorchRuntime(settings.device, settings.precision)
-        self._processor: Sam3Processor = Sam3Processor.from_pretrained(settings.weights_path)
-        self._model: Sam3Model | Sam3LiteTextModel = (
-            Sam3LiteTextModel.from_pretrained(settings.weights_path)
-            if model_type in self.LITE_TEXT_MODEL_TYPES
-            else Sam3Model.from_pretrained(settings.weights_path)
+        model_type: str = CheckpointConfig.require_model_type(weights_path, cls.MODEL_TYPES)
+        model_class: type[Sam3Model | Sam3LiteTextModel] = (
+            Sam3LiteTextModel if model_type in cls.LITE_TEXT_MODEL_TYPES else Sam3Model
         )
-        self._runtime.prepare_model(self._model)
-        self._prompt_encoder: PromptEncoder = PromptEncoder(self._model, self._processor, self._runtime)
-        self._active_encoding: PromptEncoding | None = None
-        self._visual_only_encoding: PromptEncoding | None = None
+        model: Sam3ConceptModel = model_class.from_pretrained(
+            weights_path, attn_implementation=attention_implementation
+        )
+        return Sam3ConceptModules.of(model)
 
     @property
     def supported_prompt_kinds(self) -> frozenset[PromptKind]:
@@ -187,16 +222,12 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         is_semantic_requested: bool,
     ) -> Sam3Prediction:
         encoding: PromptEncoding = self._encoding_of(prompt)
-        image_inputs: BatchFeature = self._processor.image_processor(images=list(images), return_tensors="pt")
         image_sizes: list[ImageSize] = [ImageSize.from_image(image) for image in images]
         prediction: Sam3Prediction = Sam3Prediction.start(prompt, image_sizes, is_semantic_requested)
-        with torch.inference_mode():
-            vision: Sam3VisionOutput = self._model.get_vision_features(
-                pixel_values=cast(torch.FloatTensor, self._runtime.to_model_input(image_inputs["pixel_values"]))
-            )
-            for query_id, class_id in enumerate(prompt.query_class_ids):
-                for group in self._query_groups(prompt, query_id, encoding, exemplars):
-                    self._run_group(vision, group, query_id, class_id, prediction)
+        features: dict[str, torch.Tensor] = self._prompt_encoder.encode_images(images)
+        for query_id, class_id in enumerate(prompt.query_class_ids):
+            for group in self._query_groups(prompt, query_id, encoding, exemplars):
+                self._run_group(features, group, query_id, class_id, prediction)
         return prediction
 
     def _query_groups(
@@ -250,47 +281,45 @@ class Sam3Segmenter(OpenVocabularySegmenter):
 
     def _run_group(
         self,
-        vision: Sam3VisionOutput,
+        features: Mapping[str, torch.Tensor],
         group: QueryGroup,
         query_id: int,
         class_id: int,
         prediction: Sam3Prediction,
     ) -> None:
-        exemplar_tensors: ExemplarTensors | None = (
-            None
-            if group.exemplars is None
-            else ExemplarTensors.build(
-                group.exemplars, [prediction.image_sizes[index] for index in group.image_indices], self._runtime
-            )
+        text_row: tuple[torch.Tensor, torch.Tensor] = group.text_encoding.row(group.text_index)
+        rows: list[tuple[torch.Tensor, torch.Tensor]] = [text_row] * len(group.image_indices)
+        if group.exemplars is not None:
+            rows = []
+            for image_index, exemplars in zip(group.image_indices, group.exemplars, strict=True):
+                geometry: ReferenceGeometry = self._prompt_encoder.geometry(
+                    features, image_index, exemplars, prediction.image_sizes[image_index]
+                )
+                rows.append(
+                    (
+                        torch.cat([text_row[0], geometry.features]),
+                        torch.cat([text_row[1], geometry.attention_mask.to(text_row[1].device)]),
+                    )
+                )
+        prompt_features, prompt_mask = PromptEncoding.padded_rows(rows)
+        detector: GraphRuntime = self._towers.detector
+        inputs: dict[str, torch.Tensor] = self._select_images(
+            features, group.image_indices, len(prediction.image_sizes)
         )
-        outputs: Sam3SegmentationOutput = self._run_decoders(
-            self._select_images(vision, group.image_indices, len(prediction.image_sizes)),
-            group.text_encoding,
-            group.text_index,
-            exemplar_tensors,
+        inputs.update(prompt_features=prompt_features, prompt_mask=prompt_mask)
+        outputs: dict[str, torch.Tensor] = detector.run_tensors(detector.select_inputs(inputs))
+        segmentation: Sam3ImageSegmentationOutput = Sam3ImageSegmentationOutput(
+            pred_masks=cast(torch.FloatTensor, outputs["pred_masks"]),
+            pred_boxes=cast(torch.FloatTensor, outputs["pred_boxes"]),
+            pred_logits=cast(torch.FloatTensor, outputs["pred_logits"]),
+            presence_logits=cast(torch.FloatTensor, outputs["presence_logits"]),
+            semantic_seg=cast(torch.FloatTensor, outputs["semantic_seg"]),
         )
-        self._collect(outputs, group.image_indices, query_id, class_id, prediction)
-
-    def _run_decoders(
-        self,
-        vision: Sam3VisionOutput,
-        text_encoding: PromptEncoding,
-        text_query_id: int,
-        exemplar_tensors: ExemplarTensors | None,
-    ) -> Sam3SegmentationOutput:
-        batch_size: int = int(vision.fpn_hidden_states[0].shape[0])
-        outputs: Sam3SegmentationOutput = self._model(
-            vision_embeds=vision,
-            text_embeds=text_encoding.text_embeddings(text_query_id, batch_size),
-            attention_mask=text_encoding.query_attention_mask(text_query_id, batch_size),
-            input_boxes=None if exemplar_tensors is None else exemplar_tensors.boxes,
-            input_boxes_labels=None if exemplar_tensors is None else exemplar_tensors.labels,
-        )
-        return outputs
+        self._collect(segmentation, group.image_indices, query_id, class_id, prediction)
 
     def _collect(
         self,
-        outputs: Sam3SegmentationOutput,
+        outputs: Sam3ImageSegmentationOutput,
         indices: Sequence[int],
         query_id: int,
         class_id: int,
@@ -332,28 +361,15 @@ class Sam3Segmenter(OpenVocabularySegmenter):
                 prediction.add_semantic(image_index, class_id, probabilities)
 
     @staticmethod
-    def _select_images(vision: Sam3VisionOutput, indices: Sequence[int], image_count: int) -> Sam3VisionOutput:
+    def _select_images(
+        features: Mapping[str, torch.Tensor], indices: Sequence[int], image_count: int
+    ) -> dict[str, torch.Tensor]:
         if list(indices) == list(range(image_count)):
-            return vision
-        index_tensor: torch.Tensor = torch.tensor(
-            list(indices), dtype=torch.long, device=vision.fpn_hidden_states[0].device
-        )
-        last_hidden_state: torch.Tensor | None = vision.last_hidden_state
-        return replace(
-            vision,
-            last_hidden_state=(
-                None
-                if last_hidden_state is None
-                else cast(torch.FloatTensor, last_hidden_state.index_select(0, index_tensor))
-            ),
-            fpn_hidden_states=tuple(
-                cast(torch.FloatTensor, features.index_select(0, index_tensor)) for features in vision.fpn_hidden_states
-            ),
-            fpn_position_encoding=tuple(
-                cast(torch.FloatTensor, encoding.index_select(0, index_tensor))
-                for encoding in vision.fpn_position_encoding
-            ),
-        )
+            return dict(features)
+        return {
+            name: values.index_select(0, torch.tensor(list(indices), dtype=torch.long, device=values.device))
+            for name, values in features.items()
+        }
 
     def _encoding_of(self, prompt: Prompt) -> PromptEncoding:
         if self._active_encoding is None or not self._active_encoding.is_for(prompt):
@@ -362,7 +378,7 @@ class Sam3Segmenter(OpenVocabularySegmenter):
 
     def _visual_only_encoding_of(self) -> PromptEncoding:
         if self._visual_only_encoding is None:
-            self._visual_only_encoding = PromptEncoder(self._model, self._processor, self._runtime).encode(
+            self._visual_only_encoding = self._visual_only_encoder.encode(
                 Prompt.from_class_names((PromptEncoder.VISUAL_TEXT,))
             )
         return self._visual_only_encoding

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from inference_engine import TorchGraphRuntime, TorchRuntime
+from inference_engine import TorchRuntime
 
 from .graph_module import SegmenterGraphModule
 from .towers import MaskDecoderTowers
@@ -41,11 +41,7 @@ class MaskDecoderModules:
             Towers backed by ``TorchGraphRuntime``.
         """
         return MaskDecoderTowers(
-            image_encoder=self._graph(self.image_encoder, runtime),
-            single_mask_decoder=self._graph(self.single_mask_decoder, runtime),
-            multi_mask_decoder=self._graph(self.multi_mask_decoder, runtime),
+            image_encoder=self.image_encoder.to_graph(runtime),
+            single_mask_decoder=self.single_mask_decoder.to_graph(runtime),
+            multi_mask_decoder=self.multi_mask_decoder.to_graph(runtime),
         )
-
-    @staticmethod
-    def _graph(module: SegmenterGraphModule, runtime: TorchRuntime) -> TorchGraphRuntime:
-        return TorchGraphRuntime(module, runtime, module.input_names, module.output_names)
