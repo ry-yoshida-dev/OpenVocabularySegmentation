@@ -4,7 +4,7 @@
 
 Model-independent interfaces, settings and result types for open-vocabulary, promptable and video segmentation, the
 YAML presets of every supported model, and the backends implementing the interfaces. Prompts of classes, devices and
-detector settings are the types of `open_vocabulary_detector`, re-exported here. Images may be given as PIL images or
+detector settings are the types of `open_vocabulary_detector`, and runtimes and serving options those of `inference_engine`, re-exported here. Images may be given as PIL images or
 as `image_container` containers.
 
 ## Components
@@ -22,6 +22,7 @@ as `image_container` containers.
 | [result/](./result/README.md) | Result types of every interface and the mask tools they share. |
 | [visualization/](./visualization/README.md) | `MaskOverlayRenderer`: draws every result type over its source image. |
 | [image/](./image/README.md) | `ImageInput` and `RgbImage`: accepted image types and their conversion. |
+| [exports/](./exports/README.md) | Export of SAM-family promptable segmenters to ONNX or a Triton model repository, and loading of the exports. |
 | [config/](./config/README.md) | YAML presets of every backend and interface. |
 | [backends/](./backends/README.md) | Implementations of every interface for SAM, SAM 2, SAM 3, EdgeTAM and Florence-2. |
 | [array_types.py](./array_types.py) | NumPy array aliases (`FloatArray`, `Float32Array`, `IntArray`, `BoolArray`). |

@@ -8,7 +8,9 @@ the object marked by points, a box, a mask or a reference mask on another image 
 an image (`AutomaticMaskGenerator`), and objects or concepts through a video (`ObjectTracker`, `ConceptTracker`).
 Models are swapped by configuration only: each interface is built from a settings dataclass, normally loaded from a
 YAML preset under [config/](src/open_vocabulary_segmentation/config/README.md), and returns the same result types for
-every backend.
+every backend. The promptable SAM-family segmenters (SAM, SAM 2, the SAM 3 tracker and EdgeTAM) also run on ONNX
+Runtime after `PromptableSegmenterSettings.export_onnx`, or on a Triton Inference Server after `export_triton`, with
+the same segmenter code and results.
 
 | Backend | Models | Presets | Interfaces |
 | ------- | ------ | ------- | ---------- |
@@ -30,6 +32,8 @@ cannot load or correctly run their published checkpoints. Module details are in
 pip install -e .
 pip install -e ".[edgetam]"  # timm, for EdgeTAM's image encoder
 pip install -e ".[kernels]"  # SAM 3 video mask post-processing
+pip install -e ".[onnx]"  # ONNX export and ONNX Runtime; use onnxruntime-gpu instead of onnxruntime for CUDA and TensorRT
+pip install -e ".[onnx,triton]"  # also the Triton Inference Server client
 ```
 
 `facebook/sam3` is gated on the Hugging Face Hub: request access and run `hf auth login` before first use.
@@ -68,6 +72,30 @@ refined = segmenter.segment(encoding, [result[0].refine()])
 
 appearance = segmenter.learn_appearance(reference_image, BinaryImage(value=reference_mask))
 found = segmenter.segment(encoding, segmenter.locate(encoding, [appearance]))
+```
+
+Export a promptable SAM-family checkpoint to ONNX once, then segment with ONNX Runtime, or serve it from Triton; the
+export directory keeps the processor the client needs:
+
+```python
+import dataclasses
+from pathlib import Path
+
+from open_vocabulary_segmentation import RuntimeKind, TritonProtocol
+
+settings = PromptableSegmenterSettings(backend=PromptableBackend.SAM2, weights_path="facebook/sam2.1-hiera-large")
+settings.export_onnx(Path("exports/sam2"))
+segmenter = dataclasses.replace(settings, weights_path="exports/sam2", runtime=RuntimeKind.ONNX).build()
+
+settings.export_triton(Path("exports/sam2_triton"), "sam2")
+# tritonserver --model-repository=exports/sam2_triton/model_repository
+segmenter = dataclasses.replace(
+    settings,
+    weights_path="exports/sam2_triton",
+    runtime=RuntimeKind.TRITON,
+    triton_url="localhost:8001",
+    triton_protocol=TritonProtocol.GRPC,
+).build()
 ```
 
 Video tracking:

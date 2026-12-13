@@ -1,0 +1,279 @@
+import dataclasses
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+from image_container import BinaryImage
+from inference_engine.testing import InProcessTritonServer
+from PIL import Image
+
+from open_vocabulary_segmentation import (
+    Device,
+    EncodedImage,
+    MaskOutput,
+    ObjectAppearance,
+    ObjectPrompt,
+    ObjectSegmentationResult,
+    OnnxExecutionProvider,
+    Precision,
+    PromptableBackend,
+    PromptableSegmenter,
+    PromptableSegmenterSettings,
+    RuntimeKind,
+    TritonModelConfig,
+    TritonProtocol,
+)
+from open_vocabulary_segmentation.exports import PromptableExportManifest, PromptableSegmenterOnnxExporter
+from open_vocabulary_segmentation.object_prompt import MaskLogits
+
+BACKENDS: list[PromptableBackend] = [
+    PromptableBackend.SAM,
+    PromptableBackend.SAM2,
+    PromptableBackend.EDGETAM,
+    PromptableBackend.SAM3,
+]
+RANDOM: np.random.Generator = np.random.default_rng(7)
+IMAGES: list[Image.Image] = [
+    Image.fromarray(RANDOM.integers(0, 256, (50, 70, 3), dtype=np.uint8)),
+    Image.fromarray(RANDOM.integers(0, 256, (64, 64, 3), dtype=np.uint8)),
+    Image.fromarray(RANDOM.integers(0, 256, (70, 44, 3), dtype=np.uint8)),
+]
+PROMPTS: list[ObjectPrompt] = [
+    ObjectPrompt.from_coordinates(positive_points=[(10.0, 12.0)]),
+    ObjectPrompt.from_coordinates(positive_points=[(30.0, 20.0)]),
+    ObjectPrompt.from_coordinates(box_xyxy=(4.0, 6.0, 30.0, 40.0)),
+    ObjectPrompt.from_coordinates(
+        positive_points=[(10.0, 12.0), (5.0, 5.0), (30.0, 30.0)], negative_points=[(40.0, 40.0)]
+    ),
+    ObjectPrompt.from_coordinates(
+        positive_points=[(20.0, 20.0)], negative_points=[(5.0, 30.0)], box_xyxy=(8, 8, 40, 40)
+    ),
+]
+REGION: tuple[slice, slice] = (slice(8, 30), slice(10, 40))
+# Relative tolerance: float32 ONNX Runtime kernels differ from PyTorch's in the last bits.
+TOLERANCE: float = 1e-4
+URL: str = "triton.test:8001"
+
+
+def torch_settings(checkpoint: Path, backend: PromptableBackend) -> PromptableSegmenterSettings:
+    return PromptableSegmenterSettings(
+        backend=backend, weights_path=str(checkpoint), batch_size=2, decode_batch_size=2, device=Device.CPU
+    )
+
+
+def exported_settings(
+    settings: PromptableSegmenterSettings, directory: Path, runtime: RuntimeKind
+) -> PromptableSegmenterSettings:
+    return dataclasses.replace(settings, weights_path=str(directory), runtime=runtime, triton_url=URL)
+
+
+def of_mask(mask_logits: MaskLogits | None) -> MaskLogits:
+    assert mask_logits is not None, "SAM-family segmenters return the logits of every mask"
+    return mask_logits
+
+
+def segment_everything(segmenter: PromptableSegmenter) -> list[ObjectSegmentationResult]:
+    """
+    Results of every prompt kind over a mini-batch of images, with masks and appearances of this segmenter.
+
+    ``locate`` is left out: its argmin and argmax may move by a pixel between runtimes on near-ties.
+    """
+    encodings: list[EncodedImage] = segmenter.encode_images(IMAGES)
+    results: list[ObjectSegmentationResult] = []
+    for encoding in encodings:
+        for mask_output in (MaskOutput.SINGLE, MaskOutput.ALL_CANDIDATES):
+            results.append(segmenter.segment(encoding, PROMPTS, mask_output))
+        refinement: MaskLogits = of_mask(results[-2].mask_logits[0])
+        region: np.ndarray = np.zeros((encoding.image_size.height, encoding.image_size.width), dtype=np.bool_)
+        region[REGION] = True
+        appearance: ObjectAppearance = segmenter.learn_appearance(encoding, BinaryImage(value=region))
+        guided: list[ObjectPrompt] = [
+            ObjectPrompt.from_coordinates(positive_points=[(10.0, 12.0)], mask=refinement),
+            ObjectPrompt.from_coordinates(positive_points=[(15.0, 15.0)], appearance=appearance),
+            ObjectPrompt.from_coordinates(positive_points=[(35.0, 25.0)], appearance=appearance),
+        ]
+        results.append(segmenter.segment(encoding, guided, MaskOutput.SINGLE))
+    return results
+
+
+def assert_same_segmentations(
+    results: list[ObjectSegmentationResult], expected: list[ObjectSegmentationResult]
+) -> None:
+    for result, expected_result in zip(results, expected, strict=True):
+        assert result.prompt_indices.tolist() == expected_result.prompt_indices.tolist()
+        logits: np.ndarray = np.stack([of_mask(mask_logits).logits for mask_logits in result.mask_logits])
+        expected_logits: np.ndarray = np.stack(
+            [of_mask(mask_logits).logits for mask_logits in expected_result.mask_logits]
+        )
+        scale: float = float(np.abs(expected_logits).max())
+        np.testing.assert_allclose(logits, expected_logits, rtol=TOLERANCE, atol=TOLERANCE * scale)
+        np.testing.assert_allclose(result.scores, expected_result.scores, atol=TOLERANCE)
+
+
+def serve(monkeypatch: pytest.MonkeyPatch, directory: Path, protocol: TritonProtocol) -> InProcessTritonServer:
+    server: InProcessTritonServer = InProcessTritonServer(
+        directory / PromptableExportManifest.TRITON_REPOSITORY_DIRECTORY, protocol, URL
+    )
+    monkeypatch.setitem(sys.modules, protocol.client_module, server.client_module())
+    return server
+
+
+@pytest.fixture(scope="module", params=BACKENDS, ids=[backend.value for backend in BACKENDS])
+def backend(request: pytest.FixtureRequest) -> PromptableBackend:
+    value: object = request.param
+    assert isinstance(value, PromptableBackend)
+    return value
+
+
+@pytest.fixture(scope="module")
+def expected_results(
+    sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend
+) -> list[ObjectSegmentationResult]:
+    return segment_everything(torch_settings(sam_checkpoints[backend], backend).build())
+
+
+@pytest.fixture(scope="module")
+def onnx_export(
+    sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend, tmp_path_factory: pytest.TempPathFactory
+) -> Path:
+    directory: Path = tmp_path_factory.mktemp(f"{backend.value}_onnx")
+    torch_settings(sam_checkpoints[backend], backend).export_onnx(directory)
+    return directory
+
+
+@pytest.fixture(scope="module")
+def triton_export(
+    sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend, tmp_path_factory: pytest.TempPathFactory
+) -> Path:
+    directory: Path = tmp_path_factory.mktemp(f"{backend.value}_triton")
+    torch_settings(sam_checkpoints[backend], backend).export_triton(directory, "segmenter")
+    return directory
+
+
+def test_onnx_export_writes_the_three_graphs_the_processor_and_the_manifest(
+    sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend, onnx_export: Path
+) -> None:
+    manifest: PromptableExportManifest = PromptableExportManifest.read(onnx_export)
+    assert manifest.backend is backend
+    assert manifest.source_weights_path == str(sam_checkpoints[backend])
+    assert manifest.runtime is RuntimeKind.ONNX
+    assert (manifest.image_encoder, manifest.single_mask_decoder, manifest.multi_mask_decoder) == (
+        "image_encoder.onnx",
+        "single_mask_decoder.onnx",
+        "multi_mask_decoder.onnx",
+    )
+    for name in (
+        manifest.image_encoder,
+        manifest.single_mask_decoder,
+        manifest.multi_mask_decoder,
+        "processor_config.json",
+    ):
+        assert (onnx_export / name).is_file()
+
+
+def test_onnx_segmenter_matches_the_pytorch_segmenter(
+    sam_checkpoints: dict[PromptableBackend, Path],
+    backend: PromptableBackend,
+    onnx_export: Path,
+    expected_results: list[ObjectSegmentationResult],
+) -> None:
+    settings: PromptableSegmenterSettings = dataclasses.replace(
+        exported_settings(torch_settings(sam_checkpoints[backend], backend), onnx_export, RuntimeKind.ONNX),
+        onnx_providers=(OnnxExecutionProvider.CPU,),
+    )
+    assert_same_segmentations(segment_everything(settings.build()), expected_results)
+
+
+@pytest.mark.parametrize("protocol", list(TritonProtocol))
+def test_triton_segmenter_matches_the_pytorch_segmenter(
+    monkeypatch: pytest.MonkeyPatch,
+    sam_checkpoints: dict[PromptableBackend, Path],
+    backend: PromptableBackend,
+    triton_export: Path,
+    expected_results: list[ObjectSegmentationResult],
+    protocol: TritonProtocol,
+) -> None:
+    server: InProcessTritonServer = serve(monkeypatch, triton_export, protocol)
+    settings: PromptableSegmenterSettings = dataclasses.replace(
+        exported_settings(torch_settings(sam_checkpoints[backend], backend), triton_export, RuntimeKind.TRITON),
+        triton_protocol=protocol,
+    )
+    assert_same_segmentations(segment_everything(settings.build()), expected_results)
+    assert set(server.requests) == {
+        "segmenter_image_encoder",
+        "segmenter_single_mask_decoder",
+        "segmenter_multi_mask_decoder",
+    }
+
+
+def test_triton_export_serves_the_decoders_without_server_batching(
+    sam_checkpoints: dict[PromptableBackend, Path], tmp_path: Path
+) -> None:
+    torch_settings(sam_checkpoints[PromptableBackend.SAM2], PromptableBackend.SAM2).export_triton(
+        tmp_path, config=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16)
+    )
+    manifest: PromptableExportManifest = PromptableExportManifest.read(tmp_path)
+    prefix: str = sam_checkpoints[PromptableBackend.SAM2].name
+    assert manifest.runtime is RuntimeKind.TRITON
+    assert manifest.image_encoder == f"{prefix}_{PromptableSegmenterOnnxExporter.IMAGE_ENCODER_ROLE}"
+    repository: Path = tmp_path / PromptableExportManifest.TRITON_REPOSITORY_DIRECTORY
+    assert sorted(path.name for path in repository.iterdir()) == [
+        f"{prefix}_image_encoder",
+        f"{prefix}_multi_mask_decoder",
+        f"{prefix}_single_mask_decoder",
+    ]
+
+    def config_of(name: str) -> str:
+        return (repository / name / "config.pbtxt").read_text(encoding="utf-8")
+
+    assert "max_batch_size: 4" in config_of(manifest.image_encoder)
+    for decoder in (manifest.single_mask_decoder, manifest.multi_mask_decoder):
+        assert "max_batch_size: 0" in config_of(decoder)
+        assert 'value: "FP16"' in config_of(decoder)
+
+
+def test_exports_load_with_their_own_runtime_and_backend_only(
+    monkeypatch: pytest.MonkeyPatch, sam_checkpoints: dict[PromptableBackend, Path], tmp_path: Path
+) -> None:
+    settings: PromptableSegmenterSettings = torch_settings(
+        sam_checkpoints[PromptableBackend.SAM2], PromptableBackend.SAM2
+    )
+    settings.export_onnx(tmp_path / "onnx")
+    settings.export_triton(tmp_path / "triton")
+    with pytest.raises(ValueError, match="exported for runtime triton, not onnx"):
+        exported_settings(settings, tmp_path / "triton", RuntimeKind.ONNX).build()
+    serve(monkeypatch, tmp_path / "onnx", TritonProtocol.HTTP)
+    with pytest.raises(ValueError, match="exported for runtime onnx, not triton"):
+        exported_settings(settings, tmp_path / "onnx", RuntimeKind.TRITON).build()
+    other_backend: PromptableSegmenterSettings = dataclasses.replace(
+        exported_settings(settings, tmp_path / "onnx", RuntimeKind.ONNX), backend=PromptableBackend.EDGETAM
+    )
+    with pytest.raises(ValueError, match="exported from a sam2 checkpoint"):
+        other_backend.build()
+
+
+def test_only_sam_family_checkpoints_loaded_with_pytorch_are_exported(
+    sam_checkpoints: dict[PromptableBackend, Path], tmp_path: Path
+) -> None:
+    settings: PromptableSegmenterSettings = torch_settings(
+        sam_checkpoints[PromptableBackend.SAM], PromptableBackend.SAM
+    )
+    with pytest.raises(ValueError, match="cannot be exported"):
+        dataclasses.replace(settings, backend=PromptableBackend.FLORENCE2).export_onnx(tmp_path / "onnx")
+    with pytest.raises(ValueError, match="with runtime pytorch"):
+        dataclasses.replace(settings, runtime=RuntimeKind.ONNX).export_triton(tmp_path / "triton")
+    assert not (tmp_path / "onnx").exists()
+    assert not (tmp_path / "triton").exists()
+
+
+def test_settings_check_the_exported_graph_options(sam_checkpoints: dict[PromptableBackend, Path]) -> None:
+    settings: PromptableSegmenterSettings = torch_settings(
+        sam_checkpoints[PromptableBackend.SAM], PromptableBackend.SAM
+    )
+    with pytest.raises(ValueError, match="float32 only"):
+        dataclasses.replace(settings, runtime=RuntimeKind.ONNX, precision=Precision.BFLOAT16)
+    with pytest.raises(ValueError, match="triton_url"):
+        dataclasses.replace(settings, triton_url=" ")
+    with pytest.raises(ValueError, match="repeat"):
+        dataclasses.replace(settings, onnx_providers=(OnnxExecutionProvider.CPU, OnnxExecutionProvider.CPU))

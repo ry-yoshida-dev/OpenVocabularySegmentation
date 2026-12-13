@@ -34,7 +34,17 @@ Homepage = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation"
 "Bug Tracker" = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation/issues"
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "pyyaml", "types-PyYAML", "mypy", "basedpyright", "ruff"]
+onnx = ["inference-engine[onnx] @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git"]
+triton = ["inference-engine[triton] @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git"]
+dev = [
+    "open-vocabulary-segmentation[onnx,triton]",
+    "pytest>=8.0",
+    "pyyaml",
+    "types-PyYAML",
+    "mypy",
+    "basedpyright",
+    "ruff",
+]
 kernels = ["kernels"]
 edgetam = ["timm"]
 

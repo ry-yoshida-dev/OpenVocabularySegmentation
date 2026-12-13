@@ -1,4 +1,4 @@
-from inference_engine import Device, Precision
+from inference_engine import Device, OnnxExecutionProvider, Precision, RuntimeKind, TritonModelConfig, TritonProtocol
 from open_vocabulary_detector import (
     DetectionThresholds,
     DetectorBackend,
@@ -84,6 +84,7 @@ __all__ = [
     "ObjectTracker",
     "ObjectTrackerSettings",
     "ObjectTrackingParameters",
+    "OnnxExecutionProvider",
     "OpenVocabularySegmenter",
     "Precision",
     "Prompt",
@@ -95,6 +96,7 @@ __all__ = [
     "PromptableSegmenter",
     "PromptableSegmenterSettings",
     "PropagationDirection",
+    "RuntimeKind",
     "Segmentation",
     "SegmentationResult",
     "SegmentationThresholds",
@@ -107,6 +109,8 @@ __all__ = [
     "TrackedSegmentation",
     "TrackerBackend",
     "TrackingSession",
+    "TritonModelConfig",
+    "TritonProtocol",
     "VisualQuery",
     "VisualReference",
 ]

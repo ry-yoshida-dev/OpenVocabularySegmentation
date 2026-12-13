@@ -19,7 +19,7 @@ image, with positive and negative points at the most and least similar pixels an
 | Component | Description |
 | --------- | ----------- |
 | [segmenter.py](./segmenter.py) | `PromptableSegmenter`: runtime-independent base with `encode`, `segment`, `learn_appearance`, `locate`, mini-batching and prompt validation. |
-| [settings.py](./settings.py) | `PromptableSegmenterSettings`: backend, weights, batch sizes, device and precision; `build()` loads the segmenter. |
+| [settings.py](./settings.py) | `PromptableSegmenterSettings`: backend, weights, batch sizes, device, precision and runtime; `build()` loads the segmenter from a checkpoint or an export directory, `export_onnx` and `export_triton` export a SAM-family checkpoint. |
 | [encoded_image.py](./encoded_image.py) | `EncodedImage`: image embedding reusable for any number of prompts of the same segmenter. |
 | [model_frame.py](./model_frame.py) | `ModelFrame`: placement of the image in the square model input; maps points, boxes and binary masks (as logits or grid coverage) into it. |
 | [promptable_input.py](./promptable_input.py) | `PromptableInput`: type alias of a raw image or an `EncodedImage`. |

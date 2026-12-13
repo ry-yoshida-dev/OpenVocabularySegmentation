@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, ClassVar
 import numpy as np
 import torch
 from geometry import Points2D
-from inference_engine import Array, GraphRuntime, TorchRuntime
+from inference_engine import Array, GraphRuntime, RuntimeKind, TorchRuntime
 from open_vocabulary_detector import ImageSize
 from PIL import Image
 from torch.nn import functional
@@ -66,7 +66,8 @@ class MaskDecoderSegmenter(PromptableSegmenter):
         Parameters
         ----------
         settings : PromptableSegmenterSettings
-            Checkpoint, batching, device and precision.
+            Checkpoint, batching, device and precision; with a runtime other than ``PYTORCH``, ``weights_path`` is an
+            export directory, whose checkpoint is not checked.
         towers : MaskDecoderTowers | None
             Graphs to run; None loads the checkpoint of ``settings`` and runs it with PyTorch on its device and
             precision.
@@ -77,7 +78,8 @@ class MaskDecoderSegmenter(PromptableSegmenter):
             If the checkpoint is not one of the backend's model types.
         """
         super().__init__(settings)
-        CheckpointConfig.require_model_type(settings.weights_path, self.BACKEND.model_types)
+        if settings.runtime is RuntimeKind.PYTORCH:
+            CheckpointConfig.require_model_type(settings.weights_path, self.BACKEND.model_types)
         self._towers: MaskDecoderTowers = (
             self.load_modules(settings.weights_path).to_towers(TorchRuntime(settings.device, settings.precision))
             if towers is None
@@ -171,30 +173,39 @@ class MaskDecoderSegmenter(PromptableSegmenter):
             for index, frame in enumerate(preprocessed.frames)
         ]
 
-    def _decode(self, features: tuple[torch.Tensor, ...], arrays: PromptArrays, is_multimask: bool) -> DecodedMasks:
+    def decoder_inputs(self, encoding: EncodedImage, prompts: Sequence[ObjectPrompt]) -> dict[str, Array]:
         """
-        Run the prompt encoder and mask decoder once.
+        Build the inputs of one decoder pass, as the decoder graphs read them.
 
         Parameters
         ----------
-        features : tuple[torch.Tensor, ...]
-            Features of one image, in the order of the image encoder outputs.
-        arrays : PromptArrays
-            Prompts of one signature.
-        is_multimask : bool
-            Whether to use the three-mask head.
+        encoding : EncodedImage
+            Image the prompts refer to, encoded by this segmenter.
+        prompts : Sequence[ObjectPrompt]
+            Prompts sharing one ``PromptSignature``, validated for the image.
 
         Returns
         -------
-        DecodedMasks
-            Logits and predicted IoU as float32 on the CPU.
+        dict[str, Array]
+            Image features by image encoder output name and ``PromptArrays`` inputs, on the CPU.
+
+        Raises
+        ------
+        ValueError
+            If the prompts cannot be decoded together (``PromptArrays.build``).
         """
-        decoder: GraphRuntime = self._towers.mask_decoder(is_multimask)
-        feed: dict[str, Array] = {
+        arrays: PromptArrays = PromptArrays.build(
+            prompts, encoding.frame, self._mask_input_size_of(encoding), encoding.features[-1], self.IS_BOX_PADDED
+        )
+        features: dict[str, Array] = {
             name: feature.numpy()
-            for name, feature in zip(self._towers.image_encoder.output_names, features, strict=True)
+            for name, feature in zip(self._towers.image_encoder.output_names, encoding.features, strict=True)
         }
-        outputs: dict[str, Array] = decoder.run(decoder.select_inputs(feed | arrays.inputs))
+        return features | arrays.inputs
+
+    def _decode(self, inputs: dict[str, Array], is_multimask: bool) -> DecodedMasks:
+        decoder: GraphRuntime = self._towers.mask_decoder(is_multimask)
+        outputs: dict[str, Array] = decoder.run(decoder.select_inputs(inputs))
         return DecodedMasks(
             low_resolution_logits=torch.from_numpy(outputs["masks"][0].astype(np.float32)),
             iou_scores=torch.from_numpy(outputs["iou_scores"][0].astype(np.float32)),
@@ -214,14 +225,9 @@ class MaskDecoderSegmenter(PromptableSegmenter):
             pass_size: int = self.settings.decode_batch_size if signature.is_batchable else 1
             for start in range(0, len(prompt_indices), pass_size):
                 pass_indices: list[int] = prompt_indices[start : start + pass_size]
-                arrays: PromptArrays = PromptArrays.build(
-                    [prompts[index] for index in pass_indices],
-                    encoding.frame,
-                    self._mask_input_size_of(encoding),
-                    encoding.features[-1],
-                    self.IS_BOX_PADDED,
+                decoded: DecodedMasks = self._decode(
+                    self.decoder_inputs(encoding, [prompts[index] for index in pass_indices]), is_multimask
                 )
-                decoded: DecodedMasks = self._decode(encoding.features, arrays, is_multimask)
                 if is_multimask and not mask_output.is_every_candidate_kept:
                     decoded = decoded.best()
                 prompt_masks.extend(self._prompt_masks_of(decoded, pass_indices, encoding))

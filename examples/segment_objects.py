@@ -8,7 +8,9 @@ python examples/segment_objects.py IMAGE OUTPUT --backend sam2 --weights faceboo
 
 Each ``--object`` is one object prompt: any number of ``point=x,y`` (on the object), ``negative=x,y`` (off the
 object) and at most one ``box=x_min,y_min,x_max,y_max``. ``--refine "negative=x,y"`` refines the first object with
-corrective clicks and its previous mask logits, the way an interactive tool does.
+corrective clicks and its previous mask logits, the way an interactive tool does. ``--runtime onnx`` or
+``--runtime triton`` runs an export directory (``--weights``) written by ``PromptableSegmenterSettings.export_onnx`` or
+``PromptableSegmenterSettings.export_triton``.
 """
 
 import argparse
@@ -27,10 +29,13 @@ from open_vocabulary_segmentation import (
     MaskOverlayRenderer,
     ObjectPrompt,
     ObjectSegmentationResult,
+    OnnxExecutionProvider,
     Precision,
     PromptableBackend,
     PromptableSegmenter,
     PromptableSegmenterSettings,
+    RuntimeKind,
+    TritonProtocol,
 )
 
 ELEMENT_SEPARATOR: str = "="
@@ -194,6 +199,19 @@ def main() -> None:
     parser.add_argument("--mask-output", type=MaskOutput, choices=list(MaskOutput), default=MaskOutput.AUTO)
     parser.add_argument("--device", type=Device, choices=list(Device), default=Device.AUTO)
     parser.add_argument("--precision", type=Precision, choices=list(Precision), default=Precision.FLOAT32)
+    parser.add_argument("--runtime", type=RuntimeKind, choices=list(RuntimeKind), default=RuntimeKind.PYTORCH)
+    parser.add_argument(
+        "--onnx-providers",
+        type=OnnxExecutionProvider,
+        choices=list(OnnxExecutionProvider),
+        nargs="+",
+        default=[],
+        help="ONNX Runtime providers in priority order; none picks them from --device",
+    )
+    parser.add_argument("--triton-url", default="localhost:8000", help="host:port of the Triton server")
+    parser.add_argument(
+        "--triton-protocol", type=TritonProtocol, choices=list(TritonProtocol), default=TritonProtocol.HTTP
+    )
     arguments: argparse.Namespace = parser.parse_args()
 
     segmenter: PromptableSegmenter = PromptableSegmenterSettings(
@@ -201,6 +219,10 @@ def main() -> None:
         weights_path=arguments.weights,
         device=arguments.device,
         precision=arguments.precision,
+        runtime=arguments.runtime,
+        onnx_providers=tuple(arguments.onnx_providers),
+        triton_url=arguments.triton_url,
+        triton_protocol=arguments.triton_protocol,
     ).build()
     image: Image.Image = ImageOps.exif_transpose(Image.open(arguments.image)).convert("RGB")
     encoding: EncodedImage = segmenter.encode(image)
