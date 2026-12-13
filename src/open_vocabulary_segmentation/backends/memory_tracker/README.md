@@ -20,11 +20,15 @@ latest conditioning frames up to `stream_conditioning_frame_limit` per object, d
 frames, and replaces processed frame pixels by empty tensors (the frame count bounds the object pointers read), so
 memory stays bounded. SAM 3 video concept tracking uses the same pruner. Masks are resized to the frame and binarized at logit 0; presence is the sigmoid of the object score.
 
+The image encoder, mask decoder, memory attention and memory encoder of the model run as graphs
+([graphs/](./graphs/README.md)); the model keeps the session and the tracking logic.
+
 ## Components
 
 | Component | Description |
 | --------- | ----------- |
-| [tracker.py](./tracker.py) | `MemoryObjectTracker`: loads the model of the backend and opens offline and streaming sessions. |
+| [tracker.py](./tracker.py) | `MemoryObjectTracker`: loads the model of the backend, makes it run its graphs and opens offline and streaming sessions. |
 | [session.py](./session.py) | `MemoryTrackingSession`: prompts, propagation, streaming with pruning, and frame results. |
 | [history_pruner.py](./history_pruner.py) | `HistoryPruner`: frees streamed history, surplus conditioning frames and past inputs, keeping the frame count. |
+| [graphs/](./graphs/README.md) | The heavy modules of the video models as graphs, and the adapters that run them in the model. |
 | [model_types.py](./model_types.py) | Type aliases of the SAM 2, SAM 3 tracker and EdgeTAM models, processors, sessions and outputs. |

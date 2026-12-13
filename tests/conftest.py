@@ -12,10 +12,16 @@ from transformers import (
     CLIPTokenizer,
     EdgeTamConfig,
     EdgeTamModel,
+    EdgeTamVideoConfig,
+    EdgeTamVideoModel,
     Sam2Config,
     Sam2ImageProcessor,
     Sam2Model,
     Sam2Processor,
+    Sam2VideoConfig,
+    Sam2VideoModel,
+    Sam2VideoProcessor,
+    Sam2VideoVideoProcessor,
     Sam3Config,
     Sam3ImageProcessor,
     Sam3Model,
@@ -23,6 +29,9 @@ from transformers import (
     Sam3TrackerConfig,
     Sam3TrackerModel,
     Sam3TrackerProcessor,
+    Sam3TrackerVideoConfig,
+    Sam3TrackerVideoModel,
+    Sam3TrackerVideoProcessor,
     SamConfig,
     SamImageProcessor,
     SamModel,
@@ -30,7 +39,14 @@ from transformers import (
 )
 from transformers.models.sam.configuration_sam import SamMaskDecoderConfig, SamPromptEncoderConfig, SamVisionConfig
 
-from open_vocabulary_segmentation import Prompt, PromptableBackend, TextQuery, VisualQuery, VisualReference
+from open_vocabulary_segmentation import (
+    Prompt,
+    PromptableBackend,
+    TextQuery,
+    TrackerBackend,
+    VisualQuery,
+    VisualReference,
+)
 
 RUN_SLOW_OPTION: str = "--run-slow"
 SLOW_MARKER: str = "slow"
@@ -70,6 +86,26 @@ MASK_DECODER_CONFIG: dict[str, object] = {
 }
 # Three feature maps of 16, 8 and 4 cells per side for every SAM 2-family model.
 SAM2_FEATURE_SIZES: list[list[int]] = [[16, 16], [8, 8], [4, 4]]
+# Width of the tiny video trackers: their memory is 64 channels wide whatever the configuration, and object pointers
+# split into width / 64 tokens.
+VIDEO_HIDDEN_SIZE: int = 128
+VIDEO_MASK_DECODER_CONFIG: dict[str, object] = {
+    **MASK_DECODER_CONFIG,
+    "hidden_size": VIDEO_HIDDEN_SIZE,
+    "iou_head_hidden_dim": VIDEO_HIDDEN_SIZE,
+}
+VIDEO_MEMORY_CONFIG: dict[str, object] = {
+    "memory_attention_hidden_size": VIDEO_HIDDEN_SIZE,
+    "memory_attention_num_layers": 2,
+    "memory_attention_rope_feat_sizes": SAM2_FEATURE_SIZES[-1],
+    "memory_encoder_hidden_size": VIDEO_HIDDEN_SIZE,
+    "memory_encoder_output_channels": 64,
+    "mask_downsampler_embed_dim": VIDEO_HIDDEN_SIZE,
+    "memory_fuser_embed_dim": VIDEO_HIDDEN_SIZE,
+    "memory_fuser_intermediate_dim": 64,
+    "num_maskmem": 3,
+    "max_object_pointers_in_encoder": 4,
+}
 # Standard deviation of the random weights: the default initialization of tiny models gives logits near 1e-5, which
 # no prompt visibly changes.
 WEIGHT_SCALE: float = 0.3
@@ -120,7 +156,7 @@ def sam2_prompt_encoder_config(input_size: int, patch_size: int) -> dict[str, ob
     return {**PROMPT_ENCODER_CONFIG, "image_size": input_size, "patch_size": patch_size}
 
 
-def save_sam2(directory: Path) -> None:
+def sam2_vision_config(hidden_size: int = DECODER_HIDDEN_SIZE) -> dict[str, object]:
     backbone: dict[str, object] = {
         "model_type": "sam2_hiera_det_model",
         "hidden_size": 8,
@@ -133,16 +169,19 @@ def save_sam2(directory: Path) -> None:
         "global_attention_blocks": [3],
         "window_positional_embedding_background_size": [2, 2],
     }
-    vision: dict[str, object] = {
+    return {
         "backbone_config": backbone,
         "backbone_channel_list": [64, 32, 16, 8],
         "backbone_feature_sizes": SAM2_FEATURE_SIZES,
-        "fpn_hidden_size": DECODER_HIDDEN_SIZE,
+        "fpn_hidden_size": hidden_size,
     }
+
+
+def save_sam2(directory: Path) -> None:
     randomized(
         Sam2Model(
             Sam2Config(
-                vision_config=vision,
+                vision_config=sam2_vision_config(),
                 prompt_encoder_config=sam2_prompt_encoder_config(SAM_INPUT_SIZE, 16),
                 mask_decoder_config=MASK_DECODER_CONFIG,
             )
@@ -151,23 +190,27 @@ def save_sam2(directory: Path) -> None:
     sam2_processor(SAM_INPUT_SIZE).save_pretrained(directory)
 
 
-def save_edgetam(directory: Path) -> None:
+def edgetam_vision_config(hidden_size: int = DECODER_HIDDEN_SIZE) -> dict[str, object]:
     backbone: dict[str, object] = {
         "model_type": "timm_wrapper",
         "architecture": "repvit_m1",
         "model_args": {"in_chans": 3, "features_only": True, "out_indices": [0, 1, 2, 3]},
         "num_classes": 2,
     }
-    vision: dict[str, object] = {
+    return {
+        "model_type": "edgetam_vision_model",
         "backbone_config": backbone,
         "backbone_channel_list": [384, 192, 96, 48],
         "backbone_feature_sizes": SAM2_FEATURE_SIZES,
-        "fpn_hidden_size": DECODER_HIDDEN_SIZE,
+        "fpn_hidden_size": hidden_size,
     }
+
+
+def save_edgetam(directory: Path) -> None:
     randomized(
         EdgeTamModel(
             EdgeTamConfig(
-                vision_config=vision,
+                vision_config=edgetam_vision_config(),
                 prompt_encoder_config=sam2_prompt_encoder_config(SAM_INPUT_SIZE, 16),
                 mask_decoder_config=MASK_DECODER_CONFIG,
             )
@@ -176,7 +219,7 @@ def save_edgetam(directory: Path) -> None:
     sam2_processor(SAM_INPUT_SIZE).save_pretrained(directory)
 
 
-def sam3_vision_config() -> dict[str, object]:
+def sam3_vision_config(hidden_size: int = DECODER_HIDDEN_SIZE) -> dict[str, object]:
     backbone: dict[str, object] = {
         "model_type": "sam3_vit_model",
         "hidden_size": 32,
@@ -191,7 +234,7 @@ def sam3_vision_config() -> dict[str, object]:
     }
     return {
         "backbone_config": backbone,
-        "fpn_hidden_size": DECODER_HIDDEN_SIZE,
+        "fpn_hidden_size": hidden_size,
         "backbone_feature_sizes": SAM2_FEATURE_SIZES,
     }
 
@@ -264,6 +307,97 @@ def sam3_concept_checkpoint(tmp_path_factory: pytest.TempPathFactory) -> Path:
     torch.manual_seed(0)
     save_sam3_concept(directory)
     return directory
+
+
+def video_prompt_encoder_config(input_size: int, patch_size: int) -> dict[str, object]:
+    return {**sam2_prompt_encoder_config(input_size, patch_size), "hidden_size": VIDEO_HIDDEN_SIZE}
+
+
+def save_sam2_video(directory: Path) -> None:
+    randomized(
+        Sam2VideoModel(
+            Sam2VideoConfig.from_dict(
+                {
+                    **VIDEO_MEMORY_CONFIG,
+                    "vision_config": sam2_vision_config(VIDEO_HIDDEN_SIZE),
+                    "prompt_encoder_config": video_prompt_encoder_config(SAM_INPUT_SIZE, 16),
+                    "mask_decoder_config": VIDEO_MASK_DECODER_CONFIG,
+                    "image_size": SAM_INPUT_SIZE,
+                    "memory_attention_feed_forward_hidden_size": 64,
+                }
+            )
+        )
+    ).save_pretrained(directory)
+    Sam2VideoProcessor(
+        image_processor=sam2_processor(SAM_INPUT_SIZE).image_processor,
+        video_processor=Sam2VideoVideoProcessor(size={"height": SAM_INPUT_SIZE, "width": SAM_INPUT_SIZE}),
+    ).save_pretrained(directory)
+
+
+def save_sam3_tracker_video(directory: Path) -> None:
+    randomized(
+        Sam3TrackerVideoModel(
+            Sam3TrackerVideoConfig.from_dict(
+                {
+                    **VIDEO_MEMORY_CONFIG,
+                    "vision_config": sam3_vision_config(VIDEO_HIDDEN_SIZE),
+                    "prompt_encoder_config": video_prompt_encoder_config(SAM3_INPUT_SIZE, 14),
+                    "mask_decoder_config": VIDEO_MASK_DECODER_CONFIG,
+                    "image_size": SAM3_INPUT_SIZE,
+                    "memory_attention_feed_forward_hidden_size": 64,
+                }
+            )
+        )
+    ).save_pretrained(directory)
+    Sam3TrackerVideoProcessor(
+        image_processor=sam2_processor(SAM3_INPUT_SIZE).image_processor,
+        video_processor=Sam2VideoVideoProcessor(size={"height": SAM3_INPUT_SIZE, "width": SAM3_INPUT_SIZE}),
+    ).save_pretrained(directory)
+
+
+def save_edgetam_video(directory: Path) -> None:
+    randomized(
+        EdgeTamVideoModel(
+            EdgeTamVideoConfig.from_dict(
+                {
+                    **VIDEO_MEMORY_CONFIG,
+                    "vision_config": edgetam_vision_config(VIDEO_HIDDEN_SIZE),
+                    "prompt_encoder_config": video_prompt_encoder_config(SAM_INPUT_SIZE, 16),
+                    "mask_decoder_config": VIDEO_MASK_DECODER_CONFIG,
+                    "image_size": SAM_INPUT_SIZE,
+                    "memory_attention_mlp_hidden_size": 64,
+                    "memory_attention_rope_k_sizes": [2, 2],
+                    "perceiver_resampler_num_latents": 4,
+                    "perceiver_resampler_num_latents_2d": 4,
+                    "perceiver_resampler_mlp_intermediate_size": 64,
+                    "perceiver_resampler_num_layers": 1,
+                }
+            )
+        )
+    ).save_pretrained(directory)
+    Sam2VideoProcessor(
+        image_processor=sam2_processor(SAM_INPUT_SIZE).image_processor,
+        video_processor=Sam2VideoVideoProcessor(size={"height": SAM_INPUT_SIZE, "width": SAM_INPUT_SIZE}),
+    ).save_pretrained(directory)
+
+
+@pytest.fixture(scope="session")
+def tracker_checkpoints(tmp_path_factory: pytest.TempPathFactory) -> dict[TrackerBackend, Path]:
+    """
+    Tiny random video checkpoints of every tracker backend with their processors, by backend.
+    """
+    directory: Path = tmp_path_factory.mktemp("tracker_checkpoints")
+    savers: dict[TrackerBackend, Callable[[Path], None]] = {
+        TrackerBackend.SAM2: save_sam2_video,
+        TrackerBackend.SAM3: save_sam3_tracker_video,
+        TrackerBackend.EDGETAM: save_edgetam_video,
+    }
+    checkpoints: dict[TrackerBackend, Path] = {}
+    for backend, save in savers.items():
+        torch.manual_seed(0)
+        checkpoints[backend] = directory / backend.value
+        save(checkpoints[backend])
+    return checkpoints
 
 
 def sam2_processor(input_size: int) -> Sam2Processor:

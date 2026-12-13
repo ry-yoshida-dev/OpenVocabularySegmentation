@@ -17,6 +17,7 @@ from transformers import (
 from ...options import TrackerBackend
 from ...video.object_tracking import ObjectTracker, ObjectTrackerSettings, ObjectTrackingParameters, TrackingSession
 from ..checkpoint_config import CheckpointConfig
+from .graphs import MemoryTrackerModules, MemoryTrackerTowers
 from .model_types import MemoryInferenceSession, MemoryTrackerModel, MemoryTrackerProcessor
 from .session import MemoryTrackingSession
 
@@ -30,20 +31,26 @@ class MemoryObjectTracker(ObjectTracker):
     loads from the SAM 3 checkpoint (``sam3_video``), whose detector weights it ignores. ``ObjectTrackingParameters``
     override the mask head and memory selection in the configuration of the loaded model, which the model reads on
     every frame; a point count range left empty by mixing an override with the checkpoint value is rejected.
+
+    The image encoder, mask decoder, memory attention and memory encoder of the model run as graphs
+    (``MemoryTrackerTowers``); the model keeps the session and the tracking logic.
     """
 
     ALL_CONDITIONING_FRAMES: ClassVar[int] = -1
 
     BACKENDS: ClassVar[frozenset[TrackerBackend]] = frozenset(TrackerBackend)
 
-    def __init__(self, settings: ObjectTrackerSettings) -> None:
+    def __init__(self, settings: ObjectTrackerSettings, towers: MemoryTrackerTowers | None = None) -> None:
         """
-        Check the checkpoint, then load the processor and model and apply the parameter overrides.
+        Check the checkpoint, then load the processor and model, make the model run its graphs and apply the
+        parameter overrides.
 
         Parameters
         ----------
         settings : ObjectTrackerSettings
             Backend, checkpoint, device, precision and parameter overrides.
+        towers : MemoryTrackerTowers | None, optional
+            Graphs to run in place of the heavy modules of the model; by default its own modules with PyTorch.
 
         Raises
         ------
@@ -52,22 +59,53 @@ class MemoryObjectTracker(ObjectTracker):
             overrides and the checkpoint is empty.
         """
         super().__init__(settings)
-        CheckpointConfig.require_model_type(settings.weights_path, settings.backend.model_types)
         self._runtime: TorchRuntime = TorchRuntime(settings.device, settings.precision)
         self._model: MemoryTrackerModel
         self._processor: MemoryTrackerProcessor
+        self._model, self._processor = self.load_model(settings)
+        self._runtime.prepare_model(self._model)
+        if towers is None:
+            towers = MemoryTrackerModules.of(self._model).to_towers(self._runtime)
+        towers.install(self._model)
+        self._apply(settings.parameters)
+
+    @staticmethod
+    def load_model(settings: ObjectTrackerSettings) -> tuple[MemoryTrackerModel, MemoryTrackerProcessor]:
+        """
+        Check the checkpoint and load the ``transformers`` video model and its processor, in float32 on the CPU.
+
+        Parameters
+        ----------
+        settings : ObjectTrackerSettings
+            Backend and checkpoint.
+
+        Returns
+        -------
+        tuple[MemoryTrackerModel, MemoryTrackerProcessor]
+            Video model with its own modules, and its processor.
+
+        Raises
+        ------
+        ValueError
+            If the checkpoint is not one of the backend's model types.
+        """
+        CheckpointConfig.require_model_type(settings.weights_path, settings.backend.model_types)
         match settings.backend:
             case TrackerBackend.SAM2:
-                self._model = Sam2VideoModel.from_pretrained(settings.weights_path)
-                self._processor = Sam2VideoProcessor.from_pretrained(settings.weights_path)
+                return (
+                    Sam2VideoModel.from_pretrained(settings.weights_path),
+                    Sam2VideoProcessor.from_pretrained(settings.weights_path),
+                )
             case TrackerBackend.SAM3:
-                self._model = Sam3TrackerVideoModel.from_pretrained(settings.weights_path)
-                self._processor = Sam3TrackerVideoProcessor.from_pretrained(settings.weights_path)
+                return (
+                    Sam3TrackerVideoModel.from_pretrained(settings.weights_path),
+                    Sam3TrackerVideoProcessor.from_pretrained(settings.weights_path),
+                )
             case TrackerBackend.EDGETAM:
-                self._model = EdgeTamVideoModel.from_pretrained(settings.weights_path)
-                self._processor = Sam2VideoProcessor.from_pretrained(settings.weights_path)
-        self._runtime.prepare_model(self._model)
-        self._apply(settings.parameters)
+                return (
+                    EdgeTamVideoModel.from_pretrained(settings.weights_path),
+                    Sam2VideoProcessor.from_pretrained(settings.weights_path),
+                )
 
     def _apply(self, parameters: ObjectTrackingParameters) -> None:
         config: PreTrainedConfig = self._model.config
