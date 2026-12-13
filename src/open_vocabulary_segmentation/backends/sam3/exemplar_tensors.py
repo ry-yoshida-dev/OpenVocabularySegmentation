@@ -4,11 +4,11 @@ from typing import ClassVar
 
 import numpy as np
 import torch
+from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize
 
 from ...array_types import FloatArray, IntArray
 from ...exemplars import BoxExemplars
-from ...runtime import TorchRuntime
 
 
 @dataclass(frozen=True, eq=False)

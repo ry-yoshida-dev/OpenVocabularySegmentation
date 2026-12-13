@@ -1,8 +1,8 @@
+from inference_engine import Device, Precision
 from open_vocabulary_detector import (
     DetectionThresholds,
     DetectorBackend,
     DetectorSettings,
-    Device,
     ImageSize,
     Prompt,
     PromptKind,
@@ -18,7 +18,6 @@ from .image import ImageInput
 from .object_prompt import MaskLogits, MaskPrompt, ObjectAppearance, ObjectPrompt
 from .options import (
     MaskOutput,
-    Precision,
     PromptableBackend,
     PromptElement,
     PropagationDirection,

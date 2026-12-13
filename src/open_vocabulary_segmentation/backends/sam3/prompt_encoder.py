@@ -2,13 +2,13 @@ from collections.abc import Sequence
 from typing import ClassVar, cast
 
 import torch
+from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize, Prompt, TextQuery, VisualQuery, VisualReference
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Sam3LiteTextModel, Sam3Model, Sam3Processor, Sam3VideoProcessor
 
 from ...exemplars import BoxExemplars
 from ...image import RgbImage
-from ...runtime import TorchRuntime
 from .exemplar_tensors import ExemplarTensors
 from .model_outputs import Sam3VisionOutput
 from .prompt_encoding import PromptEncoding

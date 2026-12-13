@@ -2,12 +2,12 @@ from collections.abc import Sequence
 from typing import ClassVar, cast
 
 import torch
-from open_vocabulary_detector import Device, ImageSize, Prompt, PromptKind
+from inference_engine import Device, TorchRuntime
+from open_vocabulary_detector import ImageSize, Prompt, PromptKind
 from PIL import Image
 from transformers import Sam3Model, Sam3VideoModel, Sam3VideoProcessor
 from transformers.models.sam3_video.modeling_sam3_video import Sam3VideoInferenceSession
 
-from ...runtime import TorchRuntime
 from ...video.concept_tracking import (
     ConceptTracker,
     ConceptTrackerSettings,

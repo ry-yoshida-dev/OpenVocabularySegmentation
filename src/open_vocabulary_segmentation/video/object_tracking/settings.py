@@ -1,9 +1,9 @@
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from open_vocabulary_detector import Device
+from inference_engine import Device, Precision
 
-from ...options import Precision, TrackerBackend
+from ...options import TrackerBackend
 from .parameters import ObjectTrackingParameters
 
 if TYPE_CHECKING:

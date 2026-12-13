@@ -4,6 +4,7 @@ from typing import ClassVar, cast
 
 import numpy as np
 import torch
+from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize, Prompt, PromptKind
 from PIL import Image
 from transformers import BatchFeature, Sam3LiteTextModel, Sam3Model, Sam3Processor
@@ -13,7 +14,6 @@ from ...exemplars import BoxExemplars, ImageExemplars
 from ...image import ImageInput, RgbImage
 from ...options import SegmenterBackend
 from ...result import SegmentationResult, SemanticSegmentationResult
-from ...runtime import TorchRuntime
 from ...segmenter import OpenVocabularySegmenter
 from ...settings import SegmenterSettings
 from ..checkpoint_config import CheckpointConfig

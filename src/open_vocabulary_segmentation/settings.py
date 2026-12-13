@@ -1,9 +1,10 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from open_vocabulary_detector import DetectorSettings, Device
+from inference_engine import Device, Precision
+from open_vocabulary_detector import DetectorSettings
 
-from .options import Precision, SegmentationThresholds, SegmenterBackend
+from .options import SegmentationThresholds, SegmenterBackend
 
 if TYPE_CHECKING:
     from .segmenter import OpenVocabularySegmenter

@@ -28,6 +28,5 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 | [stub_sam3.py](./stub_sam3.py) | `StubSam3`: a SAM 3 detector and processor whose features reveal texts and geometry calls. |
 | [test_sam3_prompt_encoder.py](./test_sam3_prompt_encoder.py) | SAM 3 visual queries as the visual text plus reference geometry, padding and geometry reuse. |
 | [test_sam3_prompt_encoding.py](./test_sam3_prompt_encoding.py) | SAM 3 text features repeated per image, reuse per prompt and validation. |
-| [test_torch_runtime.py](./test_torch_runtime.py) | `TorchRuntime` device resolution, precisions and model preparation. |
 | [test_package_import.py](./test_package_import.py) | Importing the package loads no backend (`transformers` models). |
 | [test_real_models.py](./test_real_models.py) | `slow`: every interface on real checkpoints: open-vocabulary backends, promptable segmentation with refinement, Florence-2 boxes, mask generation, object tracking with corrections and backward passes, concept tracking with track removal, SAM 3 exemplars and semantics; masks are checked by IoU and blank images must stay empty; SAM 3 is skipped until its gated weights are cached. |

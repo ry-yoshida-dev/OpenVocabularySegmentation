@@ -2,13 +2,13 @@ from collections.abc import Sequence
 from typing import ClassVar, cast
 
 import torch
+from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize
 from open_vocabulary_detector.backends.florence2 import LocationParser, TokenGenerator
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Florence2ForConditionalGeneration, Florence2Processor
 
 from ...array_types import BoolArray
-from ...runtime import TorchRuntime
 from ..checkpoint_config import CheckpointConfig
 from .detected_region import DetectedRegion
 from .location_tokens import LocationTokens

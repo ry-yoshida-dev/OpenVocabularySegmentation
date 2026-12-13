@@ -2,13 +2,13 @@ from typing import cast
 
 import numpy as np
 from geometry import Box2DFormat, Boxes2D
+from inference_engine import TorchRuntime
 from PIL import Image
 from stub_sam3 import StubSam3
 from transformers import Sam3Model, Sam3Processor
 
 from open_vocabulary_segmentation import Device, Precision, Prompt, TextQuery, VisualQuery, VisualReference
 from open_vocabulary_segmentation.backends.sam3 import PromptEncoder, PromptEncoding
-from open_vocabulary_segmentation.runtime import TorchRuntime
 
 
 def reference_with(box_count: int) -> VisualReference:

@@ -4,6 +4,7 @@ from typing import ClassVar, cast
 import numpy as np
 import torch
 from image_container import BinaryImage
+from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize
 from PIL import Image
 from torch.nn import functional
@@ -21,7 +22,6 @@ from transformers.models.edgetam_video.modeling_edgetam_video import EdgeTamVide
 
 from ...array_types import BoolArray, FloatArray, IntArray
 from ...object_prompt import ObjectPrompt
-from ...runtime import TorchRuntime
 from ...video.object_tracking import TrackedFrame, TrackingSession
 from .history_pruner import HistoryPruner
 from .model_types import MemoryInferenceSession, MemoryTrackerModel, MemoryTrackerOutput, MemoryTrackerProcessor

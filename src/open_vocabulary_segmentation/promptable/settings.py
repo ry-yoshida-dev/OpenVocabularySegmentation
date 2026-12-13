@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from open_vocabulary_detector import Device
+from inference_engine import Device, Precision
 
-from ..options import Precision, PromptableBackend
+from ..options import PromptableBackend
 
 if TYPE_CHECKING:
     from .segmenter import PromptableSegmenter
@@ -30,7 +30,9 @@ class PromptableSegmenterSettings:
     device : Device
         Device to run the model on.
     precision : Precision
-        Precision of the model weights and inputs.
+        Precision of the model weights and inputs. Prompt coordinates are model inputs too: in ``bfloat16`` a point
+        near the far edge of a 1024-pixel model input is rounded to a few pixels, as in the ``transformers``
+        reference usage; use ``float32`` when clicks must be exact.
 
     Raises
     ------

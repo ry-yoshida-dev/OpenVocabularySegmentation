@@ -5,6 +5,7 @@ from typing import ClassVar
 import numpy as np
 import torch
 from geometry import Points2D
+from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize
 from PIL import Image
 from torch.nn import functional
@@ -14,7 +15,6 @@ from ...object_prompt import MaskLogits, ObjectAppearance, ObjectPrompt
 from ...options import MaskOutput
 from ...promptable import EncodedImage, ModelFrame, PromptableSegmenter, PromptableSegmenterSettings
 from ...result import ObjectSegmentationResult
-from ...runtime import TorchRuntime
 from ..checkpoint_config import CheckpointConfig
 from .appearance_guidance import AppearanceGuidance
 from .decoded_masks import DecodedMasks

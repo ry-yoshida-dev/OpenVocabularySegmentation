@@ -24,6 +24,7 @@ dependencies = [
     "transformers>=5.0",
     "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git",
     "open-vocabulary-detector @ git+https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git",
+    "inference-engine @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git",
     "image-container @ git+https://github.com/ry-yoshida-dev/ImageContainer.git",
     "opencv-contrib-python",
 ]

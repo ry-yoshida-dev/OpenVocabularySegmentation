@@ -3,6 +3,7 @@ import pytest
 import torch
 from geometry import Box2D, Box2DFormat, Points2D
 from image_container import BinaryImage
+from inference_engine import TorchRuntime
 
 from open_vocabulary_segmentation import (
     Device,
@@ -24,7 +25,6 @@ from open_vocabulary_segmentation.backends.mask_decoder import (
     PromptTensors,
 )
 from open_vocabulary_segmentation.promptable import ModelFrame
-from open_vocabulary_segmentation.runtime import TorchRuntime
 
 IMAGE_SIZE: ImageSize = ImageSize(width=40, height=20)
 RUNTIME: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)

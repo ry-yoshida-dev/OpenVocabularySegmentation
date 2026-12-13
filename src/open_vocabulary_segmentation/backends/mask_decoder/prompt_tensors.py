@@ -4,11 +4,11 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 from image_container import BinaryImage
+from inference_engine import TorchRuntime
 
 from ...array_types import Float32Array, FloatArray, IntArray
 from ...object_prompt import MaskLogits, MaskPrompt, ObjectAppearance, ObjectPrompt
 from ...promptable import ModelFrame
-from ...runtime import TorchRuntime
 from .appearance_guidance import AppearanceGuidance
 from .point_label import PointLabel
 from .prompt_signature import PromptSignature

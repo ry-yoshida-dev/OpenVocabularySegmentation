@@ -2,7 +2,8 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 import torch
-from open_vocabulary_detector import Device, ImageSize
+from inference_engine import Device, TorchRuntime
+from open_vocabulary_detector import ImageSize
 from PIL import Image
 from transformers import (
     EdgeTamVideoModel,
@@ -14,7 +15,6 @@ from transformers import (
 )
 
 from ...options import TrackerBackend
-from ...runtime import TorchRuntime
 from ...video.object_tracking import ObjectTracker, ObjectTrackerSettings, ObjectTrackingParameters, TrackingSession
 from ..checkpoint_config import CheckpointConfig
 from .model_types import MemoryInferenceSession, MemoryTrackerModel, MemoryTrackerProcessor

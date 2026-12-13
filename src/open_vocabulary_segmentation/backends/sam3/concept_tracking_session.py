@@ -3,6 +3,7 @@ from typing import ClassVar, cast
 
 import numpy as np
 import torch
+from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize
 from PIL import Image
 from transformers import BatchEncoding, Sam3VideoModel, Sam3VideoProcessor
@@ -13,7 +14,6 @@ from transformers.models.sam3_video.modeling_sam3_video import (
 
 from ...array_types import BoolArray, FloatArray, IntArray
 from ...result import SegmentationResult
-from ...runtime import TorchRuntime
 from ...video.concept_tracking import ConceptFrame, ConceptTrackerSettings, ConceptTrackingSession
 from ..memory_tracker.history_pruner import HistoryPruner
 from .fusion_state_pruner import FusionStatePruner

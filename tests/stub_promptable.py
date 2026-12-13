@@ -3,7 +3,7 @@ from typing import ClassVar
 
 import pytest
 import torch
-from open_vocabulary_detector import Device
+from inference_engine import Device
 from PIL import Image
 from torch.nn import functional
 

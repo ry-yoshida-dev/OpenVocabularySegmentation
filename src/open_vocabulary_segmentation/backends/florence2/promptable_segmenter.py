@@ -3,6 +3,7 @@ from typing import ClassVar
 
 import numpy as np
 import torch
+from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize
 from PIL import Image
 
@@ -11,7 +12,6 @@ from ...object_prompt import ObjectPrompt
 from ...options import MaskOutput, PromptableBackend
 from ...promptable import EncodedImage, ModelFrame, PromptableSegmenter, PromptableSegmenterSettings
 from ...result import ObjectSegmentationResult
-from ...runtime import TorchRuntime
 from .detected_region import DetectedRegion
 from .engine import Florence2Engine
 

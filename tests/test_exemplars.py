@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 from geometry import Box2DFormat, Boxes2D
+from inference_engine import TorchRuntime
 
 from open_vocabulary_segmentation import (
     BoxExemplars,
@@ -14,7 +15,6 @@ from open_vocabulary_segmentation import (
 from open_vocabulary_segmentation.array_types import BoolArray
 from open_vocabulary_segmentation.backends.sam3.exemplar_tensors import ExemplarTensors
 from open_vocabulary_segmentation.backends.sam3.prediction import Sam3Prediction
-from open_vocabulary_segmentation.runtime import TorchRuntime
 
 IMAGE_SIZE: ImageSize = ImageSize(width=100, height=50)
 

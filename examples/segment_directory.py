@@ -135,7 +135,7 @@ def build_box_detector(arguments: argparse.Namespace) -> DetectorSettings | None
         ),
         batch_size=arguments.batch_size,
         device=arguments.device,
-        is_half_precision_enabled=arguments.precision is Precision.FLOAT16,
+        precision=arguments.precision,
     )
 
 
