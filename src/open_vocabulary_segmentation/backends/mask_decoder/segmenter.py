@@ -1,6 +1,6 @@
 from abc import abstractmethod
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar, Final, TypeIs
 
 import numpy as np
 import torch
@@ -20,16 +20,14 @@ from .appearance_guidance import AppearanceGuidance
 from .decoded_masks import DecodedMasks
 from .modules import MaskDecoderModules
 from .preprocessed_images import PreprocessedImages
+from .pretrained_processor import PretrainedProcessor
 from .prompt_arrays import PromptArrays
 from .prompt_mask import PromptMask
 from .prompt_signature import PromptSignature
 from .towers import MaskDecoderTowers
 
-if TYPE_CHECKING:
-    from transformers import ProcessorMixin
 
-
-class MaskDecoderSegmenter(PromptableSegmenter):
+class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter):
     """
     Base of SAM-family segmenters: an image encoder graph run once per image and a light prompt encoder and mask
     decoder graph run per prompt pass, by PyTorch, ONNX Runtime or a Triton server (``MaskDecoderTowers``).
@@ -59,9 +57,14 @@ class MaskDecoderSegmenter(PromptableSegmenter):
     MASK_TO_EMBEDDING_RATIO: ClassVar[int] = 4
     IS_BOX_PADDED: ClassVar[bool]
 
-    def __init__(self, settings: PromptableSegmenterSettings, towers: MaskDecoderTowers | None = None) -> None:
+    def __init__(
+        self,
+        settings: PromptableSegmenterSettings,
+        towers: MaskDecoderTowers | None = None,
+        source_weights_path: str | None = None,
+    ) -> None:
         """
-        Check the checkpoint, then load it with PyTorch or take towers run by another runtime.
+        Check the checkpoint, load it with PyTorch or take towers run by another runtime, then load the processor.
 
         Parameters
         ----------
@@ -71,13 +74,15 @@ class MaskDecoderSegmenter(PromptableSegmenter):
         towers : MaskDecoderTowers | None
             Graphs to run; None loads the checkpoint of ``settings`` and runs it with PyTorch on its device and
             precision.
+        source_weights_path : str | None
+            Checkpoint the towers come from; None takes ``settings.weights_path``.
 
         Raises
         ------
         ValueError
             If the checkpoint is not one of the backend's model types.
         """
-        super().__init__(settings)
+        super().__init__(settings, source_weights_path)
         if settings.runtime is RuntimeKind.PYTORCH:
             CheckpointConfig.require_model_type(settings.weights_path, self.BACKEND.model_types)
         self._towers: MaskDecoderTowers = (
@@ -85,10 +90,30 @@ class MaskDecoderSegmenter(PromptableSegmenter):
             if towers is None
             else towers
         )
+        self._processor: Final[ProcessorT] = self.load_processor(settings.weights_path)
+
+    @staticmethod
+    def is_class_of(
+        segmenter_class: type[PromptableSegmenter],
+    ) -> TypeIs[type["MaskDecoderSegmenter[PretrainedProcessor]"]]:
+        """
+        Whether a promptable segmenter class is a SAM-family segmenter running graphs.
+
+        Parameters
+        ----------
+        segmenter_class : type[PromptableSegmenter]
+            Class of a backend.
+
+        Returns
+        -------
+        bool
+            True for subclasses of ``MaskDecoderSegmenter``.
+        """
+        return issubclass(segmenter_class, MaskDecoderSegmenter)
 
     @classmethod
     @abstractmethod
-    def load_processor(cls, weights_path: str) -> "ProcessorMixin":
+    def load_processor(cls, weights_path: str) -> ProcessorT:
         """
         Load the processor of a checkpoint of this backend, or of an export directory.
 
@@ -99,7 +124,7 @@ class MaskDecoderSegmenter(PromptableSegmenter):
 
         Returns
         -------
-        ProcessorMixin
+        ProcessorT
             Processor resizing images and masks for the model.
         """
 
@@ -168,7 +193,7 @@ class MaskDecoderSegmenter(PromptableSegmenter):
                 features=tuple(feature[index : index + 1] for feature in features),
                 frame=frame,
                 backend=self.BACKEND,
-                weights_path=self.settings.weights_path,
+                weights_path=self.source_weights_path,
             )
             for index, frame in enumerate(preprocessed.frames)
         ]
@@ -253,7 +278,7 @@ class MaskDecoderSegmenter(PromptableSegmenter):
         return ObjectAppearance(
             embedding=embedding.numpy().astype(np.float32),
             backend=self.BACKEND,
-            weights_path=self.settings.weights_path,
+            weights_path=self.source_weights_path,
         )
 
     def _locate(self, encoding: EncodedImage, appearances: Sequence[ObjectAppearance]) -> list[ObjectPrompt]:
@@ -310,7 +335,7 @@ class MaskDecoderSegmenter(PromptableSegmenter):
                         mask_logits=MaskLogits(
                             logits=chunk_logits[offset].numpy(),
                             backend=self.BACKEND,
-                            weights_path=self.settings.weights_path,
+                            weights_path=self.source_weights_path,
                             image_size=encoding.image_size,
                         ),
                     )

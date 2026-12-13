@@ -7,13 +7,13 @@ from PIL import Image
 from transformers import BatchEncoding, SamModel, SamProcessor
 
 from ...options import PromptableBackend
-from ...promptable import ModelFrame, PromptableSegmenterSettings
-from ..mask_decoder import MaskDecoderModules, MaskDecoderSegmenter, MaskDecoderTowers, PreprocessedImages
+from ...promptable import ModelFrame
+from ..mask_decoder import MaskDecoderModules, MaskDecoderSegmenter, PreprocessedImages
 from .image_encoder import SamImageEncoder
 from .mask_decoder_graph import SamMaskDecoderGraph
 
 
-class SamPromptableSegmenter(MaskDecoderSegmenter):
+class SamPromptableSegmenter(MaskDecoderSegmenter[SamProcessor]):
     """
     Segment Anything backed by ``transformers.SamModel``.
 
@@ -23,20 +23,6 @@ class SamPromptableSegmenter(MaskDecoderSegmenter):
 
     BACKEND: ClassVar[PromptableBackend] = PromptableBackend.SAM
     IS_BOX_PADDED: ClassVar[bool] = False
-
-    def __init__(self, settings: PromptableSegmenterSettings, towers: MaskDecoderTowers | None = None) -> None:
-        """
-        Check the checkpoint, then load the processor and the model or take towers run by another runtime.
-
-        Parameters
-        ----------
-        settings : PromptableSegmenterSettings
-            SAM checkpoint, batching, device and precision.
-        towers : MaskDecoderTowers | None
-            Graphs to run; None runs the checkpoint with PyTorch.
-        """
-        super().__init__(settings, towers)
-        self._processor: SamProcessor = self.load_processor(settings.weights_path)
 
     @classmethod
     def load_processor(cls, weights_path: str) -> SamProcessor:

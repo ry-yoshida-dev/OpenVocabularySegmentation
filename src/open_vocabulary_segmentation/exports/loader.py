@@ -46,7 +46,7 @@ class PromptableExportLoader:
                 + "export the checkpoint again for this runtime."
             )
         segmenter_class: type[PromptableSegmenter] = settings.segmenter_class()
-        if not issubclass(segmenter_class, MaskDecoderSegmenter):
+        if not MaskDecoderSegmenter.is_class_of(segmenter_class):
             raise TypeError(f"{settings.backend} segmenters do not run exported graphs.")
         options: ExportedGraphOptions = settings.graph_options
         towers: MaskDecoderTowers = MaskDecoderTowers(
@@ -56,4 +56,4 @@ class PromptableExportLoader:
             ),
             multi_mask_decoder=options.open(settings.runtime, settings.device, directory, manifest.multi_mask_decoder),
         )
-        return segmenter_class(settings, towers)
+        return segmenter_class(settings, towers, manifest.source_weights_path)

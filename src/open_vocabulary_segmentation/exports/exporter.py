@@ -19,7 +19,7 @@ from inference_engine import (
 )
 from PIL import Image
 
-from ..backends.mask_decoder import MaskDecoderModules, MaskDecoderSegmenter, SegmenterGraphModule
+from ..backends.mask_decoder import MaskDecoderModules, MaskDecoderSegmenter, PretrainedProcessor, SegmenterGraphModule
 from ..object_prompt import ObjectPrompt
 from ..options import PromptableBackend
 from ..promptable import EncodedImage, PromptableSegmenter, PromptableSegmenterSettings
@@ -78,7 +78,7 @@ class PromptableSegmenterOnnxExporter:
         ValueError
             If ``runtime`` is not ``PYTORCH`` or ``backend`` is not exportable.
         """
-        segmenter_class: type[MaskDecoderSegmenter] = self._segmenter_class(settings)
+        segmenter_class: type[MaskDecoderSegmenter[PretrainedProcessor]] = self._segmenter_class(settings)
         target: OnnxFileTarget = OnnxFileTarget(directory)
         return self._export(settings, segmenter_class, directory, target, target)
 
@@ -115,7 +115,7 @@ class PromptableSegmenterOnnxExporter:
             If ``runtime`` is not ``PYTORCH``, ``backend`` is not exportable, or a model name is not a valid
             directory name.
         """
-        segmenter_class: type[MaskDecoderSegmenter] = self._segmenter_class(settings)
+        segmenter_class: type[MaskDecoderSegmenter[PretrainedProcessor]] = self._segmenter_class(settings)
         repository: TritonModelRepository = TritonModelRepository(
             directory / PromptableExportManifest.TRITON_REPOSITORY_DIRECTORY
         )
@@ -129,7 +129,9 @@ class PromptableSegmenterOnnxExporter:
             TritonRepositoryTarget(repository, prefix, dataclasses.replace(encoder_config, max_batch_size=0)),
         )
 
-    def _segmenter_class(self, settings: PromptableSegmenterSettings) -> type[MaskDecoderSegmenter]:
+    def _segmenter_class(
+        self, settings: PromptableSegmenterSettings
+    ) -> type[MaskDecoderSegmenter[PretrainedProcessor]]:
         if settings.runtime is not RuntimeKind.PYTORCH:
             raise ValueError(f"export from a checkpoint with runtime {RuntimeKind.PYTORCH}. got {settings.runtime}")
         if settings.backend not in self.EXPORTABLE_BACKENDS:
@@ -138,14 +140,14 @@ class PromptableSegmenterOnnxExporter:
                 + f"exportable: {sorted(backend.value for backend in self.EXPORTABLE_BACKENDS)}"
             )
         segmenter_class: type[PromptableSegmenter] = settings.segmenter_class()
-        if not issubclass(segmenter_class, MaskDecoderSegmenter):
+        if not MaskDecoderSegmenter.is_class_of(segmenter_class):
             raise TypeError(f"{settings.backend} segmenters have no graphs to export.")
         return segmenter_class
 
     def _export(
         self,
         settings: PromptableSegmenterSettings,
-        segmenter_class: type[MaskDecoderSegmenter],
+        segmenter_class: type[MaskDecoderSegmenter[PretrainedProcessor]],
         directory: Path,
         encoder_target: GraphExportTarget,
         decoder_target: GraphExportTarget,
@@ -157,7 +159,7 @@ class PromptableSegmenterOnnxExporter:
         cpu_settings: PromptableSegmenterSettings = dataclasses.replace(
             settings, device=Device.CPU, precision=Precision.FLOAT32
         )
-        segmenter: MaskDecoderSegmenter = segmenter_class(
+        segmenter: MaskDecoderSegmenter[PretrainedProcessor] = segmenter_class(
             cpu_settings, modules.to_towers(TorchRuntime(Device.CPU, Precision.FLOAT32))
         )
         encodings: list[EncodedImage] = segmenter.encode_images(
@@ -184,7 +186,9 @@ class PromptableSegmenterOnnxExporter:
         manifest.write(directory)
         return manifest
 
-    def _decoder_example(self, segmenter: MaskDecoderSegmenter, encoding: EncodedImage) -> dict[str, torch.Tensor]:
+    def _decoder_example(
+        self, segmenter: MaskDecoderSegmenter[PretrainedProcessor], encoding: EncodedImage
+    ) -> dict[str, torch.Tensor]:
         prompts: list[ObjectPrompt] = [
             ObjectPrompt.from_coordinates(positive_points=[positive], negative_points=[negative])
             for positive, negative in self.EXAMPLE_POINTS

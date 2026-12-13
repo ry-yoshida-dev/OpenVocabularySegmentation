@@ -60,7 +60,7 @@ class Florence2PromptableSegmenter(PromptableSegmenter):
                     input_size=input_size,
                 ),
                 backend=self.BACKEND,
-                weights_path=self.settings.weights_path,
+                weights_path=self.source_weights_path,
             )
             for index, image in enumerate(images)
         ]

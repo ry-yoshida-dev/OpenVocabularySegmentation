@@ -1,9 +1,9 @@
 from typing import ClassVar
 
-from transformers import Sam2Processor, Sam3TrackerModel, Sam3TrackerProcessor
+from transformers import Sam3TrackerModel, Sam3TrackerProcessor
 
 from ...options import PromptableBackend
-from ..sam2 import Sam2FamilyModel, Sam2PromptableSegmenter
+from ..sam2 import Sam2FamilyModel, Sam2FamilyProcessor, Sam2PromptableSegmenter
 
 
 class Sam3PromptableSegmenter(Sam2PromptableSegmenter):
@@ -18,7 +18,7 @@ class Sam3PromptableSegmenter(Sam2PromptableSegmenter):
     BACKEND: ClassVar[PromptableBackend] = PromptableBackend.SAM3
 
     @classmethod
-    def load_processor(cls, weights_path: str) -> Sam2Processor | Sam3TrackerProcessor:
+    def load_processor(cls, weights_path: str) -> Sam2FamilyProcessor:
         return Sam3TrackerProcessor.from_pretrained(weights_path)
 
     @classmethod

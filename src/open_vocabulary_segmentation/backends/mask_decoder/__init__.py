@@ -6,6 +6,7 @@ from .mask_decoder_graph import MaskDecoderGraph
 from .modules import MaskDecoderModules
 from .point_label import PointLabel
 from .preprocessed_images import PreprocessedImages
+from .pretrained_processor import PretrainedProcessor
 from .prompt_arrays import PromptArrays
 from .prompt_embedding import PromptEmbedding, PromptEncoderModule
 from .prompt_mask import PromptMask
@@ -23,6 +24,7 @@ __all__ = [
     "MaskDecoderTowers",
     "PointLabel",
     "PreprocessedImages",
+    "PretrainedProcessor",
     "PromptArrays",
     "PromptEmbedding",
     "PromptEncoderModule",

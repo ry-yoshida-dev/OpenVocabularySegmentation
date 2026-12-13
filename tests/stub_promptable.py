@@ -7,7 +7,6 @@ import torch
 from inference_engine import Array, Device, GraphRuntime
 from PIL import Image
 from torch.nn import functional
-from transformers import ProcessorMixin
 
 from open_vocabulary_segmentation import PromptableBackend, PromptableSegmenterSettings
 from open_vocabulary_segmentation.backends.checkpoint_config import CheckpointConfig
@@ -132,7 +131,16 @@ class StubMaskDecoder(GraphRuntime):
         return {"masks": logits[None, :, None].numpy(), "iou_scores": np.full((1, prompt_count, 1), SINGLE_SCORE)}
 
 
-class StubPromptableSegmenter(MaskDecoderSegmenter):
+class StubProcessor:
+    """
+    Processor of the stub segmenter, which preprocesses and upscales by itself.
+    """
+
+    def save_pretrained(self, save_directory: str) -> object:
+        raise NotImplementedError("the stub processor is not saved.")
+
+
+class StubPromptableSegmenter(MaskDecoderSegmenter[StubProcessor]):
     """
     SAM 2-like segmenter running the stub graphs: the image is stretched over a 16x16 input.
     """
@@ -168,8 +176,8 @@ class StubPromptableSegmenter(MaskDecoderSegmenter):
         return self.calls.decoded_inputs
 
     @classmethod
-    def load_processor(cls, weights_path: str) -> ProcessorMixin:
-        raise NotImplementedError("the stub has no processor.")
+    def load_processor(cls, weights_path: str) -> StubProcessor:
+        return StubProcessor()
 
     @classmethod
     def load_modules(cls, weights_path: str) -> MaskDecoderModules:

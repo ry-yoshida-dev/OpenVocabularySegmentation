@@ -34,16 +34,21 @@ class PromptableSegmenter(ABC):
     ----------
     settings : PromptableSegmenterSettings
         Backend, weights, batching, device and precision.
+    source_weights_path : str
+        Checkpoint the model comes from, which encodings, mask logits and appearances name: an exported model is the
+        checkpoint it was exported from, so its results and those of the checkpoint run with PyTorch mix.
     """
 
     BACKEND: ClassVar[PromptableBackend]
 
-    def __init__(self, settings: PromptableSegmenterSettings) -> None:
+    def __init__(self, settings: PromptableSegmenterSettings, source_weights_path: str | None = None) -> None:
         """
         Parameters
         ----------
         settings : PromptableSegmenterSettings
             Backend, weights, batching, device and precision.
+        source_weights_path : str | None
+            Checkpoint the model comes from; None takes ``settings.weights_path``.
 
         Raises
         ------
@@ -53,6 +58,7 @@ class PromptableSegmenter(ABC):
         if settings.backend is not self.BACKEND:
             raise ValueError(f"{type(self).__name__} needs {self.BACKEND} settings. got {settings.backend}")
         self.settings: PromptableSegmenterSettings = settings
+        self.source_weights_path: str = settings.weights_path if source_weights_path is None else source_weights_path
 
     @property
     def supported_prompt_elements(self) -> frozenset[PromptElement]:
@@ -337,7 +343,7 @@ class PromptableSegmenter(ABC):
             raise ValueError(f"{type(self).__name__} does not support appearance prompts.")
 
     def _validate_appearance(self, appearance: ObjectAppearance) -> None:
-        if not appearance.is_compatible_with(self.BACKEND, self.settings.weights_path):
+        if not appearance.is_compatible_with(self.BACKEND, self.source_weights_path):
             raise ValueError(
                 f"appearances must come from this segmenter: got {appearance.backend} {appearance.weights_path}."
             )
@@ -353,10 +359,10 @@ class PromptableSegmenter(ABC):
         return [image if isinstance(image, EncodedImage) else next(encoded_raw) for image in images]
 
     def _validate_encoding(self, encoding: EncodedImage) -> None:
-        if encoding.backend is not self.BACKEND or encoding.weights_path != self.settings.weights_path:
+        if encoding.backend is not self.BACKEND or encoding.weights_path != self.source_weights_path:
             raise ValueError(
                 f"the image was encoded by {encoding.backend} {encoding.weights_path}; this segmenter runs "
-                + f"{self.BACKEND} {self.settings.weights_path}."
+                + f"{self.BACKEND} {self.source_weights_path}."
             )
 
     def _validate_elements(self, prompts: Sequence[ObjectPrompt]) -> None:
@@ -378,7 +384,7 @@ class PromptableSegmenter(ABC):
         for prompt in prompts:
             prompt.validate_for(encoding.image_size)
             if isinstance(prompt.mask, MaskLogits) and not prompt.mask.is_compatible_with(
-                self.BACKEND, self.settings.weights_path, encoding.image_size
+                self.BACKEND, self.source_weights_path, encoding.image_size
             ):
                 raise ValueError(
                     "mask logits must come from this segmenter and an image of the same size: got "

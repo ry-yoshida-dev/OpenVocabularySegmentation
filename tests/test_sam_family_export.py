@@ -1,5 +1,6 @@
 import dataclasses
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +11,6 @@ from PIL import Image
 
 from open_vocabulary_segmentation import (
     Device,
-    EncodedImage,
     MaskOutput,
     ObjectAppearance,
     ObjectPrompt,
@@ -73,25 +73,45 @@ def of_mask(mask_logits: MaskLogits | None) -> MaskLogits:
     return mask_logits
 
 
-def segment_everything(segmenter: PromptableSegmenter) -> list[ObjectSegmentationResult]:
-    """
-    Results of every prompt kind over a mini-batch of images, with masks and appearances of this segmenter.
+@dataclass(frozen=True)
+class Guidance:
+    """Mask logits and appearance of one image, made once by the PyTorch segmenter and given to every runtime."""
 
-    ``locate`` is left out: its argmin and argmax may move by a pixel between runtimes on near-ties.
-    """
-    encodings: list[EncodedImage] = segmenter.encode_images(IMAGES)
-    results: list[ObjectSegmentationResult] = []
-    for encoding in encodings:
-        for mask_output in (MaskOutput.SINGLE, MaskOutput.ALL_CANDIDATES):
-            results.append(segmenter.segment(encoding, PROMPTS, mask_output))
-        refinement: MaskLogits = of_mask(results[-2].mask_logits[0])
+    refinement: MaskLogits
+    appearance: ObjectAppearance
+
+
+def guidance_of(segmenter: PromptableSegmenter) -> list[Guidance]:
+    guidance: list[Guidance] = []
+    for encoding in segmenter.encode_images(IMAGES):
+        first: ObjectSegmentationResult = segmenter.segment(encoding, PROMPTS[:1], MaskOutput.SINGLE)
         region: np.ndarray = np.zeros((encoding.image_size.height, encoding.image_size.width), dtype=np.bool_)
         region[REGION] = True
-        appearance: ObjectAppearance = segmenter.learn_appearance(encoding, BinaryImage(value=region))
+        guidance.append(
+            Guidance(
+                refinement=of_mask(first.mask_logits[0]),
+                appearance=segmenter.learn_appearance(encoding, BinaryImage(value=region)),
+            )
+        )
+    return guidance
+
+
+def segment_everything(segmenter: PromptableSegmenter, guidance: list[Guidance]) -> list[ObjectSegmentationResult]:
+    """
+    Results of every prompt kind over a mini-batch of images, masks and appearances included.
+
+    Every runtime gets the same masks and appearances, so each result is one decoder pass from equal inputs; feeding
+    a runtime its own masks would compound the float32 differences of earlier passes. ``locate`` is left out: its
+    argmin and argmax may move by a pixel between runtimes on near-ties.
+    """
+    results: list[ObjectSegmentationResult] = []
+    for encoding, image_guidance in zip(segmenter.encode_images(IMAGES), guidance, strict=True):
+        for mask_output in (MaskOutput.SINGLE, MaskOutput.ALL_CANDIDATES):
+            results.append(segmenter.segment(encoding, PROMPTS, mask_output))
         guided: list[ObjectPrompt] = [
-            ObjectPrompt.from_coordinates(positive_points=[(10.0, 12.0)], mask=refinement),
-            ObjectPrompt.from_coordinates(positive_points=[(15.0, 15.0)], appearance=appearance),
-            ObjectPrompt.from_coordinates(positive_points=[(35.0, 25.0)], appearance=appearance),
+            ObjectPrompt.from_coordinates(positive_points=[(10.0, 12.0)], mask=image_guidance.refinement),
+            ObjectPrompt.from_coordinates(positive_points=[(15.0, 15.0)], appearance=image_guidance.appearance),
+            ObjectPrompt.from_coordinates(positive_points=[(35.0, 25.0)], appearance=image_guidance.appearance),
         ]
         results.append(segmenter.segment(encoding, guided, MaskOutput.SINGLE))
     return results
@@ -127,10 +147,15 @@ def backend(request: pytest.FixtureRequest) -> PromptableBackend:
 
 
 @pytest.fixture(scope="module")
+def guidance(sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend) -> list[Guidance]:
+    return guidance_of(torch_settings(sam_checkpoints[backend], backend).build())
+
+
+@pytest.fixture(scope="module")
 def expected_results(
-    sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend
+    sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend, guidance: list[Guidance]
 ) -> list[ObjectSegmentationResult]:
-    return segment_everything(torch_settings(sam_checkpoints[backend], backend).build())
+    return segment_everything(torch_settings(sam_checkpoints[backend], backend).build(), guidance)
 
 
 @pytest.fixture(scope="module")
@@ -176,13 +201,16 @@ def test_onnx_segmenter_matches_the_pytorch_segmenter(
     sam_checkpoints: dict[PromptableBackend, Path],
     backend: PromptableBackend,
     onnx_export: Path,
+    guidance: list[Guidance],
     expected_results: list[ObjectSegmentationResult],
 ) -> None:
     settings: PromptableSegmenterSettings = dataclasses.replace(
         exported_settings(torch_settings(sam_checkpoints[backend], backend), onnx_export, RuntimeKind.ONNX),
         onnx_providers=(OnnxExecutionProvider.CPU,),
     )
-    assert_same_segmentations(segment_everything(settings.build()), expected_results)
+    segmenter: PromptableSegmenter = settings.build()
+    assert segmenter.source_weights_path == str(sam_checkpoints[backend])
+    assert_same_segmentations(segment_everything(segmenter, guidance), expected_results)
 
 
 @pytest.mark.parametrize("protocol", list(TritonProtocol))
@@ -191,6 +219,7 @@ def test_triton_segmenter_matches_the_pytorch_segmenter(
     sam_checkpoints: dict[PromptableBackend, Path],
     backend: PromptableBackend,
     triton_export: Path,
+    guidance: list[Guidance],
     expected_results: list[ObjectSegmentationResult],
     protocol: TritonProtocol,
 ) -> None:
@@ -199,7 +228,7 @@ def test_triton_segmenter_matches_the_pytorch_segmenter(
         exported_settings(torch_settings(sam_checkpoints[backend], backend), triton_export, RuntimeKind.TRITON),
         triton_protocol=protocol,
     )
-    assert_same_segmentations(segment_everything(settings.build()), expected_results)
+    assert_same_segmentations(segment_everything(settings.build(), guidance), expected_results)
     assert set(server.requests) == {
         "segmenter_image_encoder",
         "segmenter_single_mask_decoder",
