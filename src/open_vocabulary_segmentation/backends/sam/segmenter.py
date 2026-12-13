@@ -36,7 +36,7 @@ class SamPromptableSegmenter(MaskDecoderSegmenter):
         self._runtime.prepare_model(self._model)
 
     def _preprocess(self, images: Sequence[Image.Image]) -> PreprocessedImages:
-        inputs: BatchEncoding = self._processor(images=list(images), return_tensors="pt")
+        inputs: BatchEncoding = self._processor(images=list(images), images_kwargs={"return_tensors": "pt"})
         pixel_values: torch.Tensor = inputs["pixel_values"]
         original_sizes: list[list[int]] = inputs["original_sizes"].tolist()
         reshaped_sizes: list[list[int]] = inputs["reshaped_input_sizes"].tolist()
