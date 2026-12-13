@@ -1,7 +1,5 @@
 from pathlib import Path
 
-from inference_engine import ExportedGraphOptions
-
 from ..backends.mask_decoder import MaskDecoderSegmenter, MaskDecoderTowers
 from ..promptable import PromptableSegmenter, PromptableSegmenterSettings
 from .manifest import PromptableExportManifest
@@ -48,12 +46,9 @@ class PromptableExportLoader:
         segmenter_class: type[PromptableSegmenter] = settings.segmenter_class()
         if not MaskDecoderSegmenter.is_class_of(segmenter_class):
             raise TypeError(f"{settings.backend} segmenters do not run exported graphs.")
-        options: ExportedGraphOptions = settings.graph_options
         towers: MaskDecoderTowers = MaskDecoderTowers(
-            image_encoder=options.open(settings.runtime, settings.device, directory, manifest.image_encoder),
-            single_mask_decoder=options.open(
-                settings.runtime, settings.device, directory, manifest.single_mask_decoder
-            ),
-            multi_mask_decoder=options.open(settings.runtime, settings.device, directory, manifest.multi_mask_decoder),
+            image_encoder=settings.open_graph(directory, manifest.image_encoder),
+            single_mask_decoder=settings.open_graph(directory, manifest.single_mask_decoder),
+            multi_mask_decoder=settings.open_graph(directory, manifest.multi_mask_decoder),
         )
         return segmenter_class(settings, towers, manifest.source_weights_path)

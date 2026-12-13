@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from inference_engine import Device, ExportedGraphOptions, OnnxExecutionProvider, Precision, RuntimeKind, TritonProtocol
+from inference_engine import RuntimeKind, RuntimeSettings
 
 from ..options import PromptableBackend
 
@@ -13,12 +13,16 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, kw_only=True)
-class PromptableSegmenterSettings:
+class PromptableSegmenterSettings(RuntimeSettings):
     """
     Everything needed to load and run a promptable segmenter, identical for every backend.
 
     The fields map one-to-one onto the ``promptable_segmenter`` section of the YAML presets under
-    ``config/promptable``.
+    ``config/promptable``. ``device``, ``precision``, ``runtime``, ``onnx_providers``, ``triton_url`` and
+    ``triton_protocol`` are the fields of ``RuntimeSettings``: ``ONNX`` and ``TRITON`` run the graphs of an export
+    directory written by ``export_onnx`` or ``export_triton`` (SAM-family backends). Prompt coordinates are model
+    inputs too: in ``bfloat16`` a point near the far edge of a 1024-pixel model input is rounded to a few pixels, as
+    in the ``transformers`` reference usage; use ``float32`` when clicks must be exact.
 
     Attributes
     ----------
@@ -30,39 +34,17 @@ class PromptableSegmenterSettings:
         Number of images encoded per forward pass.
     decode_batch_size : int
         Maximum number of object prompts decoded per forward pass.
-    device : Device
-        Device to run the model on.
-    precision : Precision
-        Precision of the model weights and inputs. Prompt coordinates are model inputs too: in ``bfloat16`` a point
-        near the far edge of a 1024-pixel model input is rounded to a few pixels, as in the ``transformers``
-        reference usage; use ``float32`` when clicks must be exact.
-    runtime : RuntimeKind
-        ``PYTORCH`` runs the checkpoint of ``weights_path``; ``ONNX`` and ``TRITON`` run the graphs of an export
-        directory written by ``export_onnx`` or ``export_triton`` (SAM-family backends).
-    onnx_providers : tuple[OnnxExecutionProvider, ...]
-        ONNX Runtime providers in priority order with ``ONNX``; empty picks them from ``device``.
-    triton_url : str
-        ``host:port`` of the Triton server with ``TRITON``.
-    triton_protocol : TritonProtocol
-        Protocol of the Triton server with ``TRITON``.
 
     Raises
     ------
     ValueError
-        If ``weights_path`` is blank, a batch size is not positive, an exported graph would run in a precision other
-        than float32, ``onnx_providers`` repeats a provider or ``triton_url`` is blank.
+        If ``weights_path`` is blank, a batch size is not positive, or a field of ``RuntimeSettings`` is invalid.
     """
 
     backend: PromptableBackend
     weights_path: str
     batch_size: int = 4
     decode_batch_size: int = 64
-    device: Device = Device.AUTO
-    precision: Precision = Precision.FLOAT32
-    runtime: RuntimeKind = RuntimeKind.PYTORCH
-    onnx_providers: tuple[OnnxExecutionProvider, ...] = ()
-    triton_url: str = "localhost:8000"
-    triton_protocol: TritonProtocol = TritonProtocol.HTTP
 
     def __post_init__(self) -> None:
         if not self.weights_path.strip():
@@ -71,28 +53,7 @@ class PromptableSegmenterSettings:
             raise ValueError(f"batch_size must be positive. got {self.batch_size}")
         if self.decode_batch_size <= 0:
             raise ValueError(f"decode_batch_size must be positive. got {self.decode_batch_size}")
-        if self.runtime is not RuntimeKind.PYTORCH and self.precision is not Precision.FLOAT32:
-            raise ValueError(f"exported ONNX graphs run in float32 only. got {self.precision}")
-        _ = self.graph_options
-
-    @property
-    def graph_options(self) -> ExportedGraphOptions:
-        """
-        How exported graphs run: ``onnx_providers``, ``triton_url`` and ``triton_protocol``.
-
-        Returns
-        -------
-        ExportedGraphOptions
-            Options opening the graphs of an export directory.
-
-        Raises
-        ------
-        ValueError
-            If ``onnx_providers`` repeats a provider or ``triton_url`` is blank.
-        """
-        return ExportedGraphOptions(
-            onnx_providers=self.onnx_providers, triton_url=self.triton_url, triton_protocol=self.triton_protocol
-        )
+        super().__post_init__()
 
     def build(self) -> "PromptableSegmenter":
         """
