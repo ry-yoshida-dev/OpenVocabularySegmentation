@@ -1,11 +1,11 @@
 from abc import abstractmethod
 from collections.abc import Sequence
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 import torch
 from geometry import Points2D
-from inference_engine import TorchRuntime
+from inference_engine import Array, GraphRuntime, TorchRuntime
 from open_vocabulary_detector import ImageSize
 from PIL import Image
 from torch.nn import functional
@@ -18,16 +18,21 @@ from ...result import ObjectSegmentationResult
 from ..checkpoint_config import CheckpointConfig
 from .appearance_guidance import AppearanceGuidance
 from .decoded_masks import DecodedMasks
+from .modules import MaskDecoderModules
 from .preprocessed_images import PreprocessedImages
+from .prompt_arrays import PromptArrays
 from .prompt_mask import PromptMask
 from .prompt_signature import PromptSignature
-from .prompt_tensors import PromptTensors
+from .towers import MaskDecoderTowers
+
+if TYPE_CHECKING:
+    from transformers import ProcessorMixin
 
 
 class MaskDecoderSegmenter(PromptableSegmenter):
     """
-    Base of SAM-family segmenters: an image encoder run once per image and a light prompt encoder and mask decoder
-    run per prompt.
+    Base of SAM-family segmenters: an image encoder graph run once per image and a light prompt encoder and mask
+    decoder graph run per prompt pass, by PyTorch, ONNX Runtime or a Triton server (``MaskDecoderTowers``).
 
     Prompts of one image are grouped by ``PromptSignature`` and every group is decoded in passes of at most
     ``settings.decode_batch_size`` prompts without padding, so batching never changes a mask; prompts with a mask
@@ -36,8 +41,10 @@ class MaskDecoderSegmenter(PromptableSegmenter):
     stability, the IoU of the masks binarized ``STABILITY_OFFSET`` above and below the threshold.
 
     The mask prompt and the low-resolution logits are ``MASK_TO_EMBEDDING_RATIO`` times the side of the main image
-    embedding (256 for SAM and SAM 2, 288 for SAM 3). Subclasses provide the model-specific steps through
-    ``_preprocess``, ``_embed``, ``_decode`` and ``_upscale``; the main embedding must be the last feature tensor.
+    embedding (256 for SAM and SAM 2, 288 for SAM 3). Prompts reach the decoder graphs as ``PromptArrays``, laid out
+    as the model's prompt encoder reads them (``IS_BOX_PADDED``). Subclasses load the graph modules of their model
+    (``load_modules``) and provide the processor steps ``_preprocess`` and ``_upscale``; the main embedding must be
+    the last image feature.
 
     Appearances follow PerSAM: an appearance is the main embedding of the reference image averaged under the
     reference mask, weighted by the fraction of each embedding cell the mask covers; ``locate`` places the positive
@@ -50,15 +57,19 @@ class MaskDecoderSegmenter(PromptableSegmenter):
     STABILITY_OFFSET: ClassVar[float] = 1.0
     UPSCALE_CHUNK_SIZE: ClassVar[int] = 8
     MASK_TO_EMBEDDING_RATIO: ClassVar[int] = 4
+    IS_BOX_PADDED: ClassVar[bool]
 
-    def __init__(self, settings: PromptableSegmenterSettings) -> None:
+    def __init__(self, settings: PromptableSegmenterSettings, towers: MaskDecoderTowers | None = None) -> None:
         """
-        Check the checkpoint and prepare the runtime.
+        Check the checkpoint, then load it with PyTorch or take towers run by another runtime.
 
         Parameters
         ----------
         settings : PromptableSegmenterSettings
             Checkpoint, batching, device and precision.
+        towers : MaskDecoderTowers | None
+            Graphs to run; None loads the checkpoint of ``settings`` and runs it with PyTorch on its device and
+            precision.
 
         Raises
         ------
@@ -67,7 +78,45 @@ class MaskDecoderSegmenter(PromptableSegmenter):
         """
         super().__init__(settings)
         CheckpointConfig.require_model_type(settings.weights_path, self.BACKEND.model_types)
-        self._runtime: TorchRuntime = TorchRuntime(settings.device, settings.precision)
+        self._towers: MaskDecoderTowers = (
+            self.load_modules(settings.weights_path).to_towers(TorchRuntime(settings.device, settings.precision))
+            if towers is None
+            else towers
+        )
+
+    @classmethod
+    @abstractmethod
+    def load_processor(cls, weights_path: str) -> "ProcessorMixin":
+        """
+        Load the processor of a checkpoint of this backend, or of an export directory.
+
+        Parameters
+        ----------
+        weights_path : str
+            Hugging Face Hub model id, local checkpoint directory or export directory.
+
+        Returns
+        -------
+        ProcessorMixin
+            Processor resizing images and masks for the model.
+        """
+
+    @classmethod
+    @abstractmethod
+    def load_modules(cls, weights_path: str) -> MaskDecoderModules:
+        """
+        Load the PyTorch modules of the graphs of a checkpoint of this backend.
+
+        Parameters
+        ----------
+        weights_path : str
+            Hugging Face Hub model id or local checkpoint directory.
+
+        Returns
+        -------
+        MaskDecoderModules
+            Modules in float32 on the CPU.
+        """
 
     @abstractmethod
     def _preprocess(self, images: Sequence[Image.Image]) -> PreprocessedImages:
@@ -83,42 +132,6 @@ class MaskDecoderSegmenter(PromptableSegmenter):
         -------
         PreprocessedImages
             Pixel values and frames.
-        """
-
-    @abstractmethod
-    def _embed(self, pixel_values: torch.Tensor) -> list[tuple[torch.Tensor, ...]]:
-        """
-        Run the image encoder once over a mini-batch.
-
-        Parameters
-        ----------
-        pixel_values : torch.Tensor
-            Preprocessed images on the runtime device and dtype, shape (B, C, S, S).
-
-        Returns
-        -------
-        list[tuple[torch.Tensor, ...]]
-            Features of each image with batch size 1, in input order.
-        """
-
-    @abstractmethod
-    def _decode(self, features: tuple[torch.Tensor, ...], tensors: PromptTensors, is_multimask: bool) -> DecodedMasks:
-        """
-        Run the prompt encoder and mask decoder once.
-
-        Parameters
-        ----------
-        features : tuple[torch.Tensor, ...]
-            Features of one image.
-        tensors : PromptTensors
-            Prompts of one signature.
-        is_multimask : bool
-            Whether to use the three-mask head.
-
-        Returns
-        -------
-        DecodedMasks
-            Logits and predicted IoU as float32 on the CPU.
         """
 
     @abstractmethod
@@ -141,19 +154,51 @@ class MaskDecoderSegmenter(PromptableSegmenter):
 
     def _encode_mini_batch(self, images: Sequence[Image.Image]) -> list[EncodedImage]:
         preprocessed: PreprocessedImages = self._preprocess(images)
-        with torch.inference_mode():
-            features: list[tuple[torch.Tensor, ...]] = self._embed(
-                self._runtime.to_model_input(preprocessed.pixel_values)
-            )
+        encoder: GraphRuntime = self._towers.image_encoder
+        outputs: dict[str, Array] = encoder.run(
+            encoder.select_inputs({"pixel_values": preprocessed.pixel_values.float().numpy()})
+        )
+        features: list[torch.Tensor] = [
+            torch.from_numpy(outputs[name].astype(np.float32)) for name in encoder.output_names
+        ]
         return [
             EncodedImage(
-                features=image_features,
+                features=tuple(feature[index : index + 1] for feature in features),
                 frame=frame,
                 backend=self.BACKEND,
                 weights_path=self.settings.weights_path,
             )
-            for image_features, frame in zip(features, preprocessed.frames, strict=True)
+            for index, frame in enumerate(preprocessed.frames)
         ]
+
+    def _decode(self, features: tuple[torch.Tensor, ...], arrays: PromptArrays, is_multimask: bool) -> DecodedMasks:
+        """
+        Run the prompt encoder and mask decoder once.
+
+        Parameters
+        ----------
+        features : tuple[torch.Tensor, ...]
+            Features of one image, in the order of the image encoder outputs.
+        arrays : PromptArrays
+            Prompts of one signature.
+        is_multimask : bool
+            Whether to use the three-mask head.
+
+        Returns
+        -------
+        DecodedMasks
+            Logits and predicted IoU as float32 on the CPU.
+        """
+        decoder: GraphRuntime = self._towers.mask_decoder(is_multimask)
+        feed: dict[str, Array] = {
+            name: feature.numpy()
+            for name, feature in zip(self._towers.image_encoder.output_names, features, strict=True)
+        }
+        outputs: dict[str, Array] = decoder.run(decoder.select_inputs(feed | arrays.inputs))
+        return DecodedMasks(
+            low_resolution_logits=torch.from_numpy(outputs["masks"][0].astype(np.float32)),
+            iou_scores=torch.from_numpy(outputs["iou_scores"][0].astype(np.float32)),
+        )
 
     def _segment_encoded(
         self, encoding: EncodedImage, prompts: Sequence[ObjectPrompt], mask_output: MaskOutput
@@ -169,15 +214,14 @@ class MaskDecoderSegmenter(PromptableSegmenter):
             pass_size: int = self.settings.decode_batch_size if signature.is_batchable else 1
             for start in range(0, len(prompt_indices), pass_size):
                 pass_indices: list[int] = prompt_indices[start : start + pass_size]
-                tensors: PromptTensors = PromptTensors.build(
+                arrays: PromptArrays = PromptArrays.build(
                     [prompts[index] for index in pass_indices],
                     encoding.frame,
                     self._mask_input_size_of(encoding),
-                    self._runtime,
                     encoding.features[-1],
+                    self.IS_BOX_PADDED,
                 )
-                with torch.inference_mode():
-                    decoded: DecodedMasks = self._decode(encoding.features, tensors, is_multimask)
+                decoded: DecodedMasks = self._decode(encoding.features, arrays, is_multimask)
                 if is_multimask and not mask_output.is_every_candidate_kept:
                     decoded = decoded.best()
                 prompt_masks.extend(self._prompt_masks_of(decoded, pass_indices, encoding))

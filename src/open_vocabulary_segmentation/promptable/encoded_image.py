@@ -19,8 +19,9 @@ class EncodedImage:
     Attributes
     ----------
     features : tuple[torch.Tensor, ...]
-        Image features on the model device, each with batch size 1; one tensor for SAM, the multi-scale features
-        for SAM 2 and SAM 3.
+        Image features, each with batch size 1: float32 on the CPU for SAM-family segmenters, whose graphs any
+        runtime runs, on the model device for Florence-2; one tensor for SAM, the multi-scale features for SAM 2 and
+        SAM 3.
     frame : ModelFrame
         Placement of the image inside the model input.
     backend : PromptableBackend

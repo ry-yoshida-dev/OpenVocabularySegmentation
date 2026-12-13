@@ -1,20 +1,23 @@
 from collections.abc import Sequence
-from typing import ClassVar, cast
+from typing import ClassVar
 
+import numpy as np
 import pytest
 import torch
-from inference_engine import Device
+from inference_engine import Array, Device, GraphRuntime
 from PIL import Image
 from torch.nn import functional
+from transformers import ProcessorMixin
 
 from open_vocabulary_segmentation import PromptableBackend, PromptableSegmenterSettings
 from open_vocabulary_segmentation.backends.checkpoint_config import CheckpointConfig
 from open_vocabulary_segmentation.backends.mask_decoder import (
-    DecodedMasks,
+    MaskDecoderModules,
     MaskDecoderSegmenter,
+    MaskDecoderTowers,
     PointLabel,
     PreprocessedImages,
-    PromptTensors,
+    PromptArrays,
 )
 from open_vocabulary_segmentation.promptable import ModelFrame
 
@@ -44,76 +47,144 @@ def build_promptable_settings(
     )
 
 
-class StubPromptableSegmenter(MaskDecoderSegmenter):
-    """
-    Mask decoder that paints boxes and 3x3 squares around positive points into its logits, so masks are predictable.
+class StubCalls:
+    """Calls the stub graphs received, shared by the graphs of one segmenter."""
 
-    The image is stretched over a 16x16 input; the low-resolution logits are the 16x16 input frame itself. With the
-    three-mask head the candidates get the scores of ``CANDIDATE_SCORES``. The 4x4 embedding has a constant channel
-    and a channel rising from left to right, so appearances learned on the right resemble the right edge most.
-    """
-
-    BACKEND: ClassVar[PromptableBackend] = PromptableBackend.SAM2
-
-    def __init__(self, settings: PromptableSegmenterSettings) -> None:
-        super().__init__(settings)
+    def __init__(self) -> None:
         self.embedded_batch_sizes: list[int] = []
         self.decoded_prompt_counts: list[int] = []
         self.multimask_flags: list[bool] = []
-        self.decoded_tensors: list[PromptTensors] = []
+        self.decoded_inputs: list[dict[str, Array]] = []
+
+
+class StubImageEncoder(GraphRuntime):
+    """
+    Image encoder of a 4x4 embedding with a constant channel and a channel rising from left to right, so appearances
+    learned on the right resemble the right edge most.
+    """
+
+    def __init__(self, calls: StubCalls) -> None:
+        self.calls: StubCalls = calls
+
+    @property
+    def input_names(self) -> tuple[str, ...]:
+        return ("pixel_values",)
+
+    @property
+    def output_names(self) -> tuple[str, ...]:
+        return ("image_embeddings",)
+
+    def _run(self, inputs: dict[str, Array]) -> dict[str, Array]:
+        batch_size: int = int(inputs["pixel_values"].shape[0])
+        self.calls.embedded_batch_sizes.append(batch_size)
+        embedding: Array = np.ones((batch_size, 2, EMBEDDING_SIZE, EMBEDDING_SIZE), dtype=np.float32)
+        embedding[:, 1] = np.arange(EMBEDDING_SIZE, dtype=np.float32)[None, None, :]
+        return {"image_embeddings": embedding}
+
+
+class StubMaskDecoder(GraphRuntime):
+    """
+    Mask decoder painting the mask prompt, boxes and 3x3 squares around positive points into its logits, so masks are
+    predictable; the low-resolution logits are the 16x16 input frame itself. With the three-mask head the candidates
+    get the scores of ``CANDIDATE_SCORES``.
+    """
+
+    def __init__(self, calls: StubCalls, is_multimask: bool) -> None:
+        self.calls: StubCalls = calls
+        self.is_multimask: bool = is_multimask
+
+    @property
+    def input_names(self) -> tuple[str, ...]:
+        return ("image_embeddings", *PromptArrays.INPUT_NAMES)
+
+    @property
+    def output_names(self) -> tuple[str, ...]:
+        return ("masks", "iou_scores")
+
+    def _run(self, inputs: dict[str, Array]) -> dict[str, Array]:
+        points: Array = inputs["points"][0]
+        labels: Array = inputs["labels"][0]
+        prompt_count: int = int(labels.shape[0])
+        self.calls.decoded_prompt_counts.append(prompt_count)
+        self.calls.multimask_flags.append(self.is_multimask)
+        self.calls.decoded_inputs.append(inputs)
+        logits: torch.Tensor = torch.full((prompt_count, INPUT_SIZE, INPUT_SIZE), -INSIDE_LOGIT)
+        if float(inputs["has_mask"][0]) == 1.0:
+            mask_input: torch.Tensor = torch.from_numpy(inputs["mask_input"]).float()
+            logits = functional.interpolate(mask_input, size=(INPUT_SIZE, INPUT_SIZE))[:, 0].clone()
+        for index in range(prompt_count):
+            tokens: list[tuple[int, int, int]] = [
+                (round(float(x)), round(float(y)), int(label))
+                for (x, y), label in zip(points[index], labels[index], strict=True)
+            ]
+            corners: dict[int, tuple[int, int]] = {label: (x, y) for x, y, label in tokens}
+            if PointLabel.BOX_TOP_LEFT in corners and PointLabel.BOX_BOTTOM_RIGHT in corners:
+                (x_min, y_min), (x_max, y_max) = corners[PointLabel.BOX_TOP_LEFT], corners[PointLabel.BOX_BOTTOM_RIGHT]
+                logits[index, y_min:y_max, x_min:x_max] = INSIDE_LOGIT
+            for x, y, label in tokens:
+                if label == PointLabel.POSITIVE:
+                    logits[index, max(0, y - 1) : y + 2, max(0, x - 1) : x + 2] = INSIDE_LOGIT
+        if self.is_multimask:
+            return {
+                "masks": logits[None, :, None].repeat(1, 1, 3, 1, 1).numpy(),
+                "iou_scores": np.array([[CANDIDATE_SCORES] * prompt_count], dtype=np.float32),
+            }
+        return {"masks": logits[None, :, None].numpy(), "iou_scores": np.full((1, prompt_count, 1), SINGLE_SCORE)}
+
+
+class StubPromptableSegmenter(MaskDecoderSegmenter):
+    """
+    SAM 2-like segmenter running the stub graphs: the image is stretched over a 16x16 input.
+    """
+
+    BACKEND: ClassVar[PromptableBackend] = PromptableBackend.SAM2
+    IS_BOX_PADDED: ClassVar[bool] = True
+
+    def __init__(self, settings: PromptableSegmenterSettings) -> None:
+        self.calls: StubCalls = StubCalls()
+        super().__init__(
+            settings,
+            MaskDecoderTowers(
+                image_encoder=StubImageEncoder(self.calls),
+                single_mask_decoder=StubMaskDecoder(self.calls, is_multimask=False),
+                multi_mask_decoder=StubMaskDecoder(self.calls, is_multimask=True),
+            ),
+        )
+
+    @property
+    def embedded_batch_sizes(self) -> list[int]:
+        return self.calls.embedded_batch_sizes
+
+    @property
+    def decoded_prompt_counts(self) -> list[int]:
+        return self.calls.decoded_prompt_counts
+
+    @property
+    def multimask_flags(self) -> list[bool]:
+        return self.calls.multimask_flags
+
+    @property
+    def decoded_inputs(self) -> list[dict[str, Array]]:
+        return self.calls.decoded_inputs
+
+    @classmethod
+    def load_processor(cls, weights_path: str) -> ProcessorMixin:
+        raise NotImplementedError("the stub has no processor.")
+
+    @classmethod
+    def load_modules(cls, weights_path: str) -> MaskDecoderModules:
+        raise NotImplementedError("the stub has no modules.")
 
     def _preprocess(self, images: Sequence[Image.Image]) -> PreprocessedImages:
         original_sizes: torch.Tensor = torch.tensor([[image.height, image.width] for image in images])
         return PreprocessedImages.stretched(torch.zeros(len(images), 3, INPUT_SIZE, INPUT_SIZE), original_sizes)
-
-    def _embed(self, pixel_values: torch.Tensor) -> list[tuple[torch.Tensor, ...]]:
-        self.embedded_batch_sizes.append(int(pixel_values.shape[0]))
-        embedding: torch.Tensor = torch.ones(1, 2, EMBEDDING_SIZE, EMBEDDING_SIZE)
-        embedding[0, 1] = torch.arange(EMBEDDING_SIZE, dtype=torch.float32)[None, :]
-        return [(embedding.clone(),) for _ in range(pixel_values.shape[0])]
-
-    def _decode(self, features: tuple[torch.Tensor, ...], tensors: PromptTensors, is_multimask: bool) -> DecodedMasks:
-        prompt_count: int = self._prompt_count(tensors)
-        self.decoded_prompt_counts.append(prompt_count)
-        self.multimask_flags.append(is_multimask)
-        self.decoded_tensors.append(tensors)
-        logits: torch.Tensor = torch.full((prompt_count, INPUT_SIZE, INPUT_SIZE), -INSIDE_LOGIT)
-        if tensors.masks is not None:
-            logits = functional.interpolate(tensors.masks.float(), size=(INPUT_SIZE, INPUT_SIZE))[:, 0].clone()
-        if tensors.boxes is not None:
-            boxes: list[list[int]] = cast(list[list[int]], tensors.boxes[0].round().long().tolist())
-            for index, (x_min, y_min, x_max, y_max) in enumerate(boxes):
-                logits[index, y_min:y_max, x_min:x_max] = INSIDE_LOGIT
-        if tensors.points is not None and tensors.labels is not None:
-            for index in range(prompt_count):
-                points: list[list[int]] = cast(list[list[int]], tensors.points[0, index].round().long().tolist())
-                labels: list[int] = cast(list[int], tensors.labels[0, index].tolist())
-                for (x, y), label in zip(points, labels, strict=True):
-                    if label == PointLabel.POSITIVE:
-                        logits[index, max(0, y - 1) : y + 2, max(0, x - 1) : x + 2] = INSIDE_LOGIT
-        if is_multimask:
-            return DecodedMasks(
-                low_resolution_logits=logits[:, None].repeat(1, 3, 1, 1),
-                iou_scores=torch.tensor([CANDIDATE_SCORES] * prompt_count),
-            )
-        return DecodedMasks(
-            low_resolution_logits=logits[:, None], iou_scores=torch.full((prompt_count, 1), SINGLE_SCORE)
-        )
 
     def _upscale(self, low_resolution_logits: torch.Tensor, frame: ModelFrame) -> torch.Tensor:
         return functional.interpolate(
             low_resolution_logits[:, None], size=(frame.image_size.height, frame.image_size.width), mode="nearest"
         )[:, 0]
 
-    @staticmethod
-    def _prompt_count(tensors: PromptTensors) -> int:
-        for tensor in (tensors.points, tensors.boxes):
-            if tensor is not None:
-                return int(tensor.shape[1])
-        if tensors.masks is not None:
-            return int(tensors.masks.shape[0])
-        raise ValueError("prompt tensors are empty.")
-
 
 class StubSamSegmenter(StubPromptableSegmenter):
     BACKEND: ClassVar[PromptableBackend] = PromptableBackend.SAM
+    IS_BOX_PADDED: ClassVar[bool] = False

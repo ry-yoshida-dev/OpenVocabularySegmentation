@@ -8,7 +8,9 @@ from transformers import BatchEncoding, SamModel, SamProcessor
 
 from ...options import PromptableBackend
 from ...promptable import ModelFrame, PromptableSegmenterSettings
-from ..mask_decoder import DecodedMasks, MaskDecoderSegmenter, PreprocessedImages, PromptTensors
+from ..mask_decoder import MaskDecoderModules, MaskDecoderSegmenter, MaskDecoderTowers, PreprocessedImages
+from .image_encoder import SamImageEncoder
+from .mask_decoder_graph import SamMaskDecoderGraph
 
 
 class SamPromptableSegmenter(MaskDecoderSegmenter):
@@ -20,20 +22,34 @@ class SamPromptableSegmenter(MaskDecoderSegmenter):
     """
 
     BACKEND: ClassVar[PromptableBackend] = PromptableBackend.SAM
+    IS_BOX_PADDED: ClassVar[bool] = False
 
-    def __init__(self, settings: PromptableSegmenterSettings) -> None:
+    def __init__(self, settings: PromptableSegmenterSettings, towers: MaskDecoderTowers | None = None) -> None:
         """
-        Check the checkpoint, then load the processor and model.
+        Check the checkpoint, then load the processor and the model or take towers run by another runtime.
 
         Parameters
         ----------
         settings : PromptableSegmenterSettings
             SAM checkpoint, batching, device and precision.
+        towers : MaskDecoderTowers | None
+            Graphs to run; None runs the checkpoint with PyTorch.
         """
-        super().__init__(settings)
-        self._processor: SamProcessor = SamProcessor.from_pretrained(settings.weights_path)
-        self._model: SamModel = SamModel.from_pretrained(settings.weights_path)
-        self._runtime.prepare_model(self._model)
+        super().__init__(settings, towers)
+        self._processor: SamProcessor = self.load_processor(settings.weights_path)
+
+    @classmethod
+    def load_processor(cls, weights_path: str) -> SamProcessor:
+        return SamProcessor.from_pretrained(weights_path)
+
+    @classmethod
+    def load_modules(cls, weights_path: str) -> MaskDecoderModules:
+        model: SamModel = SamModel.from_pretrained(weights_path)
+        return MaskDecoderModules(
+            image_encoder=SamImageEncoder(model),
+            single_mask_decoder=SamMaskDecoderGraph(model, is_multimask=False),
+            multi_mask_decoder=SamMaskDecoderGraph(model, is_multimask=True),
+        )
 
     def _preprocess(self, images: Sequence[Image.Image]) -> PreprocessedImages:
         inputs: BatchEncoding = self._processor(images=list(images), images_kwargs={"return_tensors": "pt"})
@@ -51,25 +67,6 @@ class SamPromptableSegmenter(MaskDecoderSegmenter):
                 for original, reshaped in zip(original_sizes, reshaped_sizes, strict=True)
             ),
         )
-
-    def _embed(self, pixel_values: torch.Tensor) -> list[tuple[torch.Tensor, ...]]:
-        embeddings: torch.Tensor = self._model.get_image_embeddings(pixel_values)
-        return [(embeddings[index : index + 1],) for index in range(embeddings.shape[0])]
-
-    def _decode(self, features: tuple[torch.Tensor, ...], tensors: PromptTensors, is_multimask: bool) -> DecodedMasks:
-        outputs = self._model(
-            image_embeddings=features[0],
-            input_points=tensors.points,
-            input_labels=tensors.labels,
-            input_boxes=tensors.boxes,
-            input_masks=tensors.masks,
-            multimask_output=is_multimask,
-            attention_similarity=tensors.attention_similarity,
-            target_embedding=tensors.target_embedding,
-        )
-        mask_logits: torch.Tensor = outputs.pred_masks
-        iou_scores: torch.Tensor = outputs.iou_scores
-        return DecodedMasks(low_resolution_logits=mask_logits[0].float().cpu(), iou_scores=iou_scores[0].float().cpu())
 
     def _upscale(self, low_resolution_logits: torch.Tensor, frame: ModelFrame) -> torch.Tensor:
         upscaled: list[torch.Tensor] = self._processor.post_process_masks(

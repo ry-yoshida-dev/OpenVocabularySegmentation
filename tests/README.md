@@ -9,10 +9,11 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 
 | Component | Description |
 | --------- | ----------- |
-| [conftest.py](./conftest.py) | Shared fixture (a prompt mixing text and visual queries) and the `--run-slow` option. |
-| [stub_promptable.py](./stub_promptable.py) | `StubPromptableSegmenter`: a SAM-family mask decoder painting boxes and points into its logits, and checkpoint patching. |
+| [conftest.py](./conftest.py) | Shared fixtures (a prompt mixing text and visual queries, tiny random SAM, SAM 2, EdgeTAM and SAM 3 tracker checkpoints) and the `--run-slow` option. |
+| [stub_promptable.py](./stub_promptable.py) | `StubPromptableSegmenter`: a SAM-family segmenter on stub graphs, the decoder painting the mask prompt, boxes and points into its logits, and checkpoint patching. |
+| [test_sam_family_graphs.py](./test_sam_family_graphs.py) | The graphs of SAM, SAM 2, EdgeTAM and the SAM 3 tracker decoding points, boxes, both, single points, masks and appearances as the `transformers` models do, with both mask heads. |
 | [test_promptable_segmenter.py](./test_promptable_segmenter.py) | Prompt mapping into the model frame, head selection per `MaskOutput`, grouping and passes, encoding reuse, refinement and validation. |
-| [test_object_prompt.py](./test_object_prompt.py) | `ObjectPrompt`, `MaskLogits`, `ModelFrame`, `PromptSignature`, `PromptTensors`, `DecodedMasks` and `MaskOutput`. |
+| [test_object_prompt.py](./test_object_prompt.py) | `ObjectPrompt`, `MaskLogits`, `ModelFrame`, `PromptSignature`, `PromptArrays` token layouts, `DecodedMasks` and `MaskOutput`. |
 | [test_object_segmentation_result.py](./test_object_segmentation_result.py) | `ObjectSegmentationResult` items, filters, best candidates, NMS and maps; mask bounds and suppression; `SemanticSegmentationResult`. |
 | [test_exemplars.py](./test_exemplars.py) | `BoxExemplars`, `ImageExemplars`, SAM 3 exemplar tensors and prediction accumulation. |
 | [test_mask_generation.py](./test_mask_generation.py) | Crop layout, point grids, cut detection, region cleanup, generation options, the generator and its result. |

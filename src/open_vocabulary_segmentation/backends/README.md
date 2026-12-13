@@ -4,7 +4,8 @@
 
 Concrete implementations of every interface of the package. Each implementation takes the common settings of its
 interface, declares the backend it serves, checks the checkpoint's `model_type` before loading
-(`CheckpointConfig`) and runs its model through a `TorchRuntime`.
+(`CheckpointConfig`) and runs its model through a `TorchRuntime`; SAM-family promptable segmenters run graphs of their
+model (`MaskDecoderTowers`), by PyTorch or by the runtime of an export.
 
 | Interface | SAM | SAM 2 | SAM 3 | EdgeTAM | Florence-2 |
 | --------- | --- | ----- | ----- | ------- | ---------- |

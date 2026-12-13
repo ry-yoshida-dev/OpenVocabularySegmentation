@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 from geometry import Points2D
 from image_container import BinaryImage
+from inference_engine import Array
 from PIL import Image
 from stub_promptable import (
     CANDIDATE_SCORES,
@@ -211,10 +212,9 @@ def test_appearances_are_learned_under_the_mask_and_located_on_other_images(
         assert float(prompt.negative_points.value[0][0]) < 16.0
     result: ObjectSegmentationResult = segmenter.segment(target, prompts)
     assert len(result) == 2
-    guided = segmenter.decoded_tensors[-1]
-    assert guided.attention_similarity is not None and guided.target_embedding is not None
-    assert tuple(guided.attention_similarity.shape) == (2, 1, 1, 16)
-    assert guided.target_embedding[0, 0, 0].tolist() == pytest.approx(appearance.embedding.tolist())
+    guided: dict[str, Array] = segmenter.decoded_inputs[-1]
+    assert tuple(guided["attention_similarity"].shape) == (2, 1, 1, 16)
+    assert guided["target_embedding"][0, 0, 0].tolist() == pytest.approx(appearance.embedding.tolist())
     assert segmenter.locate(target, []) == []
 
 

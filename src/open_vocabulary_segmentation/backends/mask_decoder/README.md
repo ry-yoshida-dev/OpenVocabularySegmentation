@@ -14,6 +14,12 @@ Appearances follow PerSAM: the main embedding of the reference image is averaged
 with an appearance biases the decoder's token-to-image attention by the standardized cosine similarity of every
 embedding location to it and adds it to the prompt tokens before every decoder layer (`AppearanceGuidance`).
 
+The image encoder and the decoders are graphs (`MaskDecoderTowers`) run by PyTorch, ONNX Runtime or a Triton server:
+the PyTorch modules wrapping the `transformers` model are the graphs exported to ONNX. One decoder graph per mask head
+serves every prompt signature: `PromptArrays` lays points, box corners and padding tokens out in one sequence as the
+model's prompt encoder does (SAM 2, the SAM 3 tracker and EdgeTAM follow every box with a padding token, SAM does not),
+and gives a missing mask or appearance as zeros, which `PromptEmbedding` and the decoder treat exactly as absent.
+
 Points, boxes and binary masks are mapped into the model input frame by `ModelFrame`; a binary mask becomes logits of
 ±10 at the mask prompt resolution (4x the main embedding side: 256 for SAM and SAM 2, 288 for SAM 3).
 
@@ -21,11 +27,17 @@ Points, boxes and binary masks are mapped into the model input frame by `ModelFr
 
 | Component | Description |
 | --------- | ----------- |
-| [segmenter.py](./segmenter.py) | `MaskDecoderSegmenter`: grouping, passes, head selection, upscaling and stability scores; subclasses add the model calls. |
+| [segmenter.py](./segmenter.py) | `MaskDecoderSegmenter`: grouping, passes, head selection, upscaling and stability scores on the graphs of its towers; subclasses load the graph modules and the processor. |
+| [towers.py](./towers.py) | `MaskDecoderTowers`: the image encoder and the one-mask and three-mask decoder graphs, run by any `GraphRuntime`. |
+| [modules.py](./modules.py) | `MaskDecoderModules`: the PyTorch modules of those graphs, run with PyTorch or exported. |
+| [graph_module.py](./graph_module.py) | `SegmenterGraphModule`: base of the graph modules, naming their inputs, outputs and dynamic axes. |
+| [image_encoder_graph.py](./image_encoder_graph.py) | `ImageEncoderGraph`: base of the image encoder graphs, `pixel_values` in and the image features out. |
+| [mask_decoder_graph.py](./mask_decoder_graph.py) | `MaskDecoderGraph`: base of the decoder graphs, image features and `PromptArrays` in, `masks` and `iou_scores` out, with dynamic prompt and token counts. |
+| [prompt_embedding.py](./prompt_embedding.py) | `PromptEmbedding`: sparse and dense embeddings of a `transformers` prompt encoder computed from `PromptArrays`, identical to the encoder's own for every signature. |
 | [prompt_signature.py](./prompt_signature.py) | `PromptSignature`: shape of a prompt, whether it is ambiguous and batchable. |
-| [prompt_tensors.py](./prompt_tensors.py) | `PromptTensors`: prompts of one signature as point, label, box, mask and appearance guidance tensors in the model frame. |
+| [prompt_arrays.py](./prompt_arrays.py) | `PromptArrays`: prompts of one signature in the model frame as the decoder inputs, every input present: one token sequence of points, box corners and padding, a mask with a presence flag, and appearance guidance or zeros. |
 | [appearance_guidance.py](./appearance_guidance.py) | `AppearanceGuidance`: similarity of appearances to an image embedding, as attention bias and target embedding. |
-| [point_label.py](./point_label.py) | `PointLabel`: positive, negative and not-a-point labels of SAM prompt encoders. |
+| [point_label.py](./point_label.py) | `PointLabel`: positive, negative, not-a-point and box corner labels of the prompt tokens. |
 | [decoded_masks.py](./decoded_masks.py) | `DecodedMasks`: logits and predicted IoU of one pass, with best-candidate selection. |
 | [preprocessed_images.py](./preprocessed_images.py) | `PreprocessedImages`: pixel values and frames of a mini-batch. |
 | [prompt_mask.py](./prompt_mask.py) | `PromptMask`: one decoded mask before the masks of an image are assembled. |

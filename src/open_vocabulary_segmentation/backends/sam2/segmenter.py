@@ -1,13 +1,16 @@
 from collections.abc import Sequence
-from typing import ClassVar, cast
+from typing import ClassVar
 
 import torch
 from PIL import Image
-from transformers import BatchEncoding, EdgeTamModel, Sam2Model, Sam2Processor
+from transformers import BatchEncoding, Sam2Model, Sam2Processor, Sam3TrackerProcessor
 
 from ...options import PromptableBackend
 from ...promptable import ModelFrame, PromptableSegmenterSettings
-from ..mask_decoder import DecodedMasks, MaskDecoderSegmenter, PreprocessedImages, PromptTensors
+from ..mask_decoder import MaskDecoderModules, MaskDecoderSegmenter, MaskDecoderTowers, PreprocessedImages
+from .image_encoder import Sam2FamilyModel, Sam2ImageEncoder
+from .mask_decoder_graph import Sam2MaskDecoderGraph
+from .processor import Sam2FamilyProcessor
 
 
 class Sam2PromptableSegmenter(MaskDecoderSegmenter):
@@ -17,26 +20,41 @@ class Sam2PromptableSegmenter(MaskDecoderSegmenter):
     SAM 2 stretches the image over its square input, and its image embedding is multi-scale: the decoder reads the
     high-resolution features next to the main embedding. The published checkpoints are video checkpoints
     (``sam2_video``) whose image part is loaded. Subclasses with the same processor and decoder interface load
-    another model through ``_load_model``.
+    another model through ``_load_model`` and their processor through ``load_processor``.
     """
 
     BACKEND: ClassVar[PromptableBackend] = PromptableBackend.SAM2
+    IS_BOX_PADDED: ClassVar[bool] = True
 
-    def __init__(self, settings: PromptableSegmenterSettings) -> None:
+    def __init__(self, settings: PromptableSegmenterSettings, towers: MaskDecoderTowers | None = None) -> None:
         """
-        Check the checkpoint, then load the processor and model.
+        Check the checkpoint, then load the processor and the model or take towers run by another runtime.
 
         Parameters
         ----------
         settings : PromptableSegmenterSettings
-            SAM 2 checkpoint, batching, device and precision.
+            Checkpoint, batching, device and precision.
+        towers : MaskDecoderTowers | None
+            Graphs to run; None runs the checkpoint with PyTorch.
         """
-        super().__init__(settings)
-        self._processor: Sam2Processor = Sam2Processor.from_pretrained(settings.weights_path)
-        self._model: Sam2Model | EdgeTamModel = self._load_model(settings.weights_path)
-        self._runtime.prepare_model(self._model)
+        super().__init__(settings, towers)
+        self._processor: Sam2FamilyProcessor = self.load_processor(settings.weights_path)
 
-    def _load_model(self, weights_path: str) -> Sam2Model | EdgeTamModel:
+    @classmethod
+    def load_processor(cls, weights_path: str) -> Sam2Processor | Sam3TrackerProcessor:
+        return Sam2Processor.from_pretrained(weights_path)
+
+    @classmethod
+    def load_modules(cls, weights_path: str) -> MaskDecoderModules:
+        model: Sam2FamilyModel = cls._load_model(weights_path)
+        return MaskDecoderModules(
+            image_encoder=Sam2ImageEncoder(model),
+            single_mask_decoder=Sam2MaskDecoderGraph(model, is_multimask=False),
+            multi_mask_decoder=Sam2MaskDecoderGraph(model, is_multimask=True),
+        )
+
+    @classmethod
+    def _load_model(cls, weights_path: str) -> Sam2FamilyModel:
         """
         Load the image model of the checkpoint.
 
@@ -47,7 +65,7 @@ class Sam2PromptableSegmenter(MaskDecoderSegmenter):
 
         Returns
         -------
-        Sam2Model | EdgeTamModel
+        Sam2FamilyModel
             Model with SAM 2's image embedding and mask decoder interface.
         """
         return Sam2Model.from_pretrained(weights_path)
@@ -55,27 +73,6 @@ class Sam2PromptableSegmenter(MaskDecoderSegmenter):
     def _preprocess(self, images: Sequence[Image.Image]) -> PreprocessedImages:
         inputs: BatchEncoding = self._processor(images=list(images), return_tensors="pt")
         return PreprocessedImages.stretched(inputs["pixel_values"], inputs["original_sizes"])
-
-    def _embed(self, pixel_values: torch.Tensor) -> list[tuple[torch.Tensor, ...]]:
-        embeddings: list[torch.Tensor] = self._model.get_image_embeddings(cast(torch.FloatTensor, pixel_values))
-        return [
-            tuple(embedding[index : index + 1] for embedding in embeddings) for index in range(pixel_values.shape[0])
-        ]
-
-    def _decode(self, features: tuple[torch.Tensor, ...], tensors: PromptTensors, is_multimask: bool) -> DecodedMasks:
-        outputs = self._model(
-            image_embeddings=list(features),
-            input_points=tensors.points,
-            input_labels=tensors.labels,
-            input_boxes=tensors.boxes,
-            input_masks=tensors.masks,
-            multimask_output=is_multimask,
-            attention_similarity=tensors.attention_similarity,
-            target_embedding=tensors.target_embedding,
-        )
-        mask_logits: torch.Tensor = outputs.pred_masks
-        iou_scores: torch.Tensor = outputs.iou_scores
-        return DecodedMasks(low_resolution_logits=mask_logits[0].float().cpu(), iou_scores=iou_scores[0].float().cpu())
 
     def _upscale(self, low_resolution_logits: torch.Tensor, frame: ModelFrame) -> torch.Tensor:
         upscaled: list[torch.Tensor] = self._processor.post_process_masks(

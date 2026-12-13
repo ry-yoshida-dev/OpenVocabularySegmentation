@@ -5,16 +5,13 @@ import pytest
 import torch
 from geometry import Box2D, Box2DFormat, Points2D
 from image_container import BinaryImage
-from inference_engine import TorchRuntime
 
 from open_vocabulary_segmentation import (
-    Device,
     ImageSize,
     MaskLogits,
     MaskOutput,
     ObjectAppearance,
     ObjectPrompt,
-    Precision,
     PromptableBackend,
     PromptElement,
 )
@@ -23,13 +20,12 @@ from open_vocabulary_segmentation.backends.mask_decoder import (
     AppearanceGuidance,
     DecodedMasks,
     PointLabel,
+    PromptArrays,
     PromptSignature,
-    PromptTensors,
 )
 from open_vocabulary_segmentation.promptable import ModelFrame
 
 IMAGE_SIZE: ImageSize = ImageSize(width=40, height=20)
-RUNTIME: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
 IMAGE_EMBEDDING: torch.Tensor = torch.ones(1, 2, 2, 2)
 
 
@@ -139,32 +135,52 @@ def test_prompt_signatures_group_prompts() -> None:
     assert point != PromptSignature.of(ObjectPrompt.from_coordinates(positive_points=[(1, 1), (2, 2)]))
 
 
-def test_prompt_tensors_layout() -> None:
+POSITIVE: int = PointLabel.POSITIVE
+NEGATIVE: int = PointLabel.NEGATIVE
+NOT_A_POINT: int = PointLabel.NOT_A_POINT
+TOP_LEFT: int = PointLabel.BOX_TOP_LEFT
+BOTTOM_RIGHT: int = PointLabel.BOX_BOTTOM_RIGHT
+
+
+@pytest.mark.parametrize(
+    ("is_box_padded", "box_labels"),
+    [(False, [TOP_LEFT, BOTTOM_RIGHT]), (True, [TOP_LEFT, BOTTOM_RIGHT, NOT_A_POINT])],
+)
+def test_prompt_arrays_lay_out_points_box_corners_and_padding(is_box_padded: bool, box_labels: list[int]) -> None:
     frame: ModelFrame = ModelFrame(image_size=IMAGE_SIZE, resized_size=ImageSize(width=16, height=8), input_size=16)
     prompts: list[ObjectPrompt] = [
         ObjectPrompt.from_coordinates(positive_points=[(10, 10)], negative_points=[(20, 5)], box_xyxy=(0, 0, 40, 20)),
         ObjectPrompt.from_coordinates(positive_points=[(5, 5)], negative_points=[(6, 6)], box_xyxy=(0, 0, 20, 10)),
     ]
-    tensors: PromptTensors = PromptTensors.build(prompts, frame, 4, RUNTIME, IMAGE_EMBEDDING)
-    assert tensors.points is not None and tensors.labels is not None and tensors.boxes is not None
-    assert tuple(tensors.points.shape) == (1, 2, 2, 2)
-    assert tensors.labels[0, 0].tolist() == [PointLabel.POSITIVE, PointLabel.NEGATIVE]
-    assert tensors.boxes[0, 1].tolist() == pytest.approx([0, 0, 8, 4])
-    assert tensors.masks is None
-    assert tensors.attention_similarity is None and tensors.target_embedding is None
-    mask_only: PromptTensors = PromptTensors.build(
-        [ObjectPrompt(mask=BinaryImage(value=np.ones((20, 40), dtype=np.bool_)))], frame, 4, RUNTIME, IMAGE_EMBEDDING
+    arrays: PromptArrays = PromptArrays.build(prompts, frame, 4, IMAGE_EMBEDDING, is_box_padded)
+    assert arrays.prompt_count == 2
+    assert arrays.labels[0, 0].tolist() == [POSITIVE, NEGATIVE, *box_labels]
+    assert arrays.points[0, 1, 2:4].flatten().tolist() == pytest.approx([0, 0, 8, 4])
+    assert arrays.points.dtype == np.float32 and arrays.labels.dtype == np.int64
+    assert arrays.has_mask.tolist() == [0.0] and not arrays.mask_input.any()
+    assert tuple(arrays.attention_similarity.shape) == (2, 1, 1, 4) and not arrays.attention_similarity.any()
+    assert tuple(arrays.target_embedding.shape) == (1, 2, 1, 2) and not arrays.target_embedding.any()
+    assert list(arrays.inputs) == list(PromptArrays.INPUT_NAMES)
+    points_only: PromptArrays = PromptArrays.build(
+        [ObjectPrompt.from_coordinates(positive_points=[(10, 10)])], frame, 4, IMAGE_EMBEDDING, is_box_padded
     )
-    assert mask_only.points is not None and mask_only.labels is not None and mask_only.masks is not None
-    assert mask_only.labels.tolist() == [[[PointLabel.NOT_A_POINT]]]
-    assert tuple(mask_only.masks.shape) == (1, 1, 4, 4)
-    box_only: PromptTensors = PromptTensors.build(
-        [ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], frame, 4, RUNTIME, IMAGE_EMBEDDING
+    assert points_only.labels.tolist() == [[[POSITIVE, NOT_A_POINT]]]
+    mask_only: PromptArrays = PromptArrays.build(
+        [ObjectPrompt(mask=BinaryImage(value=np.ones((20, 40), dtype=np.bool_)))],
+        frame,
+        4,
+        IMAGE_EMBEDDING,
+        is_box_padded,
     )
-    assert box_only.points is None
+    assert mask_only.labels.tolist() == [[[NOT_A_POINT, NOT_A_POINT]]]
+    assert mask_only.has_mask.tolist() == [1.0] and tuple(mask_only.mask_input.shape) == (1, 1, 4, 4)
+    box_only: PromptArrays = PromptArrays.build(
+        [ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], frame, 4, IMAGE_EMBEDDING, is_box_padded
+    )
+    assert box_only.labels.tolist() == [[box_labels]]
     with pytest.raises(ValueError, match="share one signature"):
-        PromptTensors.build(
-            [prompts[0], ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], frame, 4, RUNTIME, IMAGE_EMBEDDING
+        PromptArrays.build(
+            [prompts[0], ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], frame, 4, IMAGE_EMBEDDING, False
         )
 
 
@@ -239,16 +255,15 @@ def test_appearance_guidance_follows_persam() -> None:
         AppearanceGuidance.build([], image_embedding)
 
 
-def test_prompt_tensors_carry_the_guidance_of_appearances() -> None:
+def test_prompt_arrays_carry_the_guidance_of_appearances() -> None:
     frame: ModelFrame = ModelFrame(image_size=IMAGE_SIZE, resized_size=ImageSize(width=16, height=16), input_size=16)
     prompts: list[ObjectPrompt] = [
         ObjectPrompt.from_coordinates(positive_points=[(1, 1)], appearance=build_appearance([1.0, 0.0])),
         ObjectPrompt.from_coordinates(positive_points=[(2, 2)], appearance=build_appearance([0.0, 1.0])),
     ]
-    tensors: PromptTensors = PromptTensors.build(prompts, frame, 8, RUNTIME, IMAGE_EMBEDDING)
-    assert tensors.attention_similarity is not None and tensors.target_embedding is not None
-    assert tuple(tensors.attention_similarity.shape) == (2, 1, 1, 4)
-    assert tuple(tensors.target_embedding.shape) == (1, 2, 1, 2)
+    arrays: PromptArrays = PromptArrays.build(prompts, frame, 8, IMAGE_EMBEDDING, True)
+    assert tuple(arrays.attention_similarity.shape) == (2, 1, 1, 4) and arrays.attention_similarity.any()
+    assert arrays.target_embedding[0, :, 0].tolist() == [[1.0, 0.0], [0.0, 1.0]]
 
 
 def test_mask_coverage_keeps_the_covered_area() -> None:

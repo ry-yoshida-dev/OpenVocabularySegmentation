@@ -54,6 +54,7 @@ strict = true
 mypy_path = "src"
 untyped_calls_exclude = [
     "transformers.modeling_utils",
+    "transformers.models.sam.modeling_sam",
     "transformers.models.sam.processing_sam",
     "transformers.models.sam2.processing_sam2",
     "transformers.models.sam3.processing_sam3",

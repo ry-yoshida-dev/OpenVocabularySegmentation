@@ -31,7 +31,7 @@ Video object tracking with the SAM 3 tracker is in [memory_tracker/](../memory_t
 | Component | Description |
 | --------- | ----------- |
 | [segmenter.py](./segmenter.py) | `Sam3Segmenter`: text, visual, exemplar and visual-only concepts; instances and semantic probabilities. |
-| [promptable_segmenter.py](./promptable_segmenter.py) | `Sam3PromptableSegmenter`: interactive segmentation with the SAM 3 tracker. |
+| [promptable_segmenter.py](./promptable_segmenter.py) | `Sam3PromptableSegmenter`: interactive segmentation with the SAM 3 tracker, the SAM 2 segmenter with its own model and processor. |
 | [concept_tracker.py](./concept_tracker.py) | `Sam3ConceptTracker`: loads SAM 3 video, applies parameter overrides and opens sessions. |
 | [concept_tracking_session.py](./concept_tracking_session.py) | `Sam3ConceptTrackingSession`: propagation, streaming, reset, track removal and frame results. |
 | [fusion_state_pruner.py](./fusion_state_pruner.py) | `FusionStatePruner`: frees the per-frame and per-track fusion records of a stream. |

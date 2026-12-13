@@ -12,3 +12,5 @@ masks for them. SAM was trained with mask prompts only next to points, so a mask
 | Component | Description |
 | --------- | ----------- |
 | [segmenter.py](./segmenter.py) | `SamPromptableSegmenter`. |
+| [image_encoder.py](./image_encoder.py) | `SamImageEncoder`: image embedding graph. |
+| [mask_decoder_graph.py](./mask_decoder_graph.py) | `SamMaskDecoderGraph`: prompt encoder and mask decoder graph of one mask head. |
