@@ -5,7 +5,7 @@ from typing import ClassVar, Final, TypeIs
 import numpy as np
 import torch
 from geometry import Points2D
-from inference_engine import Array, GraphRuntime, RuntimeKind, TorchRuntime
+from inference_engine import GraphRuntime, RuntimeKind, TorchRuntime
 from open_vocabulary_detector import ImageSize
 from PIL import Image
 from torch.nn import functional
@@ -182,12 +182,10 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
     def _encode_mini_batch(self, images: Sequence[Image.Image]) -> list[EncodedImage]:
         preprocessed: PreprocessedImages = self._preprocess(images)
         encoder: GraphRuntime = self._towers.image_encoder
-        outputs: dict[str, Array] = encoder.run(
-            encoder.select_inputs({"pixel_values": preprocessed.pixel_values.float().numpy()})
+        outputs: dict[str, torch.Tensor] = encoder.run_tensors(
+            encoder.select_inputs({"pixel_values": preprocessed.pixel_values.float()})
         )
-        features: list[torch.Tensor] = [
-            torch.from_numpy(outputs[name].astype(np.float32)) for name in encoder.output_names
-        ]
+        features: list[torch.Tensor] = [outputs[name] for name in encoder.output_names]
         return [
             EncodedImage(
                 features=tuple(feature[index : index + 1] for feature in features),
@@ -198,7 +196,7 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
             for index, frame in enumerate(preprocessed.frames)
         ]
 
-    def decoder_inputs(self, encoding: EncodedImage, prompts: Sequence[ObjectPrompt]) -> dict[str, Array]:
+    def decoder_inputs(self, encoding: EncodedImage, prompts: Sequence[ObjectPrompt]) -> dict[str, torch.Tensor]:
         """
         Build the inputs of one decoder pass, as the decoder graphs read them.
 
@@ -211,8 +209,9 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
 
         Returns
         -------
-        dict[str, Array]
-            Image features by image encoder output name and ``PromptArrays`` inputs, on the CPU.
+        dict[str, torch.Tensor]
+            Image features by image encoder output name, where the image encoder left them, and ``PromptArrays``
+            inputs on the CPU.
 
         Raises
         ------
@@ -222,18 +221,17 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
         arrays: PromptArrays = PromptArrays.build(
             prompts, encoding.frame, self._mask_input_size_of(encoding), encoding.features[-1], self.IS_BOX_PADDED
         )
-        features: dict[str, Array] = {
-            name: feature.numpy()
-            for name, feature in zip(self._towers.image_encoder.output_names, encoding.features, strict=True)
-        }
-        return features | arrays.inputs
+        features: dict[str, torch.Tensor] = dict(
+            zip(self._towers.image_encoder.output_names, encoding.features, strict=True)
+        )
+        return features | {name: torch.from_numpy(values) for name, values in arrays.inputs.items()}
 
-    def _decode(self, inputs: dict[str, Array], is_multimask: bool) -> DecodedMasks:
+    def _decode(self, inputs: dict[str, torch.Tensor], is_multimask: bool) -> DecodedMasks:
         decoder: GraphRuntime = self._towers.mask_decoder(is_multimask)
-        outputs: dict[str, Array] = decoder.run(decoder.select_inputs(inputs))
+        outputs: dict[str, torch.Tensor] = decoder.run_tensors(decoder.select_inputs(inputs))
         return DecodedMasks(
-            low_resolution_logits=torch.from_numpy(outputs["masks"][0].astype(np.float32)),
-            iou_scores=torch.from_numpy(outputs["iou_scores"][0].astype(np.float32)),
+            low_resolution_logits=outputs["masks"][0].float().cpu(),
+            iou_scores=outputs["iou_scores"][0].float().cpu(),
         )
 
     def _segment_encoded(

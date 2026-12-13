@@ -193,7 +193,7 @@ class PromptableSegmenterOnnxExporter:
             ObjectPrompt.from_coordinates(positive_points=[positive], negative_points=[negative])
             for positive, negative in self.EXAMPLE_POINTS
         ]
-        return {name: torch.from_numpy(values) for name, values in segmenter.decoder_inputs(encoding, prompts).items()}
+        return segmenter.decoder_inputs(encoding, prompts)
 
     def _export_graph(self, module: SegmenterGraphModule, inputs: dict[str, torch.Tensor], path: Path) -> None:
         self.exporter.export(module.eval(), inputs, module.output_names, module.dynamic_axes, path)
