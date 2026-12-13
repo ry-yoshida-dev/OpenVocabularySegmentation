@@ -9,8 +9,8 @@ an image (`AutomaticMaskGenerator`), and objects or concepts through a video (`O
 Models are swapped by configuration only: each interface is built from a settings dataclass, normally loaded from a
 YAML preset under [config/](src/open_vocabulary_segmentation/config/README.md), and returns the same result types for
 every backend. The promptable SAM-family segmenters (SAM, SAM 2, the SAM 3 tracker and EdgeTAM), the box-prompted
-segmenters built on them, and SAM 3 concept segmentation also run on ONNX Runtime after `export_onnx`, or on a Triton
-Inference Server after `export_triton`, with the same segmenter code and results.
+segmenters built on them, SAM 3 concept segmentation and the SAM 2, SAM 3 and EdgeTAM video trackers also run on ONNX
+Runtime after `export_onnx`, or on a Triton Inference Server after `export_triton`, with the same code and results.
 
 | Backend | Models | Presets | Interfaces |
 | ------- | ------ | ------- | ---------- |
@@ -121,6 +121,15 @@ session = tracker.start_session(frames)
 session.prompt_object(0, 1, ObjectPrompt.from_coordinates(box_xyxy=(50, 60, 300, 400)))
 for frame in session.propagate():
     print(frame.frame_index, frame.object(1).area)
+```
+
+Trackers export the same way: the image encoder, mask decoder heads, memory attention and memory encoder become graphs,
+and the export directory keeps the processor and the small rest of the model:
+
+```python
+settings = ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights_path="facebook/sam2.1-hiera-tiny")
+settings.export_onnx(Path("exports/sam2_tracker"))
+tracker = dataclasses.replace(settings, weights_path="exports/sam2_tracker", runtime=RuntimeKind.ONNX).build()
 ```
 
 Command-line examples for every interface are in [examples/](examples/README.md).

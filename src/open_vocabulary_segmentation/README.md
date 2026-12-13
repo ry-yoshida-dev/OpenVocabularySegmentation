@@ -22,7 +22,7 @@ as `image_container` containers.
 | [result/](./result/README.md) | Result types of every interface and the mask tools they share. |
 | [visualization/](./visualization/README.md) | `MaskOverlayRenderer`: draws every result type over its source image. |
 | [image/](./image/README.md) | `ImageInput` and `RgbImage`: accepted image types and their conversion. |
-| [exports/](./exports/README.md) | Export of SAM-family promptable segmenters and SAM 3 concept segmentation to ONNX or a Triton model repository, and loading of the exports. |
+| [exports/](./exports/README.md) | Export of SAM-family promptable segmenters, SAM 3 concept segmentation and video trackers to ONNX or a Triton model repository, and loading of the exports. |
 | [config/](./config/README.md) | YAML presets of every backend and interface. |
 | [backends/](./backends/README.md) | Implementations of every interface for SAM, SAM 2, SAM 3, EdgeTAM and Florence-2. |
 | [array_types.py](./array_types.py) | NumPy array aliases (`FloatArray`, `Float32Array`, `IntArray`, `BoolArray`). |

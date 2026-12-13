@@ -21,7 +21,9 @@ frames, and replaces processed frame pixels by empty tensors (the frame count bo
 memory stays bounded. SAM 3 video concept tracking uses the same pruner. Masks are resized to the frame and binarized at logit 0; presence is the sigmoid of the object score.
 
 The image encoder, mask decoder, memory attention and memory encoder of the model run as graphs
-([graphs/](./graphs/README.md)); the model keeps the session and the tracking logic.
+([graphs/](./graphs/README.md)); the model keeps the session and the tracking logic. On exported graphs, the model is
+rebuilt on the meta device from the saved configuration, the graphs are installed and the weights it keeps are
+assigned, so the weights of the exported modules are never loaded.
 
 ## Components
 

@@ -17,6 +17,9 @@ pointers, their temporal encoding, the prompt encoder and the small heads, and t
 - **Memory encoder**: the main features of a frame and the scaled mask probabilities of its objects in, the spatial
   memory and its position encoding out.
 
+The memory attention is exported inside `ExportableRotaryEncoding`, which replaces the rotary encoding functions of the
+`transformers` models by equal ones that `torch.export` traces with dynamic memory frame and pointer counts.
+
 ## Components
 
 | Component | Description |
@@ -27,6 +30,7 @@ pointers, their temporal encoding, the prompt encoder and the small heads, and t
 | [memory_encoder_graph.py](./memory_encoder_graph.py) | `MemoryEncoderGraph`: the memory encoder. |
 | [modules.py](./modules.py) | `MemoryTrackerModules`: the PyTorch modules of the five graphs, wrapping one video model. |
 | [towers.py](./towers.py) | `MemoryTrackerTowers`: the five graphs, run by any `GraphRuntime`, and their installation in a model. |
+| [exportable_rotary_encoding.py](./exportable_rotary_encoding.py) | `ExportableRotaryEncoding`: the rotary encoding of the memory attention in a traceable form, during export. |
 | [graph_adapter.py](./graph_adapter.py) | `GraphAdapter`: runs a graph and returns its outputs on the device and in the dtype of the model. |
 | [image_features_adapter.py](./image_features_adapter.py) | `ImageFeaturesAdapter`: stands in for `get_image_features`. |
 | [image_features.py](./image_features.py) | `TrackerImageFeatures`: the image features as `get_image_features` returns them. |

@@ -31,6 +31,8 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 | [test_sam3_concept_export.py](./test_sam3_concept_export.py) | SAM 3 concept segmentation exported to ONNX and Triton (HTTP and gRPC) giving the detector outputs and semantic maps of PyTorch for text, visual and exemplar queries; manifest, server batching, runtime checks. |
 | [recording_graph.py](./recording_graph.py) | `RecordingGraph`: runs a graph and records its inputs and outputs. |
 | [triton_serving.py](./triton_serving.py) | `serve`: the Triton repository of an export served in process. |
+| [tracking_scenarios.py](./tracking_scenarios.py) | Noise frames, prompts and offline and streaming tracking scenarios shared by the tracker tests. |
+| [test_tracker_export.py](./test_tracker_export.py) | Video trackers exported to ONNX and Triton (HTTP and gRPC) tracking as with PyTorch, the files of an export, unbatched Triton models and runtime checks. |
 | [test_tracker_graphs.py](./test_tracker_graphs.py) | Video trackers on graphs tracking exactly as the `transformers` models alone, offline and streaming, with box and mask prompts, and the memory attention taking whole memory frames. |
 | [test_sam3_concept_graphs.py](./test_sam3_concept_graphs.py) | The SAM 3 concept graphs giving the outputs of `Sam3Model.forward` for text queries, exemplars of several images padded to the longest, and the geometry of visual references. |
 | [test_sam3_prompt_encoder.py](./test_sam3_prompt_encoder.py) | SAM 3 visual queries as the visual text plus reference geometry, padding and geometry reuse. |

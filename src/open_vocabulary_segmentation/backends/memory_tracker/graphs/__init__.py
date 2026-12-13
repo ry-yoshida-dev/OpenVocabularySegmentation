@@ -1,3 +1,4 @@
+from .exportable_rotary_encoding import ExportableRotaryEncoding
 from .graph_adapter import GraphAdapter
 from .image_features import TrackerImageFeatures
 from .image_features_adapter import ImageFeaturesAdapter
@@ -12,6 +13,7 @@ from .towers import MemoryTrackerTowers
 from .vision_graph import TrackerVisionGraph
 
 __all__ = [
+    "ExportableRotaryEncoding",
     "GraphAdapter",
     "ImageFeaturesAdapter",
     "MaskDecoderAdapter",
