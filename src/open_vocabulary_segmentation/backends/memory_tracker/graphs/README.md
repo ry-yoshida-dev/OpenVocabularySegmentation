@@ -37,4 +37,4 @@ The memory attention is exported inside `ExportableRotaryEncoding`, which replac
 | [image_features.py](./image_features.py) | `TrackerImageFeatures`: the image features as `get_image_features` returns them. |
 | [mask_decoder_adapter.py](./mask_decoder_adapter.py) | `MaskDecoderAdapter`: stands in for the mask decoder, keeping its projections of the high-resolution maps. |
 | [memory_attention_adapter.py](./memory_attention_adapter.py) | `MemoryAttentionAdapter`: stands in for the memory attention, splitting the memory by frame. |
-| [memory_encoder_adapter.py](./memory_encoder_adapter.py) | `MemoryEncoderAdapter`: stands in for the memory encoder. |
+| [memory_encoder_adapter.py](./memory_encoder_adapter.py) | `MemoryEncoderAdapter`: stands in for the memory encoder, expanding features given once for every object. |
