@@ -3,8 +3,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
-import numpy as np
-import torch
 from inference_engine import (
     Device,
     GraphDestination,
@@ -24,6 +22,7 @@ from ..object_prompt import ObjectPrompt
 from ..video.object_tracking import ObjectTrackerSettings
 from .export_targets import ExportTargets
 from .graph_call_recorder import GraphCallRecorder
+from .noise_frames import NoiseFrames
 from .tracker_manifest import TrackerExportManifest
 
 
@@ -35,7 +34,7 @@ class TrackerOnnxExporter:
 
     The graphs are traced on the inputs they receive while the model tracks two objects, one prompted with a point and
     one with a box, through ``EXAMPLE_FRAME_COUNT`` noise frames with PyTorch, each graph on its call with the largest
-    inputs, repeated along its dynamic axes to at least two, so batch, token, memory frame and pointer counts stay
+    inputs, repeated along its dynamic axes to at least two (``GraphCallRecorder.example_inputs``), so batch, token, memory frame and pointer counts stay
     dynamic. The memory attention is traced with ``ExportableRotaryEncoding``. The processor, the model configuration
     and the weights the model keeps (``MemoryObjectTracker.save_exported``) and a ``TrackerExportManifest`` are saved
     in the export directory. In a Triton repository every graph gets ``max_batch_size`` 0, since none takes a batch of
@@ -51,7 +50,6 @@ class TrackerOnnxExporter:
     EXAMPLE_FRAME_COUNT: ClassVar[int] = 4
     EXAMPLE_POINT: ClassVar[tuple[float, float]] = (16.0, 12.0)
     EXAMPLE_BOX: ClassVar[tuple[float, float, float, float]] = (30.0, 20.0, 60.0, 44.0)
-    MINIMUM_DYNAMIC_SIZE: ClassVar[int] = 2
 
     exporter: OnnxExporter = field(default_factory=OnnxExporter)
 
@@ -134,7 +132,7 @@ class TrackerOnnxExporter:
             for graph_field in dataclasses.fields(MemoryTrackerTowers)
         }
         MemoryTrackerTowers(**recorders).install(model)
-        frames: list[Image.Image] = self._example_frames()
+        frames: list[Image.Image] = NoiseFrames.generate(self.EXAMPLE_FRAME_SIZE, self.EXAMPLE_FRAME_COUNT)
         session: MemoryTrackingSession = MemoryTrackingSession(
             model=model,
             processor=processor,
@@ -160,7 +158,13 @@ class TrackerOnnxExporter:
             for name, recorder in recorders.items():
                 module: SegmenterGraphModule = getattr(modules, name)
                 destinations[name] = targets.unbatched.destination(name)
-                self._export_graph(module, recorder, destinations[name].path)
+                self.exporter.export(
+                    module.eval(),
+                    recorder.example_inputs(module),
+                    module.output_names,
+                    module.dynamic_axes,
+                    destinations[name].path,
+                )
         processor.save_pretrained(str(directory))
         MemoryObjectTracker.save_exported(model, directory)
         manifest: TrackerExportManifest = TrackerExportManifest(
@@ -174,28 +178,3 @@ class TrackerOnnxExporter:
         )
         manifest.write(directory)
         return manifest
-
-    def _example_frames(self) -> list[Image.Image]:
-        generator: np.random.Generator = np.random.default_rng(0)
-        width, height = self.EXAMPLE_FRAME_SIZE
-        return [
-            Image.fromarray(generator.integers(0, 255, (height, width, 3), dtype=np.uint8))
-            for _ in range(self.EXAMPLE_FRAME_COUNT)
-        ]
-
-    def _export_graph(self, module: SegmenterGraphModule, recorder: GraphCallRecorder, path: Path) -> None:
-        if not recorder.calls:
-            raise RuntimeError(f"the example tracking never ran the graph exported to {path.name}.")
-        call: dict[str, torch.Tensor] = max(
-            recorder.calls, key=lambda inputs: sum(tensor.numel() for tensor in inputs.values())
-        )
-        examples: dict[str, torch.Tensor] = {}
-        for name in module.input_names:
-            example: torch.Tensor = call[name]
-            for axis in module.dynamic_axes.get(name, {}):
-                if example.shape[axis] < self.MINIMUM_DYNAMIC_SIZE:
-                    repeats: list[int] = [1] * example.dim()
-                    repeats[axis] = self.MINIMUM_DYNAMIC_SIZE
-                    example = example.repeat(*repeats)
-            examples[name] = example.clone()
-        self.exporter.export(module.eval(), examples, module.output_names, module.dynamic_axes, path)

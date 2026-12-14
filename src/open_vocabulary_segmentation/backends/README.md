@@ -23,6 +23,7 @@ Nothing is imported eagerly: settings import only the sub-package of the request
 | Component | Description |
 | --------- | ----------- |
 | [checkpoint_config.py](./checkpoint_config.py) | `CheckpointConfig`: reads and checks the `model_type` of a `transformers` checkpoint without loading its weights. |
+| [exported_model_weights.py](./exported_model_weights.py) | `ExportedModelWeights`: saves the configuration and the weights a model running exported graphs keeps, and assigns them to a model rebuilt on the meta device. |
 | [mask_decoder/](./mask_decoder/README.md) | `MaskDecoderSegmenter`: shared prompt grouping, decoding and scoring of SAM-family promptable segmenters. |
 | [box_prompted/](./box_prompted/README.md) | `BoxPromptedSegmenter`: open-vocabulary detector boxes masked by a promptable segmenter (Grounded-SAM). |
 | [sam/](./sam/README.md) | SAM promptable segmenter. |

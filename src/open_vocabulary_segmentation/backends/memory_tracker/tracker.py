@@ -21,6 +21,7 @@ from transformers import (
 from ...options import TrackerBackend
 from ...video.object_tracking import ObjectTracker, ObjectTrackerSettings, ObjectTrackingParameters, TrackingSession
 from ..checkpoint_config import CheckpointConfig
+from ..exported_model_weights import ExportedModelWeights
 from .graphs import MemoryTrackerModules, MemoryTrackerTowers
 from .model_types import MemoryInferenceSession, MemoryTrackerModel, MemoryTrackerProcessor
 from .session import MemoryTrackingSession
@@ -43,7 +44,7 @@ class MemoryObjectTracker(ObjectTracker):
     """
 
     ALL_CONDITIONING_FRAMES: ClassVar[int] = -1
-    EXPORTED_WEIGHTS_FILE: ClassVar[str] = "tracker_weights.pt"
+    EXPORTED_WEIGHTS_FILE: ClassVar[str] = ExportedModelWeights.WEIGHTS_FILE
     VISION_ENCODER_NAME: ClassVar[str] = "vision_encoder"
 
     BACKENDS: ClassVar[frozenset[TrackerBackend]] = frozenset(TrackerBackend)
@@ -136,12 +137,7 @@ class MemoryObjectTracker(ObjectTracker):
         directory : Path
             Existing export directory.
         """
-        model.config.save_pretrained(str(directory))
-        prefix: str = f"{cls.VISION_ENCODER_NAME}."
-        weights: dict[str, torch.Tensor] = {
-            name: tensor.detach().clone() for name, tensor in model.state_dict().items() if not name.startswith(prefix)
-        }
-        torch.save(weights, directory / cls.EXPORTED_WEIGHTS_FILE)
+        ExportedModelWeights.save(model, directory, (cls.VISION_ENCODER_NAME,))
 
     @classmethod
     def _load_exported(
@@ -170,11 +166,7 @@ class MemoryObjectTracker(ObjectTracker):
                     model = EdgeTamVideoModel(edgetam_config)
                 processor = Sam2VideoProcessor.from_pretrained(directory)
         towers.install(model)
-        setattr(model, cls.VISION_ENCODER_NAME, None)
-        weights: dict[str, torch.Tensor] = torch.load(
-            directory / cls.EXPORTED_WEIGHTS_FILE, map_location="cpu", weights_only=True
-        )
-        model.load_state_dict(weights, strict=True, assign=True)
+        ExportedModelWeights.load(model, directory, (cls.VISION_ENCODER_NAME,))
         return model, processor
 
     def _apply(self, parameters: ObjectTrackingParameters) -> None:

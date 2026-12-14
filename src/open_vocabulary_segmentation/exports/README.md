@@ -17,7 +17,8 @@ Export of SAM-family graphs to ONNX, as files for ONNX Runtime or as a Triton mo
 | [tracker_exporter.py](./tracker_exporter.py) | `TrackerOnnxExporter`, which traces the five graphs of a video tracker and saves them with the processor, the rest of the model and the manifest. |
 | [tracker_loader.py](./tracker_loader.py) | `TrackerExportLoader`, which creates the video tracker of an export directory. |
 | [tracker_manifest.py](./tracker_manifest.py) | `TrackerExportManifest`, the runtime and graph names of a video tracker export. |
-| [graph_call_recorder.py](./graph_call_recorder.py) | `GraphCallRecorder`, which runs a graph and records the inputs an exporter traces it on. |
+| [graph_call_recorder.py](./graph_call_recorder.py) | `GraphCallRecorder`, which runs a graph, records its inputs and gives the largest call, repeated along the dynamic axes, to trace it on. |
+| [noise_frames.py](./noise_frames.py) | `NoiseFrames`, the reproducible noise frames trackers are exported on. |
 | [export_targets.py](./export_targets.py) | `ExportTargets`, the targets of batched and unbatched graphs as ONNX files or Triton models. |
 
 ## Examples

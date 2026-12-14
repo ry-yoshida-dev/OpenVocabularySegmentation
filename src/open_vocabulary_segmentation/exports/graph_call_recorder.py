@@ -1,13 +1,18 @@
 from collections.abc import Mapping
+from typing import ClassVar
 
 import torch
 from inference_engine import Array, GraphRuntime
+
+from ..backends.mask_decoder import SegmenterGraphModule
 
 
 class GraphCallRecorder(GraphRuntime):
     """
     Graph that runs another and records the inputs of every call, which an exporter traces the graph on.
     """
+
+    MINIMUM_DYNAMIC_SIZE: ClassVar[int] = 2
 
     def __init__(self, graph: GraphRuntime) -> None:
         """
@@ -54,6 +59,42 @@ class GraphCallRecorder(GraphRuntime):
             Inputs by name, one mapping per call.
         """
         return tuple(self._calls)
+
+    def example_inputs(self, module: SegmenterGraphModule) -> dict[str, torch.Tensor]:
+        """
+        Inputs to trace the module of the graph on: the recorded call with the largest inputs, repeated along the
+        dynamic axes of the module to at least ``MINIMUM_DYNAMIC_SIZE``, so the exporter keeps them dynamic.
+
+        Parameters
+        ----------
+        module : SegmenterGraphModule
+            Module of the graph, with the inputs and dynamic axes it is exported with.
+
+        Returns
+        -------
+        dict[str, torch.Tensor]
+            Copies of the inputs of the module, by name.
+
+        Raises
+        ------
+        RuntimeError
+            If the graph never ran.
+        """
+        if not self._calls:
+            raise RuntimeError(f"the example run never ran the graph with outputs {module.output_names}.")
+        call: dict[str, torch.Tensor] = max(
+            self._calls, key=lambda inputs: sum(tensor.numel() for tensor in inputs.values())
+        )
+        examples: dict[str, torch.Tensor] = {}
+        for name in module.input_names:
+            example: torch.Tensor = call[name]
+            for axis in module.dynamic_axes.get(name, {}):
+                if example.shape[axis] < self.MINIMUM_DYNAMIC_SIZE:
+                    repeats: list[int] = [1] * example.dim()
+                    repeats[axis] = self.MINIMUM_DYNAMIC_SIZE
+                    example = example.repeat(*repeats)
+            examples[name] = example.clone()
+        return examples
 
     def run_tensors(self, inputs: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
         """
