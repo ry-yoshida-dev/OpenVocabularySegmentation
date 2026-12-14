@@ -9,8 +9,8 @@ an image (`AutomaticMaskGenerator`), and objects or concepts through a video (`O
 Models are swapped by configuration only: each interface is built from a settings dataclass, normally loaded from a
 YAML preset under [config/](src/open_vocabulary_segmentation/config/README.md), and returns the same result types for
 every backend. The promptable SAM-family segmenters (SAM, SAM 2, the SAM 3 tracker and EdgeTAM), the box-prompted
-segmenters built on them, SAM 3 concept segmentation and the SAM 2, SAM 3 and EdgeTAM video trackers also run on ONNX
-Runtime after `export_onnx`, or on a Triton Inference Server after `export_triton`, with the same code and results.
+segmenters built on them, SAM 3 concept segmentation and concept tracking, and the SAM 2, SAM 3 and EdgeTAM video
+trackers also run on ONNX Runtime after `export_onnx`, or on a Triton Inference Server after `export_triton`, with the same code and results.
 
 | Backend | Models | Presets | Interfaces |
 | ------- | ------ | ------- | ---------- |
@@ -131,6 +131,9 @@ settings = ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights_path="face
 settings.export_onnx(Path("exports/sam2_tracker"))
 tracker = dataclasses.replace(settings, weights_path="exports/sam2_tracker", runtime=RuntimeKind.ONNX).build()
 ```
+
+`ConceptTrackerSettings` exports SAM 3 video as the concept graphs (with the tracker neck in the vision graph) plus the
+tracker graphs, keeping only the small heads of its tracker as weights.
 
 Command-line examples for every interface are in [examples/](examples/README.md).
 

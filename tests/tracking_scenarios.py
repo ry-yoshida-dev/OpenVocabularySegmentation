@@ -8,6 +8,8 @@ from inference_engine import Device
 from PIL import Image
 
 from open_vocabulary_segmentation import (
+    ConceptFrame,
+    ConceptTrackerSettings,
     ObjectPrompt,
     ObjectTrackerSettings,
     PropagationDirection,
@@ -75,3 +77,39 @@ def assert_same_frames(actual: list[TrackedFrame], expected: list[TrackedFrame],
         np.testing.assert_array_equal(actual_frame.object_ids, expected_frame.object_ids)
         np.testing.assert_array_equal(actual_frame.masks, expected_frame.masks)
         np.testing.assert_allclose(actual_frame.presence_scores, expected_frame.presence_scores, atol=tolerance)
+
+
+def concept_settings_of(checkpoint: Path) -> ConceptTrackerSettings:
+    return ConceptTrackerSettings(weights_path=str(checkpoint), device=Device.CPU)
+
+
+def assert_same_concept_frames(
+    actual: list[ConceptFrame],
+    expected: list[ConceptFrame],
+    tolerance: float = 1e-6,
+    exact_track_ids: bool = True,
+) -> None:
+    """
+    Assert two concept trackings agree frame by frame.
+
+    Without ``exact_track_ids`` the track ids need only name the same tracks: SAM 3 video numbers every candidate it
+    starts, also those it drops unreported, so a score tie broken in another float order shifts later numbers.
+    """
+    assert [frame.frame_index for frame in actual] == [frame.frame_index for frame in expected]
+    renamed: dict[int, int] = {}
+    for actual_frame, expected_frame in zip(actual, expected, strict=True):
+        if exact_track_ids:
+            np.testing.assert_array_equal(actual_frame.track_ids, expected_frame.track_ids)
+        else:
+            assert len(actual_frame.track_ids) == len(expected_frame.track_ids)
+            for actual_id, expected_id in zip(
+                actual_frame.track_ids.tolist(), expected_frame.track_ids.tolist(), strict=True
+            ):
+                assert renamed.setdefault(actual_id, expected_id) == expected_id
+        np.testing.assert_array_equal(actual_frame.instances.masks, expected_frame.instances.masks)
+        np.testing.assert_array_equal(actual_frame.instances.query_ids, expected_frame.instances.query_ids)
+        np.testing.assert_allclose(
+            actual_frame.instances.confidences, expected_frame.instances.confidences, atol=tolerance
+        )
+        np.testing.assert_allclose(actual_frame.tracker_scores, expected_frame.tracker_scores, atol=tolerance)
+    assert len(set(renamed.values())) == len(renamed)

@@ -1,11 +1,12 @@
 from collections.abc import Sequence
+from pathlib import Path
 from typing import ClassVar
 
 import torch
-from inference_engine import Device, TorchRuntime
+from inference_engine import Device, RuntimeKind, TorchRuntime
 from open_vocabulary_detector import ImageSize, Prompt, PromptKind
 from PIL import Image
-from transformers import Sam3VideoModel, Sam3VideoProcessor
+from transformers import Sam3VideoConfig, Sam3VideoModel, Sam3VideoProcessor
 from transformers.models.sam3_video.modeling_sam3_video import Sam3VideoInferenceSession
 
 from ...video.concept_tracking import (
@@ -15,6 +16,7 @@ from ...video.concept_tracking import (
     ConceptTrackingSession,
 )
 from ..checkpoint_config import CheckpointConfig
+from ..exported_model_weights import ExportedModelWeights
 from .concept_tracking_session import Sam3ConceptTrackingSession
 from .graphs import Sam3VideoModules, Sam3VideoTowers
 from .prompt_encoder import PromptEncoder
@@ -33,10 +35,13 @@ class Sam3ConceptTracker(ConceptTracker):
     (hole filling, speck removal, NMS) needs the optional ``kernels`` package; without it, ``transformers`` skips it.
 
     The vision encoder (with the tracker neck), the detector and the heavy modules of the tracker run as graphs
-    (``Sam3VideoTowers``); the video model keeps the session and the fusion logic.
+    (``Sam3VideoTowers``); the video model keeps the session and the fusion logic. With ``ONNX`` and ``TRITON``, the
+    model is rebuilt from the configuration and the remaining weights an export saved (``save_exported``), without
+    the weights of the exported modules.
     """
 
     MODEL_TYPES: ClassVar[frozenset[str]] = frozenset({"sam3_video"})
+    TRACKER_NECK_NAME: ClassVar[str] = "tracker_neck"
 
     def __init__(self, settings: ConceptTrackerSettings, towers: Sam3VideoTowers | None = None) -> None:
         """
@@ -48,12 +53,14 @@ class Sam3ConceptTracker(ConceptTracker):
         settings : ConceptTrackerSettings
             Checkpoint, thresholds, device and precision.
         towers : Sam3VideoTowers | None, optional
-            Graphs to run in place of the heavy modules of the model; by default its own modules with PyTorch.
+            Graphs to run in place of the heavy modules of the model; by default its own modules with PyTorch. Required
+            with ``ONNX`` and ``TRITON``, whose graphs ``ConceptTrackerSettings.build`` opens.
 
         Raises
         ------
         ValueError
-            If the checkpoint is not a ``sam3_video`` checkpoint.
+            If the checkpoint is not a ``sam3_video`` checkpoint, or exported graphs are not given with ``ONNX`` or
+            ``TRITON``.
         TypeError
             If the checkpoint does not hold a SAM 3 detector.
         """
@@ -61,16 +68,24 @@ class Sam3ConceptTracker(ConceptTracker):
         self._runtime: TorchRuntime = TorchRuntime(settings.device, settings.precision)
         self._model: Sam3VideoModel
         self._processor: Sam3VideoProcessor
-        self._model, self._processor = self.load_model(settings)
-        self._runtime.prepare_model(self._model)
-        if towers is None:
-            towers = Sam3VideoModules.of(self._model).to_towers(self._runtime)
-        towers.install(self._model)
+        if settings.runtime is RuntimeKind.PYTORCH:
+            self._model, self._processor = self.load_model(settings)
+            self._runtime.prepare_model(self._model)
+            if towers is None:
+                towers = Sam3VideoModules.of(self._model).to_towers(self._runtime)
+            towers.install(self._model)
+        else:
+            if towers is None:
+                raise ValueError(f"runtime {settings.runtime} runs exported graphs; open them with settings.build().")
+            self._model, self._processor = self._load_exported(settings, towers)
+            self._runtime.prepare_model(self._model)
         self._prompt_encoder: PromptEncoder = PromptEncoder(towers.concept, self._processor)
-        self._apply(settings.parameters)
+        self.apply_parameters(self._model, settings.parameters)
 
     @classmethod
-    def load_model(cls, settings: ConceptTrackerSettings) -> tuple[Sam3VideoModel, Sam3VideoProcessor]:
+    def load_model(
+        cls, settings: ConceptTrackerSettings, attention_implementation: str | None = None
+    ) -> tuple[Sam3VideoModel, Sam3VideoProcessor]:
         """
         Check the checkpoint and load the ``transformers`` video model and its processor, in float32 on the CPU.
 
@@ -78,6 +93,8 @@ class Sam3ConceptTracker(ConceptTracker):
         ----------
         settings : ConceptTrackerSettings
             Checkpoint.
+        attention_implementation : str | None, optional
+            Attention implementation of the model, e.g. ``"eager"`` to export it; None lets ``transformers`` choose.
 
         Returns
         -------
@@ -91,9 +108,41 @@ class Sam3ConceptTracker(ConceptTracker):
         """
         CheckpointConfig.require_model_type(settings.weights_path, cls.MODEL_TYPES)
         return (
-            Sam3VideoModel.from_pretrained(settings.weights_path),
+            Sam3VideoModel.from_pretrained(settings.weights_path, attn_implementation=attention_implementation),
             Sam3VideoProcessor.from_pretrained(settings.weights_path),
         )
+
+    @classmethod
+    def save_exported(cls, model: Sam3VideoModel, directory: Path) -> None:
+        """
+        Save the configuration of a video model running its graphs and the weights it keeps, which an export
+        directory needs besides the graphs.
+
+        Parameters
+        ----------
+        model : Sam3VideoModel
+            Video model after ``Sam3VideoTowers.install``, in float32 on the CPU; its tracker neck, which the vision
+            graph runs, is left out.
+        directory : Path
+            Existing export directory.
+        """
+        ExportedModelWeights.save(model, directory, (cls.TRACKER_NECK_NAME,))
+
+    @classmethod
+    def _load_exported(
+        cls, settings: ConceptTrackerSettings, towers: Sam3VideoTowers
+    ) -> tuple[Sam3VideoModel, Sam3VideoProcessor]:
+        CheckpointConfig.require_model_type(settings.weights_path, cls.MODEL_TYPES)
+        directory: Path = Path(settings.weights_path)
+        config: Sam3VideoConfig = Sam3VideoConfig.from_pretrained(directory)
+        # The model is built without memory on the meta device; the weights it keeps are assigned below and the
+        # modules the graphs replace are never materialized.
+        with torch.device("meta"):
+            model: Sam3VideoModel = Sam3VideoModel(config)
+        processor: Sam3VideoProcessor = Sam3VideoProcessor.from_pretrained(directory)
+        towers.install(model)
+        ExportedModelWeights.load(model, directory, (cls.TRACKER_NECK_NAME,))
+        return model, processor
 
     @property
     def supported_prompt_kinds(self) -> frozenset[PromptKind]:
@@ -107,8 +156,23 @@ class Sam3ConceptTracker(ConceptTracker):
         """
         return frozenset({PromptKind.TEXT, PromptKind.VISUAL})
 
-    def _apply(self, parameters: ConceptTrackingParameters) -> None:
-        model: Sam3VideoModel = self._model
+    @staticmethod
+    def apply_parameters(model: Sam3VideoModel, parameters: ConceptTrackingParameters) -> None:
+        """
+        Override the fusion thresholds of a video model, which it reads on every frame.
+
+        Parameters
+        ----------
+        model : Sam3VideoModel
+            Loaded SAM 3 video model.
+        parameters : ConceptTrackingParameters
+            Overrides; ``None`` keeps the value of the model.
+
+        Raises
+        ------
+        ValueError
+            If the hot start is shorter than its frame counts, so no track would ever be removed.
+        """
         if parameters.detection_threshold is not None:
             model.score_threshold_detection = parameters.detection_threshold
         if parameters.new_track_threshold is not None:
