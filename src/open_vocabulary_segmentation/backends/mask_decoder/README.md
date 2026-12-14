@@ -38,7 +38,7 @@ Points, boxes and binary masks are mapped into the model input frame by `ModelFr
 | [prompt_signature.py](./prompt_signature.py) | `PromptSignature`: shape of a prompt, whether it is ambiguous and batchable. |
 | [prompt_arrays.py](./prompt_arrays.py) | `PromptArrays`: prompts of one signature in the model frame as the decoder inputs, every input present: one token sequence of points, box corners and padding, a mask with a presence flag, and appearance guidance or zeros. |
 | [appearance_guidance.py](./appearance_guidance.py) | `AppearanceGuidance`: similarity of appearances to an image embedding, as attention bias and target embedding. |
-| [point_label.py](./point_label.py) | `PointLabel`: positive, negative, not-a-point and box corner labels of the prompt tokens. |
+| [point_label.py](./point_label.py) | `PointLabel`: positive, negative, not-a-point and box corner labels of the prompt tokens, shared by the segmenters and the video trackers. |
 | [decoded_masks.py](./decoded_masks.py) | `DecodedMasks`: logits and predicted IoU of one pass, with best-candidate selection. |
 | [preprocessed_images.py](./preprocessed_images.py) | `PreprocessedImages`: pixel values and frames of a mini-batch. |
 | [prompt_mask.py](./prompt_mask.py) | `PromptMask`: one decoded mask before the masks of an image are assembled. |

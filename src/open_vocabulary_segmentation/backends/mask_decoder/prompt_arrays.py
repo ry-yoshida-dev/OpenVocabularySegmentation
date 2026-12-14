@@ -107,14 +107,7 @@ class PromptArrays:
         token_labels: list[IntArray] = []
         if signature.point_count:
             token_xy.append(np.stack([frame.to_model_xy(prompt.point_xy) for prompt in prompts]))
-            token_labels.append(
-                np.stack(
-                    [
-                        np.where(prompt.is_point_positive, PointLabel.POSITIVE, PointLabel.NEGATIVE).astype(np.int64)
-                        for prompt in prompts
-                    ]
-                )
-            )
+            token_labels.append(np.stack([PointLabel.of_points(prompt.is_point_positive) for prompt in prompts]))
         elif not signature.is_box_given:
             token_xy.append(np.zeros((prompt_count, 1, 2)))
             token_labels.append(np.full((prompt_count, 1), int(PointLabel.NOT_A_POINT), dtype=np.int64))

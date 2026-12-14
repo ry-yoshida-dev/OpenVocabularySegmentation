@@ -23,6 +23,7 @@ from transformers.models.edgetam_video.modeling_edgetam_video import EdgeTamVide
 from ...array_types import BoolArray, FloatArray, IntArray
 from ...object_prompt import ObjectPrompt
 from ...video.object_tracking import TrackedFrame, TrackingSession
+from ..mask_decoder import PointLabel
 from .history_pruner import HistoryPruner
 from .model_types import MemoryInferenceSession, MemoryTrackerModel, MemoryTrackerOutput, MemoryTrackerProcessor
 
@@ -45,8 +46,6 @@ class MemoryTrackingSession(TrackingSession):
     the frame and binarized at ``MASK_THRESHOLD`` like the ``transformers`` post-processing.
     """
 
-    POSITIVE_LABEL: ClassVar[int] = 1
-    NEGATIVE_LABEL: ClassVar[int] = 0
     MASK_THRESHOLD: ClassVar[float] = 0.0
 
     def __init__(
@@ -169,7 +168,7 @@ class MemoryTrackingSession(TrackingSession):
             )
             return
         point_xy: FloatArray = prompt.point_xy
-        labels: IntArray = np.where(prompt.is_point_positive, self.POSITIVE_LABEL, self.NEGATIVE_LABEL).astype(np.int64)
+        labels: IntArray = PointLabel.of_points(prompt.is_point_positive)
         xyxy: FloatArray | None = prompt.xyxy
         self._add_to_session(
             frame_index,

@@ -1,5 +1,9 @@
 from enum import IntEnum
 
+import numpy as np
+
+from ...array_types import BoolArray, IntArray
+
 
 class PointLabel(IntEnum):
     """
@@ -28,3 +32,20 @@ class PointLabel(IntEnum):
     NOT_A_POINT = -1
     BOX_TOP_LEFT = 2
     BOX_BOTTOM_RIGHT = 3
+
+    @classmethod
+    def of_points(cls, is_positive: BoolArray) -> IntArray:
+        """
+        Label points on or off the object.
+
+        Parameters
+        ----------
+        is_positive : BoolArray
+            Whether each point is on the object, shape (P,).
+
+        Returns
+        -------
+        IntArray
+            ``POSITIVE`` or ``NEGATIVE`` of each point, shape (P,).
+        """
+        return np.where(is_positive, cls.POSITIVE, cls.NEGATIVE).astype(np.int64)
