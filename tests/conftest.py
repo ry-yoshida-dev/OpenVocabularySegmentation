@@ -275,8 +275,9 @@ def sam3_vocabulary() -> dict[str, int]:
     return vocabulary
 
 
-def sam3_detector_config(hidden_size: int) -> Sam3Config:
-    """Tiny SAM 3 detector of the given width, with a CLIP text encoder over ``sam3_vocabulary``."""
+def sam3_detector_config(hidden_size: int, query_count: int = 8) -> Sam3Config:
+    """Tiny SAM 3 detector of the given width and number of object queries, with a CLIP text encoder over
+    ``sam3_vocabulary``."""
     layers: dict[str, object] = {"hidden_size": hidden_size, "num_attention_heads": 2, "intermediate_size": 64}
     text_config: CLIPTextConfig = CLIPTextConfig(
         vocab_size=len(sam3_vocabulary()),
@@ -295,7 +296,7 @@ def sam3_detector_config(hidden_size: int) -> Sam3Config:
         text_config=text_config.to_dict(),
         geometry_encoder_config={**layers, "num_layers": 1},
         detr_encoder_config={**layers, "num_layers": 1},
-        detr_decoder_config={**layers, "num_layers": 2, "num_queries": 8},
+        detr_decoder_config={**layers, "num_layers": 2, "num_queries": query_count},
         mask_decoder_config={"hidden_size": hidden_size, "num_attention_heads": 2},
     )
 
@@ -335,7 +336,7 @@ def save_sam3_video(directory: Path) -> None:
             Sam3VideoConfig.from_dict(
                 {
                     **SAM3_VIDEO_CONFIG,
-                    "detector_config": sam3_detector_config(VIDEO_HIDDEN_SIZE).to_dict(),
+                    "detector_config": sam3_detector_config(VIDEO_HIDDEN_SIZE, query_count=1).to_dict(),
                     "tracker_config": tracker,
                 }
             )

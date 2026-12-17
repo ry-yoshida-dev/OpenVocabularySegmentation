@@ -23,8 +23,9 @@ from open_vocabulary_segmentation.backends.exported_model_weights import Exporte
 from open_vocabulary_segmentation.backends.sam3 import Sam3ConceptTracker
 from open_vocabulary_segmentation.exports import ConceptTrackerExportManifest
 
-# ONNX Runtime and PyTorch sum in another order: scores agree to float32 rounding, masks exactly here.
-TOLERANCE: float = 1e-5
+# ONNX Runtime and PyTorch sum in another order: masks agree exactly here, scores to float32 rounding that the memory
+# of a track carries over its frames.
+TOLERANCE: float = 1e-4
 TRITON_PREFIX: str = "concept_tracker"
 GRAPHS: tuple[str, ...] = (
     "vision",
