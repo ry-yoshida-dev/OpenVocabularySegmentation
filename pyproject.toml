@@ -22,7 +22,7 @@ dependencies = [
     "torch",
     "torchvision",
     "transformers>=5.0",
-    "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git",
+    "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git@v0.1.0",
     "open-vocabulary-detector @ git+https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git",
     "inference-engine @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git",
     "image-container @ git+https://github.com/ry-yoshida-dev/ImageContainer.git",

@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-15T02:42:43.234902Z"
+exclude-newer = "2026-12-15T05:10:29.132263Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -627,9 +627,10 @@ wheels = [
 
 [[package]]
 name = "geometry"
-version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/Geometry.git#d4040c5b63a11b6ced542f8f57a9803136ee5b60" }
+version = "0.1.0"
+source = { git = "https://github.com/ry-yoshida-dev/Geometry.git#99e9a85fdaaf0fd7754bcb04791e9eeb44905f95" }
 dependencies = [
+    { name = "array-type" },
     { name = "cartesian-axis-3d" },
     { name = "handedness-rotation" },
     { name = "numpy" },
@@ -851,9 +852,10 @@ wheels = [
 
 [[package]]
 name = "handedness-rotation"
-version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/HandednessRotation.git#42da6ebb9c7d7f653c682e51f8c339c1b7b30d34" }
+version = "0.1.0"
+source = { git = "https://github.com/ry-yoshida-dev/HandednessRotation.git?rev=v0.1.0#a1071ffb3921a15c541040f26cdc351bc22a04b0" }
 dependencies = [
+    { name = "array-type" },
     { name = "cartesian-axis-3d" },
     { name = "numpy" },
     { name = "rotation" },
@@ -1955,7 +1957,7 @@ triton = [
 requires-dist = [
     { name = "array-type", git = "https://github.com/ry-yoshida-dev/ArrayType.git?rev=9000dfb88da405c2bff976895afdfff6a76096b4" },
     { name = "basedpyright", marker = "extra == 'dev'" },
-    { name = "geometry", git = "https://github.com/ry-yoshida-dev/Geometry.git" },
+    { name = "geometry", git = "https://github.com/ry-yoshida-dev/Geometry.git?rev=v0.1.0" },
     { name = "image-container", git = "https://github.com/ry-yoshida-dev/ImageContainer.git" },
     { name = "inference-engine", git = "https://github.com/ry-yoshida-dev/InferenceEngine.git" },
     { name = "inference-engine", extras = ["onnx"], marker = "extra == 'onnx'", git = "https://github.com/ry-yoshida-dev/InferenceEngine.git" },
@@ -2719,8 +2721,9 @@ wheels = [
 [[package]]
 name = "rotation"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/Rotation.git#c0251a4e0f3d72ec03e5ad361120d7e8a2884ce9" }
+source = { git = "https://github.com/ry-yoshida-dev/Rotation.git#5d7ee21e32a13d97cd82dfb0defbbc53ea168e0c" }
 dependencies = [
+    { name = "array-type" },
     { name = "numpy" },
     { name = "scipy" },
 ]
@@ -3196,10 +3199,10 @@ wheels = [
 [[package]]
 name = "units"
 version = "0.1.0"
-source = { git = "https://github.com/ry-yoshida-dev/Units.git?rev=main#f3b9a717ab2d7c86d29135a46e4eff89130e2e7b" }
+source = { git = "https://github.com/ry-yoshida-dev/Units.git#a0bc7aab29850175234246c9fd988ff4ee57c25f" }
 dependencies = [
+    { name = "array-type" },
     { name = "numpy" },
-    { name = "typing-extensions" },
 ]
 
 [[package]]
