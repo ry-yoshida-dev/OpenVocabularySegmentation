@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-15T05:10:29.132263Z"
+exclude-newer = "2026-12-15T08:37:39.751845Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -628,7 +628,7 @@ wheels = [
 [[package]]
 name = "geometry"
 version = "0.1.0"
-source = { git = "https://github.com/ry-yoshida-dev/Geometry.git#99e9a85fdaaf0fd7754bcb04791e9eeb44905f95" }
+source = { git = "https://github.com/ry-yoshida-dev/Geometry.git?rev=v0.1.0#99e9a85fdaaf0fd7754bcb04791e9eeb44905f95" }
 dependencies = [
     { name = "array-type" },
     { name = "cartesian-axis-3d" },
@@ -1901,8 +1901,9 @@ wheels = [
 [[package]]
 name = "open-vocabulary-detector"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git#5f62285d98a8cf16cffbc43ff9753b9d5c6d31d2" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git#4fe2c1d8d1a32d193552968dfc617a7ee7d00712" }
 dependencies = [
+    { name = "array-type" },
     { name = "geometry" },
     { name = "inference-engine" },
     { name = "numpy" },
