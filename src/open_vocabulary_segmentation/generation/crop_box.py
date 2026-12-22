@@ -2,9 +2,8 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import BoolArray, Float64Array, Int64Array
 from open_vocabulary_detector import ImageSize
-
-from ..array_types import BoolArray, FloatArray, IntArray
 
 
 @dataclass(frozen=True)
@@ -95,13 +94,13 @@ class CropBox:
         return ImageSize(width=self.x_max - self.x_min, height=self.y_max - self.y_min)
 
     @property
-    def xyxy(self) -> IntArray:
+    def xyxy(self) -> Int64Array:
         """
         Crop as pixel bounds.
 
         Returns
         -------
-        IntArray
+        Int64Array
             ``(x_min, y_min, x_max, y_max)``, shape (4,).
         """
         return np.array([self.x_min, self.y_min, self.x_max, self.y_max], dtype=np.int64)
@@ -118,7 +117,7 @@ class CropBox:
         """
         return (self.x_max - self.x_min) * (self.y_max - self.y_min)
 
-    def point_grid(self, points_per_side: int) -> FloatArray:
+    def point_grid(self, points_per_side: int) -> Float64Array:
         """
         Regular grid of points centered in the cells of the crop, in crop pixels.
 
@@ -129,22 +128,22 @@ class CropBox:
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` points, shape (points_per_side ** 2, 2).
         """
-        offsets: FloatArray = (np.arange(points_per_side, dtype=np.float64) + 0.5) / points_per_side
+        offsets: Float64Array = (np.arange(points_per_side, dtype=np.float64) + 0.5) / points_per_side
         grid_x, grid_y = np.meshgrid(offsets, offsets)
-        normalized: FloatArray = np.stack([grid_x.reshape(-1), grid_y.reshape(-1)], axis=1)
+        normalized: Float64Array = np.stack([grid_x.reshape(-1), grid_y.reshape(-1)], axis=1)
         return normalized * np.array([self.size.width, self.size.height], dtype=np.float64)
 
-    def is_cutting(self, pixel_xyxy: IntArray, image_size: ImageSize, tolerance: float = 20.0) -> BoolArray:
+    def is_cutting(self, pixel_xyxy: Int64Array, image_size: ImageSize, tolerance: float = 20.0) -> BoolArray:
         """
         Whether boxes lie on an edge of the crop that is not near an edge of the image, i.e. their objects are cut by
         the crop, as in SAM's ``is_box_near_crop_edge``.
 
         Parameters
         ----------
-        pixel_xyxy : IntArray
+        pixel_xyxy : Int64Array
             Boxes in image pixels, shape (N, 4).
         image_size : ImageSize
             Size of the whole image.
@@ -156,8 +155,8 @@ class CropBox:
         BoolArray
             Shape (N,).
         """
-        boxes: FloatArray = pixel_xyxy.astype(np.float64).reshape(-1, 4)
-        image_xyxy: FloatArray = np.array([0, 0, image_size.width, image_size.height], dtype=np.float64)
+        boxes: Float64Array = pixel_xyxy.astype(np.float64).reshape(-1, 4)
+        image_xyxy: Float64Array = np.array([0, 0, image_size.width, image_size.height], dtype=np.float64)
         is_near_crop_edge: BoolArray = np.abs(boxes - self.xyxy.astype(np.float64)) <= tolerance
         is_near_image_edge: BoolArray = np.abs(boxes - image_xyxy) <= tolerance
         return (is_near_crop_edge & ~is_near_image_edge).any(axis=1)

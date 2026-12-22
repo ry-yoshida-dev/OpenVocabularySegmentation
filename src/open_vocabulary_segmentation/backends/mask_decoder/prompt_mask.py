@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
-from ...array_types import BoolArray
+from array_type import BoolArray
+
 from ...object_prompt import MaskLogits
 
 

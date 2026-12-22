@@ -3,13 +3,13 @@ from typing import ClassVar
 
 import numpy as np
 import torch
+from array_type import BoolArray, Float32Array, Float64Array, Int64Array
 from inference_engine import GraphRuntime, TorchRuntime
 from open_vocabulary_detector import ImageSize, Prompt, PromptKind
 from PIL import Image
 from transformers import Sam3LiteTextModel, Sam3Model, Sam3Processor
 from transformers.models.sam3.modeling_sam3 import Sam3ImageSegmentationOutput
 
-from ...array_types import BoolArray, Float32Array, FloatArray, IntArray
 from ...exemplars import BoxExemplars, ImageExemplars
 from ...image import ImageInput, RgbImage
 from ...options import SegmenterBackend
@@ -330,13 +330,13 @@ class Sam3Segmenter(OpenVocabularySegmenter):
             target_sizes=target_sizes,
         )
         for image_index, image_instances, (height, width) in zip(indices, instances, target_sizes, strict=True):
-            confidences: FloatArray = image_instances["scores"].float().cpu().numpy().astype(np.float64)
+            confidences: Float64Array = image_instances["scores"].float().cpu().numpy().astype(np.float64)
             masks: BoolArray = (
                 image_instances["masks"].bool().cpu().numpy().reshape(-1, height, width)
                 if len(confidences)
                 else np.zeros((0, height, width), dtype=np.bool_)
             )
-            query_ids: IntArray = np.full(len(confidences), query_id, dtype=np.int64)
+            query_ids: Int64Array = np.full(len(confidences), query_id, dtype=np.int64)
             prediction.add_instances(image_index, masks, confidences, query_ids)
         if prediction.is_semantic_requested:
             semantics: list[object] = self._processor.post_process_semantic_segmentation(

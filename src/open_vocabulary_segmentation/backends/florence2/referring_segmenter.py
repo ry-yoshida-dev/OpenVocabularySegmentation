@@ -3,11 +3,11 @@ from typing import ClassVar
 
 import numpy as np
 import torch
+from array_type import BoolArray
 from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize, Prompt, PromptKind
 from PIL import Image
 
-from ...array_types import BoolArray
 from ...exemplars import ImageExemplars
 from ...options import SegmenterBackend
 from ...result import SegmentationResult

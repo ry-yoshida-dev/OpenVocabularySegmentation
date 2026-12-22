@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from array_type import BoolArray, Int64Array
 from geometry import Box2DFormat, Boxes2D
 from huggingface_hub import try_to_load_from_cache
 from image_container import BinaryImage
@@ -37,7 +38,6 @@ from open_vocabulary_segmentation import (
     TrackerBackend,
     TrackingSession,
 )
-from open_vocabulary_segmentation.array_types import BoolArray, IntArray
 from open_vocabulary_segmentation.backends.sam3 import Sam3Segmenter
 
 pytestmark = pytest.mark.slow
@@ -89,7 +89,7 @@ def build_moving_frames(frame_count: int) -> list[Image.Image]:
     return frames
 
 
-def assert_box_near(pixel_xyxy: IntArray, expected_xyxy: tuple[int, int, int, int]) -> None:
+def assert_box_near(pixel_xyxy: Int64Array, expected_xyxy: tuple[int, int, int, int]) -> None:
     assert np.abs(pixel_xyxy - np.array(expected_xyxy)).max() <= BOX_TOLERANCE
 
 

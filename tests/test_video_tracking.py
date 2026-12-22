@@ -5,6 +5,7 @@ from typing import ClassVar, cast
 import numpy as np
 import pytest
 import torch
+from array_type import BoolArray
 from image_container import BinaryImage
 from PIL import Image
 from transformers import Sam2VideoConfig
@@ -31,7 +32,6 @@ from open_vocabulary_segmentation import (
     TrackerBackend,
     TrackingSession,
 )
-from open_vocabulary_segmentation.array_types import BoolArray
 from open_vocabulary_segmentation.backends.memory_tracker import MemoryObjectTracker, MemoryTrackerModel
 from open_vocabulary_segmentation.backends.memory_tracker.history_pruner import HistoryPruner
 

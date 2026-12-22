@@ -1,10 +1,9 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import BoolArray, Float32Array, Int64Array
 from image_container import BinaryImage
 from open_vocabulary_detector import ImageSize, Prompt
-
-from ..array_types import BoolArray, Float32Array, IntArray
 
 
 @dataclass(frozen=True, eq=False)
@@ -110,7 +109,7 @@ class SemanticSegmentationResult:
         self._validate_threshold(threshold)
         return BinaryImage(value=self.probability_of(class_name) >= threshold)
 
-    def class_map(self, threshold: float = 0.5) -> IntArray:
+    def class_map(self, threshold: float = 0.5) -> Int64Array:
         """
         Most probable class of every pixel.
 
@@ -126,13 +125,13 @@ class SemanticSegmentationResult:
 
         Returns
         -------
-        IntArray
+        Int64Array
             Class id of each pixel, ``-1`` where no class reaches ``threshold``, shape (H, W).
         """
         self._validate_threshold(threshold)
         if not len(self.class_names):
             return np.full((self.image_size.height, self.image_size.width), -1, dtype=np.int64)
-        best_class_ids: IntArray = self.class_probabilities.argmax(axis=0).astype(np.int64)
+        best_class_ids: Int64Array = self.class_probabilities.argmax(axis=0).astype(np.int64)
         is_assigned: BoolArray = self.class_probabilities.max(axis=0) >= threshold
         return np.where(is_assigned, best_class_ids, -1).astype(np.int64)
 

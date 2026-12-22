@@ -3,6 +3,7 @@ from typing import ClassVar
 
 import numpy as np
 import pytest
+from array_type import BoolArray
 from geometry import Box2DFormat, Boxes2D
 from image_container import ChannelOrder, ImageContainer
 from PIL import Image
@@ -21,7 +22,6 @@ from open_vocabulary_segmentation import (
     SegmenterSettings,
     TextQuery,
 )
-from open_vocabulary_segmentation.array_types import BoolArray
 
 CONFIDENCES: list[float] = [0.7, 0.9, 0.1, 0.6]
 QUERY_IDS: list[int] = [0, 0, 0, 1]

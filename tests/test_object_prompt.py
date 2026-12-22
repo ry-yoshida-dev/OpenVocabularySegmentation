@@ -3,6 +3,7 @@ from typing import cast
 import numpy as np
 import pytest
 import torch
+from array_type import BoolArray, Float32Array
 from geometry import Box2D, Box2DFormat, Points2D
 from image_container import BinaryImage
 
@@ -15,7 +16,6 @@ from open_vocabulary_segmentation import (
     PromptableBackend,
     PromptElement,
 )
-from open_vocabulary_segmentation.array_types import BoolArray, Float32Array
 from open_vocabulary_segmentation.backends.mask_decoder import (
     AppearanceGuidance,
     DecodedMasks,

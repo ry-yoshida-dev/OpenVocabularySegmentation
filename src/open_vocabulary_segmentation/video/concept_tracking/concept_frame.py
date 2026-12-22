@@ -2,9 +2,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import Float64Array, Int64Array
 from open_vocabulary_detector import ImageSize, Prompt
 
-from ...array_types import FloatArray, IntArray
 from ...result import Segmentation, SegmentationResult
 from .tracked_segmentation import TrackedSegmentation
 
@@ -24,9 +24,9 @@ class ConceptFrame:
         Index of the frame in the video.
     instances : SegmentationResult
         Instances on the frame, in ascending track order.
-    track_ids : IntArray
+    track_ids : Int64Array
         Track of each instance, shape (N,).
-    tracker_scores : FloatArray
+    tracker_scores : Float64Array
         Presence score of each instance on this frame, in ``[0, 1]``, shape (N,).
 
     Raises
@@ -38,8 +38,8 @@ class ConceptFrame:
 
     frame_index: int
     instances: SegmentationResult
-    track_ids: IntArray
-    tracker_scores: FloatArray
+    track_ids: Int64Array
+    tracker_scores: Float64Array
 
     def __post_init__(self) -> None:
         if self.frame_index < 0:
@@ -115,7 +115,7 @@ class ConceptFrame:
         Segmentation
             Mask, box, confidence and class of the track's instance.
         """
-        positions: IntArray = np.flatnonzero(self.track_ids == track_id).astype(np.int64)
+        positions: Int64Array = np.flatnonzero(self.track_ids == track_id).astype(np.int64)
         if not len(positions):
             raise KeyError(f"track {track_id} is not on frame {self.frame_index}. tracks: {self.track_ids.tolist()}")
         return next(iter(self.instances.select(positions)))
@@ -147,7 +147,7 @@ class ConceptFrame:
             tracker_scores=self.tracker_scores[is_kept],
         )
 
-    def track_map(self) -> IntArray:
+    def track_map(self) -> Int64Array:
         """
         Label map of track identifiers.
 
@@ -155,11 +155,11 @@ class ConceptFrame:
 
         Returns
         -------
-        IntArray
+        Int64Array
             Track id of each pixel, ``-1`` where no instance lies, shape (H, W).
         """
-        instance_map: IntArray = self.instances.instance_map()
-        lookup: IntArray = np.concatenate([self.track_ids, np.array([-1], dtype=np.int64)])
+        instance_map: Int64Array = self.instances.instance_map()
+        lookup: Int64Array = np.concatenate([self.track_ids, np.array([-1], dtype=np.int64)])
         return lookup[instance_map].astype(np.int64)
 
     def __repr__(self) -> str:

@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 import torch
+from array_type import BoolArray
 from geometry import Box2DFormat, Boxes2D
 
 from open_vocabulary_segmentation import (
@@ -10,7 +11,6 @@ from open_vocabulary_segmentation import (
     Prompt,
     SegmentationResult,
 )
-from open_vocabulary_segmentation.array_types import BoolArray
 from open_vocabulary_segmentation.backends.sam3.exemplar_tensors import ExemplarTensors
 from open_vocabulary_segmentation.backends.sam3.prediction import Sam3Prediction
 

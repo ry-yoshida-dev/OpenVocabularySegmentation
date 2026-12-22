@@ -2,11 +2,11 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 import numpy as np
+from array_type import BoolArray, Float64Array, Int64Array
 from geometry import Box2D, Box2DFormat
 from image_container import BinaryImage
 from open_vocabulary_detector import ImageSize
 
-from ...array_types import BoolArray, FloatArray, IntArray
 from ...result import MaskBounds
 from .tracked_object import TrackedObject
 
@@ -20,15 +20,15 @@ class TrackedFrame:
     ----------
     frame_index : int
         Index of the frame in the video.
-    object_ids : IntArray
+    object_ids : Int64Array
         Identifiers of the tracked objects, shape (N,).
     masks : BoolArray
         Pixels of each object on the frame, shape (N, H, W); empty for occluded objects.
-    presence_scores : FloatArray
+    presence_scores : Float64Array
         Probability that each object is visible, in ``[0, 1]``, shape (N,).
     image_size : ImageSize
         Size of the frame.
-    pixel_xyxy : IntArray
+    pixel_xyxy : Int64Array
         Bounding box of each mask as pixel bounds with exclusive right and bottom edges, all zeros for an empty
         mask, shape (N, 4).
 
@@ -40,11 +40,11 @@ class TrackedFrame:
     """
 
     frame_index: int
-    object_ids: IntArray
+    object_ids: Int64Array
     masks: BoolArray
-    presence_scores: FloatArray
+    presence_scores: Float64Array
     image_size: ImageSize
-    pixel_xyxy: IntArray = field(init=False, repr=False)
+    pixel_xyxy: Int64Array = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.frame_index < 0:
@@ -120,7 +120,7 @@ class TrackedFrame:
         TrackedObject
             Mask and presence of the object on this frame.
         """
-        positions: IntArray = np.flatnonzero(self.object_ids == object_id).astype(np.int64)
+        positions: Int64Array = np.flatnonzero(self.object_ids == object_id).astype(np.int64)
         if not len(positions):
             raise KeyError(f"object {object_id} is not tracked. tracked: {self.object_ids.tolist()}")
         return self._object_at(int(positions[0]))
@@ -159,7 +159,7 @@ class TrackedFrame:
         """
         return BinaryImage(value=self.masks.any(axis=0))
 
-    def object_map(self) -> IntArray:
+    def object_map(self) -> Int64Array:
         """
         Label map of object identifiers.
 
@@ -167,10 +167,10 @@ class TrackedFrame:
 
         Returns
         -------
-        IntArray
+        Int64Array
             Object id of each pixel, ``-1`` where no object lies, shape (H, W).
         """
-        object_map: IntArray = np.full((self.image_size.height, self.image_size.width), -1, dtype=np.int64)
+        object_map: Int64Array = np.full((self.image_size.height, self.image_size.width), -1, dtype=np.int64)
         for index in range(len(self)):
             object_map[self.masks[index]] = int(self.object_ids[index])
         return object_map

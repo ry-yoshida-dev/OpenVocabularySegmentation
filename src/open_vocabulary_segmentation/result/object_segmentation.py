@@ -1,10 +1,10 @@
 from dataclasses import dataclass
 
+from array_type import BoolArray, Float64Array
 from geometry import Box2D, Points2D
 from image_container import BinaryImage
 from open_vocabulary_detector import ImageSize
 
-from ..array_types import BoolArray, FloatArray
 from ..object_prompt import MaskLogits, ObjectPrompt
 from .mask_contour import MaskContour
 
@@ -91,13 +91,13 @@ class ObjectSegmentation:
         """
         return BinaryImage(value=self.mask.copy())
 
-    def to_polygons(self) -> list[FloatArray]:
+    def to_polygons(self) -> list[Float64Array]:
         """
         Outer boundary of every connected region of the mask.
 
         Returns
         -------
-        list[FloatArray]
+        list[Float64Array]
             Polygon vertices as ``(x, y)`` pixel coordinates, shape (P, 2) each; holes are not traced.
         """
         return MaskContour.polygons(self.mask)

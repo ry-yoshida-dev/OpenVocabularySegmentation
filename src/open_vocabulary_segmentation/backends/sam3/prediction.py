@@ -2,9 +2,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import BoolArray, Float32Array, Float64Array, Int64Array
 from open_vocabulary_detector import ImageSize, Prompt
 
-from ...array_types import BoolArray, Float32Array, FloatArray, IntArray
 from ...result import SegmentationResult, SemanticSegmentationResult
 
 
@@ -23,9 +23,9 @@ class Sam3Prediction:
         Whether semantic probabilities are collected.
     instance_masks : tuple[list[BoolArray], ...]
         Instance masks of each image, one array per query run.
-    instance_confidences : tuple[list[FloatArray], ...]
+    instance_confidences : tuple[list[Float64Array], ...]
         Instance confidences of each image, one array per query run.
-    instance_query_ids : tuple[list[IntArray], ...]
+    instance_query_ids : tuple[list[Int64Array], ...]
         Matched query of each instance of each image, one array per query run.
     class_probabilities : tuple[Float32Array, ...]
         Per-class probability maps of each image, shape (C, H, W); empty arrays when semantics are not requested.
@@ -35,8 +35,8 @@ class Sam3Prediction:
     image_sizes: tuple[ImageSize, ...]
     is_semantic_requested: bool
     instance_masks: tuple[list[BoolArray], ...]
-    instance_confidences: tuple[list[FloatArray], ...]
-    instance_query_ids: tuple[list[IntArray], ...]
+    instance_confidences: tuple[list[Float64Array], ...]
+    instance_query_ids: tuple[list[Int64Array], ...]
     class_probabilities: tuple[Float32Array, ...]
 
     @classmethod
@@ -72,7 +72,9 @@ class Sam3Prediction:
             ),
         )
 
-    def add_instances(self, image_index: int, masks: BoolArray, confidences: FloatArray, query_ids: IntArray) -> None:
+    def add_instances(
+        self, image_index: int, masks: BoolArray, confidences: Float64Array, query_ids: Int64Array
+    ) -> None:
         """
         Record the instances one query run found in one image.
 
@@ -82,9 +84,9 @@ class Sam3Prediction:
             Index of the image in the mini-batch.
         masks : BoolArray
             Instance masks, shape (N, H, W).
-        confidences : FloatArray
+        confidences : Float64Array
             Instance confidences, shape (N,).
-        query_ids : IntArray
+        query_ids : Int64Array
             Matched query of each instance, shape (N,).
         """
         self.instance_masks[image_index].append(masks)

@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from array_type import BoolArray
 from PIL import Image
 from stub_promptable import StubPromptableSegmenter, build_promptable_settings, patch_checkpoint
 
@@ -11,7 +12,6 @@ from open_vocabulary_segmentation import (
     MaskGeneratorSettings,
     PromptableBackend,
 )
-from open_vocabulary_segmentation.array_types import BoolArray
 from open_vocabulary_segmentation.generation import CropBox, RegionCleaner, RegionKind
 
 IMAGE_SIZE: ImageSize = ImageSize(width=64, height=48)

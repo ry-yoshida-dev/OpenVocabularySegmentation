@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-from ..array_types import BoolArray, FloatArray, IntArray
+from array_type import BoolArray, Float64Array, Int64Array
 
 
 @dataclass
@@ -16,25 +16,25 @@ class CropCandidates:
         Predicted IoU of each mask.
     stability_scores : list[float]
         Stability score of each mask.
-    point_xy : list[FloatArray]
+    point_xy : list[Float64Array]
         Prompting grid point of each mask in image pixels, shape (2,) each.
-    pixel_xyxy : list[IntArray]
+    pixel_xyxy : list[Int64Array]
         Bounding box of each mask in crop pixels, shape (4,) each.
     """
 
     masks: list[BoolArray] = field(default_factory=list)
     scores: list[float] = field(default_factory=list)
     stability_scores: list[float] = field(default_factory=list)
-    point_xy: list[FloatArray] = field(default_factory=list)
-    pixel_xyxy: list[IntArray] = field(default_factory=list)
+    point_xy: list[Float64Array] = field(default_factory=list)
+    pixel_xyxy: list[Int64Array] = field(default_factory=list)
 
-    def select(self, indices: IntArray) -> "CropCandidates":
+    def select(self, indices: Int64Array) -> "CropCandidates":
         """
         Keep a subset of candidates.
 
         Parameters
         ----------
-        indices : IntArray
+        indices : Int64Array
             Kept indices, in the order to keep.
 
         Returns

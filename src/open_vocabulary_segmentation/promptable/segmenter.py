@@ -3,11 +3,11 @@ from collections.abc import Iterator, Sequence
 from typing import ClassVar
 
 import numpy as np
+from array_type import BoolArray
 from image_container import BinaryImage
 from open_vocabulary_detector import ImageSize
 from PIL import Image
 
-from ..array_types import BoolArray
 from ..image import ImageInput, RgbImage
 from ..object_prompt import MaskLogits, ObjectAppearance, ObjectPrompt
 from ..options import MaskOutput, PromptableBackend, PromptElement

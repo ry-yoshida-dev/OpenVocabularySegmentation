@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 import numpy as np
+from array_type import BoolArray, Float64Array, Int64Array
 from geometry import Box2D, Box2DFormat
 from open_vocabulary_detector import (
     DetectionResult,
@@ -13,7 +14,6 @@ from open_vocabulary_detector import (
 )
 from PIL import Image
 
-from ...array_types import BoolArray, FloatArray, IntArray
 from ...exemplars import ImageExemplars
 from ...object_prompt import ObjectPrompt
 from ...options import MaskOutput, SegmenterBackend
@@ -144,14 +144,14 @@ class BoxPromptedSegmenter(OpenVocabularySegmenter):
             )
         return results
 
-    def _mask_boxes(self, encoding: EncodedImage, xyxy: FloatArray) -> BoolArray:
+    def _mask_boxes(self, encoding: EncodedImage, xyxy: Float64Array) -> BoolArray:
         image_size: ImageSize = encoding.image_size
-        clipped: FloatArray = np.clip(
+        clipped: Float64Array = np.clip(
             xyxy, 0.0, np.array([image_size.width, image_size.height, image_size.width, image_size.height])
         )
         is_valid: BoolArray = (clipped[:, 2] > clipped[:, 0]) & (clipped[:, 3] > clipped[:, 1])
         masks: BoolArray = np.zeros((len(clipped), image_size.height, image_size.width), dtype=np.bool_)
-        valid_indices: IntArray = np.flatnonzero(is_valid).astype(np.int64)
+        valid_indices: Int64Array = np.flatnonzero(is_valid).astype(np.int64)
         if not len(valid_indices):
             return masks
         prompts: list[ObjectPrompt] = [

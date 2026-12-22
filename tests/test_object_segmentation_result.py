@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from array_type import BoolArray, Float32Array
 from geometry import Points2D
 
 from open_vocabulary_segmentation import (
@@ -12,7 +13,6 @@ from open_vocabulary_segmentation import (
     PromptableBackend,
     SemanticSegmentationResult,
 )
-from open_vocabulary_segmentation.array_types import BoolArray, Float32Array
 from open_vocabulary_segmentation.result import MaskBounds, MaskSuppression
 
 IMAGE_SIZE: ImageSize = ImageSize(width=20, height=10)

@@ -2,11 +2,11 @@ from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
 
 import numpy as np
+from array_type import BoolArray, Float64Array, Int64Array
 from geometry import Box2D, Box2DFormat, Boxes2D
 from image_container import BinaryImage
 from open_vocabulary_detector import ImageSize, Prompt, PromptQuery
 
-from ..array_types import BoolArray, FloatArray, IntArray
 from .mask_bounds import MaskBounds
 from .mask_suppression import MaskSuppression
 from .segmentation import Segmentation
@@ -25,15 +25,15 @@ class SegmentationResult:
     ----------
     masks : BoolArray
         Pixels of each instance in the source image, shape (N, H, W).
-    confidences : FloatArray
+    confidences : Float64Array
         Confidence of each instance in ``[0, 1]``, shape (N,).
-    query_ids : IntArray
+    query_ids : Int64Array
         Matched query of each instance, indexing ``prompt.queries``, shape (N,).
     prompt : Prompt
         Prompt whose queries were segmented.
     image_size : ImageSize
         Size of the image the masks cover.
-    pixel_xyxy : IntArray
+    pixel_xyxy : Int64Array
         Bounding box of each mask as pixel bounds with exclusive right and bottom edges, shape (N, 4).
 
     Raises
@@ -44,11 +44,11 @@ class SegmentationResult:
     """
 
     masks: BoolArray
-    confidences: FloatArray
-    query_ids: IntArray
+    confidences: Float64Array
+    query_ids: Int64Array
     prompt: Prompt
     image_size: ImageSize
-    pixel_xyxy: IntArray = field(init=False, repr=False)
+    pixel_xyxy: Int64Array = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         expected_shape: tuple[int, int] = (self.image_size.height, self.image_size.width)
@@ -74,8 +74,8 @@ class SegmentationResult:
     def from_masks(
         cls,
         masks: BoolArray,
-        confidences: FloatArray,
-        query_ids: IntArray,
+        confidences: Float64Array,
+        query_ids: Int64Array,
         prompt: Prompt,
         image_size: ImageSize,
     ) -> "SegmentationResult":
@@ -86,9 +86,9 @@ class SegmentationResult:
         ----------
         masks : BoolArray
             Pixels of each instance in the source image, shape (N, H, W).
-        confidences : FloatArray
+        confidences : Float64Array
             Confidence of each instance in ``[0, 1]``, shape (N,).
-        query_ids : IntArray
+        query_ids : Int64Array
             Matched query of each instance, indexing ``prompt.queries``, shape (N,).
         prompt : Prompt
             Prompt whose queries were segmented.
@@ -148,25 +148,25 @@ class SegmentationResult:
         return Boxes2D.register(value=self.xyxy, box2d_format=Box2DFormat.XYXY)
 
     @property
-    def xyxy(self) -> FloatArray:
+    def xyxy(self) -> Float64Array:
         """
         Bounding boxes as a plain array.
 
         Returns
         -------
-        FloatArray
+        Float64Array
             Absolute XYXY pixel boxes enclosing every pixel of each mask, shape (N, 4).
         """
         return self.pixel_xyxy.astype(np.float64)
 
     @property
-    def areas(self) -> IntArray:
+    def areas(self) -> Int64Array:
         """
         Pixel count of every mask.
 
         Returns
         -------
-        IntArray
+        Int64Array
             Number of ``True`` pixels of each mask, shape (N,).
         """
         return self.masks.sum(axis=(1, 2)).astype(np.int64)
@@ -184,13 +184,13 @@ class SegmentationResult:
         return self.prompt.class_names
 
     @property
-    def class_ids(self) -> IntArray:
+    def class_ids(self) -> Int64Array:
         """
         Output class of each instance, i.e. the class of its matched query.
 
         Returns
         -------
-        IntArray
+        Int64Array
             Indices into ``class_names``, shape (N,).
         """
         return self.prompt.class_ids_of(self.query_ids)
@@ -199,7 +199,7 @@ class SegmentationResult:
         return int(self.masks.shape[0])
 
     def __iter__(self) -> Iterator[Segmentation]:
-        xyxy: FloatArray = self.xyxy
+        xyxy: Float64Array = self.xyxy
         for index in range(len(self)):
             query_id: int = int(self.query_ids[index])
             class_id: int = self.prompt.query_class_ids[query_id]
@@ -212,13 +212,13 @@ class SegmentationResult:
                 matched_query=self.prompt.queries[query_id],
             )
 
-    def select(self, indices: BoolArray | IntArray) -> "SegmentationResult":
+    def select(self, indices: BoolArray | Int64Array) -> "SegmentationResult":
         """
         Keep a subset of instances.
 
         Parameters
         ----------
-        indices : BoolArray | IntArray
+        indices : BoolArray | Int64Array
             Boolean mask of shape (N,) or integer indices.
 
         Returns
@@ -259,7 +259,7 @@ class SegmentationResult:
         SegmentationResult
             Sorted instances.
         """
-        order: IntArray = np.argsort(-self.confidences, kind="stable").astype(np.int64)
+        order: Int64Array = np.argsort(-self.confidences, kind="stable").astype(np.int64)
         return self.select(order)
 
     def top_k(self, count: int) -> "SegmentationResult":
@@ -376,7 +376,7 @@ class SegmentationResult:
             raise ValueError(f"minimum_area must not be negative. got {minimum_area}")
         if maximum_area is not None and maximum_area < minimum_area:
             raise ValueError(f"maximum_area must be at least minimum_area. got {maximum_area} < {minimum_area}")
-        areas: IntArray = self.areas
+        areas: Int64Array = self.areas
         is_kept: BoolArray = areas >= minimum_area
         if maximum_area is not None:
             is_kept &= areas <= maximum_area
@@ -408,7 +408,7 @@ class SegmentationResult:
             raise ValueError(f"iou_threshold must be in [0, 1]. got {iou_threshold}")
         if not len(self):
             return self
-        kept_indices: IntArray = MaskSuppression.kept_indices(
+        kept_indices: Int64Array = MaskSuppression.kept_indices(
             self.masks,
             self.pixel_xyxy,
             self.confidences,
@@ -417,7 +417,7 @@ class SegmentationResult:
         )
         return self.select(kept_indices)
 
-    def class_map(self) -> IntArray:
+    def class_map(self) -> Int64Array:
         """
         Semantic segmentation map: the class of every pixel.
 
@@ -425,16 +425,16 @@ class SegmentationResult:
 
         Returns
         -------
-        IntArray
+        Int64Array
             Class id of each pixel, ``-1`` where no instance lies, shape (H, W).
         """
-        class_map: IntArray = np.full((self.image_size.height, self.image_size.width), -1, dtype=np.int64)
-        class_ids: IntArray = self.class_ids
+        class_map: Int64Array = np.full((self.image_size.height, self.image_size.width), -1, dtype=np.int64)
+        class_ids: Int64Array = self.class_ids
         for index in np.argsort(self.confidences, kind="stable").tolist():
             class_map[self.masks[index]] = class_ids[index]
         return class_map
 
-    def instance_map(self) -> IntArray:
+    def instance_map(self) -> Int64Array:
         """
         Instance label map: the instance covering every pixel.
 
@@ -442,10 +442,10 @@ class SegmentationResult:
 
         Returns
         -------
-        IntArray
+        Int64Array
             Index of the instance in this result for each pixel, ``-1`` where no instance lies, shape (H, W).
         """
-        instance_map: IntArray = np.full((self.image_size.height, self.image_size.width), -1, dtype=np.int64)
+        instance_map: Int64Array = np.full((self.image_size.height, self.image_size.width), -1, dtype=np.int64)
         for index in np.argsort(self.confidences, kind="stable").tolist():
             instance_map[self.masks[index]] = index
         return instance_map
@@ -504,7 +504,7 @@ class SegmentationResult:
         dict[str, int]
             Instance count keyed by class name, in class-id order, zero for classes without instances.
         """
-        counts: IntArray = np.bincount(self.class_ids, minlength=len(self.class_names)).astype(np.int64)
+        counts: Int64Array = np.bincount(self.class_ids, minlength=len(self.class_names)).astype(np.int64)
         return dict(zip(self.class_names, counts.tolist(), strict=True))
 
     def class_id_of(self, class_name: str) -> int:

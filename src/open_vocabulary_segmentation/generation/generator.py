@@ -2,11 +2,11 @@ from collections.abc import Sequence
 
 import numpy as np
 import torch
+from array_type import BoolArray, Float64Array, Int64Array
 from open_vocabulary_detector import ImageSize
 from PIL import Image
 from torchvision.ops import batched_nms
 
-from ..array_types import BoolArray, FloatArray, IntArray
 from ..image import ImageInput, RgbImage
 from ..object_prompt import ObjectPrompt
 from ..options import PromptElement
@@ -79,10 +79,10 @@ class AutomaticMaskGenerator:
         crop_candidates: list[tuple[CropBox, CropCandidates]] = [
             (crop, self._segment_crop(rgb_image, crop, image_size)) for crop in crops
         ]
-        image_xyxy: list[IntArray] = []
+        image_xyxy: list[Int64Array] = []
         crop_preferences: list[float] = []
         for crop, candidates in crop_candidates:
-            offset_xyxy: IntArray = np.array([crop.x_min, crop.y_min, crop.x_min, crop.y_min], dtype=np.int64)
+            offset_xyxy: Int64Array = np.array([crop.x_min, crop.y_min, crop.x_min, crop.y_min], dtype=np.int64)
             image_xyxy.extend(xyxy + offset_xyxy for xyxy in candidates.pixel_xyxy)
             crop_preferences.extend(1.0 / crop.area for _ in candidates.masks)
         kept_positions: set[int] = set(range(len(image_xyxy)))
@@ -97,8 +97,8 @@ class AutomaticMaskGenerator:
         masks: list[BoolArray] = []
         scores: list[float] = []
         stability_scores: list[float] = []
-        point_xy: list[FloatArray] = []
-        crop_xyxy: list[IntArray] = []
+        point_xy: list[Float64Array] = []
+        crop_xyxy: list[Int64Array] = []
         position: int = 0
         for crop, candidates in crop_candidates:
             for mask, score, stability_score, point in zip(
@@ -144,16 +144,16 @@ class AutomaticMaskGenerator:
     def _segment_crop(self, image: Image.Image, crop: CropBox, image_size: ImageSize) -> CropCandidates:
         crop_image: Image.Image = image.crop((crop.x_min, crop.y_min, crop.x_max, crop.y_max))
         encoding: EncodedImage = self.segmenter.encode(crop_image)
-        grid: FloatArray = crop.point_grid(self.options.points_per_side_of(crop.layer_index))
-        offset_xy: FloatArray = np.array([crop.x_min, crop.y_min], dtype=np.float64)
+        grid: Float64Array = crop.point_grid(self.options.points_per_side_of(crop.layer_index))
+        offset_xy: Float64Array = np.array([crop.x_min, crop.y_min], dtype=np.float64)
         candidates: CropCandidates = CropCandidates()
         for start in range(0, len(grid), self.options.points_per_batch):
-            batch: FloatArray = grid[start : start + self.options.points_per_batch]
+            batch: Float64Array = grid[start : start + self.options.points_per_batch]
             prompts: list[ObjectPrompt] = [
                 ObjectPrompt.from_coordinates(positive_points=[(float(x), float(y))]) for x, y in batch
             ]
             result: ObjectSegmentationResult = self.segmenter.segment(encoding, prompts, self.options.mask_output)
-            image_xyxy: IntArray = result.pixel_xyxy + np.tile(offset_xy.astype(np.int64), 2)
+            image_xyxy: Int64Array = result.pixel_xyxy + np.tile(offset_xy.astype(np.int64), 2)
             is_kept: BoolArray = (
                 (result.scores >= self.options.predicted_iou_threshold)
                 & (result.stability_scores >= self.options.stability_score_threshold)
@@ -168,7 +168,7 @@ class AutomaticMaskGenerator:
                 candidates.pixel_xyxy.append(result.pixel_xyxy[index])
         if not candidates.masks:
             return candidates
-        kept_indices: IntArray = self._box_nms(
+        kept_indices: Int64Array = self._box_nms(
             np.stack(candidates.pixel_xyxy),
             np.array(candidates.scores, dtype=np.float64),
             self.options.box_nms_threshold,
@@ -193,13 +193,13 @@ class AutomaticMaskGenerator:
             crop_xyxy=result.crop_xyxy[is_filled],
             image_size=result.image_size,
         )
-        preference: FloatArray = np.array(is_unchanged, dtype=np.float64)[is_filled]
+        preference: Float64Array = np.array(is_unchanged, dtype=np.float64)[is_filled]
         return cleaned_result.select(
             self._box_nms(MaskBounds.pixel_xyxy(cleaned_result.masks), preference, self.options.box_nms_threshold)
         )
 
     @staticmethod
-    def _box_nms(pixel_xyxy: IntArray, scores: FloatArray, iou_threshold: float) -> IntArray:
+    def _box_nms(pixel_xyxy: Int64Array, scores: Float64Array, iou_threshold: float) -> Int64Array:
         kept: torch.Tensor = batched_nms(
             torch.from_numpy(pixel_xyxy.astype(np.float32)).reshape(-1, 4),
             torch.from_numpy(scores.astype(np.float32)),

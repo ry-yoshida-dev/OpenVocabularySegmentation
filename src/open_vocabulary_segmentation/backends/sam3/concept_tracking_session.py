@@ -3,6 +3,7 @@ from typing import ClassVar, cast
 
 import numpy as np
 import torch
+from array_type import BoolArray, Float64Array, Int64Array
 from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize
 from PIL import Image
@@ -12,7 +13,6 @@ from transformers.models.sam3_video.modeling_sam3_video import (
     Sam3VideoSegmentationOutput,
 )
 
-from ...array_types import BoolArray, FloatArray, IntArray
 from ...result import SegmentationResult
 from ...video.concept_tracking import ConceptFrame, ConceptTrackerSettings, ConceptTrackingSession
 from ..memory_tracker.history_pruner import HistoryPruner
@@ -190,13 +190,13 @@ class Sam3ConceptTrackingSession(ConceptTrackingSession):
                 self._inference_session, output, original_sizes=[[image_size.height, image_size.width]]
             ),
         )
-        object_ids: IntArray = self._tensor_of(processed, self.OBJECT_IDS_KEY).cpu().numpy().astype(np.int64)
+        object_ids: Int64Array = self._tensor_of(processed, self.OBJECT_IDS_KEY).cpu().numpy().astype(np.int64)
         if not len(object_ids):
             return ConceptFrame.empty(frame_index, self._prompt, image_size)
-        scores: FloatArray = self._tensor_of(processed, self.SCORES_KEY).float().cpu().numpy().astype(np.float64)
+        scores: Float64Array = self._tensor_of(processed, self.SCORES_KEY).float().cpu().numpy().astype(np.float64)
         masks: BoolArray = self._tensor_of(processed, self.MASKS_KEY).bool().cpu().numpy()
-        query_ids: IntArray = self._query_ids_of(processed, object_ids)
-        tracker_scores: FloatArray = self._tracker_scores_of(output, object_ids, scores)
+        query_ids: Int64Array = self._query_ids_of(processed, object_ids)
+        tracker_scores: Float64Array = self._tracker_scores_of(output, object_ids, scores)
         is_visible: BoolArray = masks.any(axis=(1, 2))
         for track_id in object_ids[is_visible].tolist():
             self._last_seen_frame_by_track[int(track_id)] = frame_index
@@ -218,7 +218,7 @@ class Sam3ConceptTrackingSession(ConceptTrackingSession):
             tracker_scores=tracker_scores[is_kept],
         )
 
-    def _query_ids_of(self, processed: Mapping[str, object], object_ids: IntArray) -> IntArray:
+    def _query_ids_of(self, processed: Mapping[str, object], object_ids: Int64Array) -> Int64Array:
         raw_mapping: object = processed[self.PROMPT_TO_OBJECT_IDS_KEY]
         if not isinstance(raw_mapping, dict):
             raise TypeError(f"unexpected prompt mapping: {type(raw_mapping)}")
@@ -231,10 +231,10 @@ class Sam3ConceptTrackingSession(ConceptTrackingSession):
 
     @staticmethod
     def _tracker_scores_of(
-        output: Sam3VideoSegmentationOutput, object_ids: IntArray, detection_scores: FloatArray
-    ) -> FloatArray:
+        output: Sam3VideoSegmentationOutput, object_ids: Int64Array, detection_scores: Float64Array
+    ) -> Float64Array:
         tracker_score_by_object: dict[int, float] = output.obj_id_to_tracker_score or {}
-        tracker_scores: FloatArray = np.array(
+        tracker_scores: Float64Array = np.array(
             [
                 tracker_score_by_object.get(int(object_id), float(detection_score))
                 for object_id, detection_score in zip(object_ids.tolist(), detection_scores.tolist(), strict=True)

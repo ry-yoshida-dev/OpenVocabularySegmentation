@@ -1,10 +1,9 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import BoolArray, Float64Array
 from geometry import Box2DFormat, Boxes2D
 from open_vocabulary_detector import ImageSize
-
-from ..array_types import BoolArray, FloatArray
 
 
 @dataclass(frozen=True, eq=False)
@@ -44,7 +43,7 @@ class BoxExemplars:
         for name, boxes in (("positive_boxes", self.positive_boxes), ("negative_boxes", self.negative_boxes)):
             if boxes is None:
                 continue
-            xyxy: FloatArray = self._xyxy_of(boxes)
+            xyxy: Float64Array = self._xyxy_of(boxes)
             if not len(xyxy):
                 raise ValueError(f"{name} must hold at least one box; pass None for no box.")
             if not bool(np.isfinite(xyxy).all()):
@@ -53,13 +52,13 @@ class BoxExemplars:
                 raise ValueError(f"{name} must have a positive width and height. got xyxy {xyxy.tolist()}")
 
     @property
-    def xyxy(self) -> FloatArray:
+    def xyxy(self) -> Float64Array:
         """
         Every box, positive ones first.
 
         Returns
         -------
-        FloatArray
+        Float64Array
             Absolute XYXY pixel boxes, shape (N, 4).
         """
         return np.concatenate(
@@ -94,10 +93,10 @@ class BoxExemplars:
         ValueError
             If a box lies outside the image.
         """
-        bounds: FloatArray = np.array(
+        bounds: Float64Array = np.array(
             [image_size.width, image_size.height, image_size.width, image_size.height], dtype=np.float64
         )
-        xyxy: FloatArray = self.xyxy
+        xyxy: Float64Array = self.xyxy
         if bool(((xyxy < 0.0) | (xyxy > bounds)).any()):
             raise ValueError(
                 f"exemplar boxes must lie inside the {image_size.width}x{image_size.height} image. "
@@ -105,6 +104,6 @@ class BoxExemplars:
             )
 
     @staticmethod
-    def _xyxy_of(boxes: Boxes2D) -> FloatArray:
-        converted: FloatArray = np.asarray(boxes.to_format(Box2DFormat.XYXY), dtype=np.float64)
+    def _xyxy_of(boxes: Boxes2D) -> Float64Array:
+        converted: Float64Array = np.asarray(boxes.to_format(Box2DFormat.XYXY), dtype=np.float64)
         return converted.reshape(-1, 4)

@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from array_type import BoolArray
 from geometry import Points2D
 from image_container import BinaryImage
 from inference_engine import Array
@@ -24,7 +25,6 @@ from open_vocabulary_segmentation import (
     PromptableBackend,
     PromptElement,
 )
-from open_vocabulary_segmentation.array_types import BoolArray
 
 IMAGE_SIZE: ImageSize = ImageSize(width=32, height=32)
 

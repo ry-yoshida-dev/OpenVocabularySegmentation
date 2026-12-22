@@ -1,12 +1,12 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import BoolArray, Float64Array
 from geometry import Box2D
 from image_container import ArrayImageContainer, BinaryImage, ChannelOrder, ImageContainerType
 from image_container.types import UInt8Image
 from open_vocabulary_detector import ImageSize, PromptQuery
 
-from ..array_types import BoolArray, FloatArray
 from .mask_contour import MaskContour
 from .source_image import SourceImage
 
@@ -142,13 +142,13 @@ class Segmentation:
         cutout[~self.mask[crop_slice]] = background_value
         return ArrayImageContainer(value=cutout, channel_order=ChannelOrder.RGB)
 
-    def to_polygons(self) -> list[FloatArray]:
+    def to_polygons(self) -> list[Float64Array]:
         """
         Outer boundary of every connected region of the mask, e.g. for COCO-style polygon export.
 
         Returns
         -------
-        list[FloatArray]
+        list[Float64Array]
             Polygon vertices as ``(x, y)`` pixel coordinates, shape (P, 2) each; holes are not traced.
         """
         return MaskContour.polygons(self.mask)

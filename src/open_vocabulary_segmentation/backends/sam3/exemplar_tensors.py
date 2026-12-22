@@ -4,9 +4,9 @@ from typing import ClassVar
 
 import numpy as np
 import torch
+from array_type import Float64Array, Int64Array
 from open_vocabulary_detector import ImageSize
 
-from ...array_types import FloatArray, IntArray
 from ...exemplars import BoxExemplars
 
 
@@ -58,14 +58,14 @@ class ExemplarTensors:
         if not exemplars or len(exemplars) != len(image_sizes):
             raise ValueError(f"expected exemplars for {len(image_sizes)} images. got {len(exemplars)}")
         box_count: int = max(len(entry.xyxy) for entry in exemplars)
-        boxes: FloatArray = np.zeros((len(exemplars), box_count, 4), dtype=np.float64)
-        labels: IntArray = np.full((len(exemplars), box_count), cls.PADDING_LABEL, dtype=np.int64)
+        boxes: Float64Array = np.zeros((len(exemplars), box_count, 4), dtype=np.float64)
+        labels: Int64Array = np.full((len(exemplars), box_count), cls.PADDING_LABEL, dtype=np.int64)
         for index, (entry, image_size) in enumerate(zip(exemplars, image_sizes, strict=True)):
-            normalized: FloatArray = entry.xyxy / np.array(
+            normalized: Float64Array = entry.xyxy / np.array(
                 [image_size.width, image_size.height, image_size.width, image_size.height], dtype=np.float64
             )
-            centers: FloatArray = (normalized[:, :2] + normalized[:, 2:]) / 2.0
-            extents: FloatArray = normalized[:, 2:] - normalized[:, :2]
+            centers: Float64Array = (normalized[:, :2] + normalized[:, 2:]) / 2.0
+            extents: Float64Array = normalized[:, 2:] - normalized[:, :2]
             boxes[index, : len(normalized)] = np.concatenate([centers, extents], axis=1)
             labels[index, : len(normalized)] = np.where(entry.is_positive, cls.POSITIVE_LABEL, cls.NEGATIVE_LABEL)
         return cls(boxes=torch.from_numpy(boxes.astype(np.float32)), labels=torch.from_numpy(labels))

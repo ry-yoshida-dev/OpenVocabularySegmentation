@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
+from array_type import BoolArray, Float64Array
 from geometry import Box2D
 from image_container import BinaryImage
 
-from ...array_types import BoolArray, FloatArray
 from ...result import MaskContour
 
 
@@ -69,13 +69,13 @@ class TrackedObject:
         """
         return BinaryImage(value=self.mask.copy())
 
-    def to_polygons(self) -> list[FloatArray]:
+    def to_polygons(self) -> list[Float64Array]:
         """
         Outer boundary of every connected region of the mask.
 
         Returns
         -------
-        list[FloatArray]
+        list[Float64Array]
             Polygon vertices as ``(x, y)`` pixel coordinates, shape (P, 2) each; holes are not traced.
         """
         return MaskContour.polygons(self.mask)

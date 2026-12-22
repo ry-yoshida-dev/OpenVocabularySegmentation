@@ -1,6 +1,5 @@
 import numpy as np
-
-from ..array_types import BoolArray, FloatArray, IntArray
+from array_type import BoolArray, Float64Array, Int64Array
 
 
 class MaskOverlap:
@@ -13,7 +12,7 @@ class MaskOverlap:
     """
 
     @staticmethod
-    def pairwise_iou(masks: BoolArray, pixel_xyxy: IntArray) -> FloatArray:
+    def pairwise_iou(masks: BoolArray, pixel_xyxy: Int64Array) -> Float64Array:
         """
         Intersection over union of every pair of masks.
 
@@ -21,7 +20,7 @@ class MaskOverlap:
         ----------
         masks : BoolArray
             Binary masks, shape (N, H, W).
-        pixel_xyxy : IntArray
+        pixel_xyxy : Int64Array
             Bounding box of each mask as pixel bounds with exclusive right and bottom edges, shape (N, 4).
 
         Raises
@@ -31,7 +30,7 @@ class MaskOverlap:
 
         Returns
         -------
-        FloatArray
+        Float64Array
             Symmetric IoU matrix with ones on the diagonal for non-empty masks, shape (N, N).
         """
         if masks.ndim != 3:
@@ -39,8 +38,8 @@ class MaskOverlap:
         mask_count: int = int(masks.shape[0])
         if pixel_xyxy.shape != (mask_count, 4):
             raise ValueError(f"pixel_xyxy must have shape ({mask_count}, 4). got {pixel_xyxy.shape}")
-        areas: IntArray = masks.sum(axis=(1, 2)).astype(np.int64)
-        overlaps: FloatArray = np.zeros((mask_count, mask_count), dtype=np.float64)
+        areas: Int64Array = masks.sum(axis=(1, 2)).astype(np.int64)
+        overlaps: Float64Array = np.zeros((mask_count, mask_count), dtype=np.float64)
         for first in range(mask_count):
             if areas[first] > 0:
                 overlaps[first, first] = 1.0

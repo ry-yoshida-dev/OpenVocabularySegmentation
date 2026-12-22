@@ -3,10 +3,9 @@ from typing import ClassVar
 
 import numpy as np
 import torch
+from array_type import BoolArray, Float32Array, Float64Array
 from open_vocabulary_detector import ImageSize
 from torch.nn import functional
-
-from ..array_types import BoolArray, Float32Array, FloatArray
 
 
 @dataclass(frozen=True)
@@ -47,13 +46,13 @@ class ModelFrame:
             )
 
     @property
-    def scale_xy(self) -> FloatArray:
+    def scale_xy(self) -> Float64Array:
         """
         Factors mapping image pixels to model input pixels.
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(scale_x, scale_y)``, shape (2,).
         """
         return np.array(
@@ -64,34 +63,34 @@ class ModelFrame:
             dtype=np.float64,
         )
 
-    def to_model_xy(self, point_xy: FloatArray) -> FloatArray:
+    def to_model_xy(self, point_xy: Float64Array) -> Float64Array:
         """
         Map points from image pixels to model input pixels.
 
         Parameters
         ----------
-        point_xy : FloatArray
+        point_xy : Float64Array
             ``(x, y)`` image pixels, shape (..., 2).
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` model input pixels, same shape.
         """
         return point_xy * self.scale_xy
 
-    def to_model_xyxy(self, xyxy: FloatArray) -> FloatArray:
+    def to_model_xyxy(self, xyxy: Float64Array) -> Float64Array:
         """
         Map XYXY boxes from image pixels to model input pixels.
 
         Parameters
         ----------
-        xyxy : FloatArray
+        xyxy : Float64Array
             Boxes in image pixels, shape (..., 4).
 
         Returns
         -------
-        FloatArray
+        Float64Array
             Boxes in model input pixels, same shape.
         """
         return xyxy * np.tile(self.scale_xy, 2)

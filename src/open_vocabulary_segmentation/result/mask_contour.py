@@ -2,8 +2,7 @@ from typing import ClassVar
 
 import cv2
 import numpy as np
-
-from ..array_types import BoolArray, FloatArray
+from array_type import BoolArray, Float64Array
 
 
 class MaskContour:
@@ -14,7 +13,7 @@ class MaskContour:
     MIN_POINT_COUNT: ClassVar[int] = 3
 
     @classmethod
-    def polygons(cls, mask: BoolArray) -> list[FloatArray]:
+    def polygons(cls, mask: BoolArray) -> list[Float64Array]:
         """
         Outer boundary of every connected region of a mask.
 
@@ -33,7 +32,7 @@ class MaskContour:
 
         Returns
         -------
-        list[FloatArray]
+        list[Float64Array]
             Polygon vertices as ``(x, y)`` pixel coordinates, shape (P, 2) each.
         """
         if mask.ndim != 2:

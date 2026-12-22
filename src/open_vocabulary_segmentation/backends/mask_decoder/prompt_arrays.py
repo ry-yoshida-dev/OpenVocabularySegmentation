@@ -4,10 +4,10 @@ from typing import ClassVar
 
 import numpy as np
 import torch
+from array_type import Float32Array, Float64Array, Int64Array
 from image_container import BinaryImage
 from inference_engine import Array
 
-from ...array_types import Float32Array, FloatArray, IntArray
 from ...object_prompt import MaskLogits, MaskPrompt, ObjectAppearance, ObjectPrompt
 from ...promptable import ModelFrame
 from .appearance_guidance import AppearanceGuidance
@@ -28,7 +28,7 @@ class PromptArrays:
     ----------
     points : Float32Array
         Token coordinates, shape (1, N, T, 2).
-    labels : IntArray
+    labels : Int64Array
         ``PointLabel`` of every token, shape (1, N, T).
     mask_input : Float32Array
         Mask logits of the single prompt of a mask signature, or zeros, shape (1, 1, h, w).
@@ -50,7 +50,7 @@ class PromptArrays:
     )
 
     points: Float32Array
-    labels: IntArray
+    labels: Int64Array
     mask_input: Float32Array
     has_mask: Float32Array
     attention_similarity: Float32Array
@@ -103,8 +103,8 @@ class PromptArrays:
         if any(PromptSignature.of(prompt) != signature for prompt in prompts):
             raise ValueError("prompts decoded together must share one signature.")
         prompt_count: int = len(prompts)
-        token_xy: list[FloatArray] = []
-        token_labels: list[IntArray] = []
+        token_xy: list[Float64Array] = []
+        token_labels: list[Int64Array] = []
         if signature.point_count:
             token_xy.append(np.stack([frame.to_model_xy(prompt.point_xy) for prompt in prompts]))
             token_labels.append(np.stack([PointLabel.of_points(prompt.is_point_positive) for prompt in prompts]))
@@ -112,7 +112,7 @@ class PromptArrays:
             token_xy.append(np.zeros((prompt_count, 1, 2)))
             token_labels.append(np.full((prompt_count, 1), int(PointLabel.NOT_A_POINT), dtype=np.int64))
         if signature.is_box_given:
-            xyxy: FloatArray = np.stack([frame.to_model_xyxy(cls._xyxy_of(prompt)) for prompt in prompts])
+            xyxy: Float64Array = np.stack([frame.to_model_xyxy(cls._xyxy_of(prompt)) for prompt in prompts])
             token_xy.append(xyxy.reshape(prompt_count, 2, 2))
             token_labels.append(
                 np.tile(
@@ -178,8 +178,8 @@ class PromptArrays:
         }
 
     @staticmethod
-    def _xyxy_of(prompt: ObjectPrompt) -> FloatArray:
-        xyxy: FloatArray | None = prompt.xyxy
+    def _xyxy_of(prompt: ObjectPrompt) -> Float64Array:
+        xyxy: Float64Array | None = prompt.xyxy
         if xyxy is None:
             raise ValueError("every prompt of a box signature needs a box.")
         return xyxy

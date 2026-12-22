@@ -1,6 +1,5 @@
 import numpy as np
-
-from ..array_types import BoolArray, IntArray
+from array_type import BoolArray, Int64Array
 
 
 class MaskBounds:
@@ -9,7 +8,7 @@ class MaskBounds:
     """
 
     @staticmethod
-    def pixel_xyxy(masks: BoolArray) -> IntArray:
+    def pixel_xyxy(masks: BoolArray) -> Int64Array:
         """
         Bounding box of every mask as pixel bounds.
 
@@ -25,7 +24,7 @@ class MaskBounds:
 
         Returns
         -------
-        IntArray
+        Int64Array
             ``(x_min, y_min, x_max, y_max)`` with exclusive right and bottom edges, shape (N, 4); all zeros for an
             empty mask.
         """
@@ -34,7 +33,7 @@ class MaskBounds:
         height, width = int(masks.shape[1]), int(masks.shape[2])
         is_column_filled: BoolArray = masks.any(axis=1)
         is_row_filled: BoolArray = masks.any(axis=2)
-        bounds: IntArray = (
+        bounds: Int64Array = (
             np.stack(
                 [
                     is_column_filled.argmax(axis=1),

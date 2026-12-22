@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import Float32Array
 
-from ..array_types import Float32Array
 from ..options import PromptableBackend
 
 

@@ -3,11 +3,11 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
+from array_type import BoolArray, Float64Array, Int64Array
 from image_container import ArrayImageContainer, ChannelOrder, ImageContainerType
 from image_container.types import UInt8Image
 from open_vocabulary_detector import ImageSize
 
-from ..array_types import BoolArray, FloatArray, IntArray
 from ..object_prompt import ObjectPrompt
 from ..result import MaskContour, MaskGenerationResult, ObjectSegmentationResult, SegmentationResult, SourceImage
 from ..video import ConceptFrame, TrackedFrame
@@ -112,7 +112,7 @@ class MaskOverlayRenderer:
         ArrayImageContainer
             RGB image with tinted and outlined instances.
         """
-        drawing_order: IntArray = np.argsort(result.confidences, kind="stable").astype(np.int64)
+        drawing_order: Int64Array = np.argsort(result.confidences, kind="stable").astype(np.int64)
         return self.render_masks(image, result.image_size, result.masks, result.class_ids, drawing_order)
 
     def render_objects(
@@ -140,7 +140,7 @@ class MaskOverlayRenderer:
         ArrayImageContainer
             RGB image with tinted masks and prompts.
         """
-        drawing_order: IntArray = np.argsort(result.scores, kind="stable").astype(np.int64)
+        drawing_order: Int64Array = np.argsort(result.scores, kind="stable").astype(np.int64)
         rendered: ArrayImageContainer = self.render_masks(
             image, result.image_size, result.masks, result.prompt_indices, drawing_order
         )
@@ -172,7 +172,7 @@ class MaskOverlayRenderer:
         ArrayImageContainer
             RGB image with tinted objects.
         """
-        drawing_order: IntArray = np.arange(len(frame), dtype=np.int64)
+        drawing_order: Int64Array = np.arange(len(frame), dtype=np.int64)
         return self.render_masks(image, frame.image_size, frame.masks, frame.object_ids, drawing_order)
 
     def render_concepts(self, image: ImageContainerType, frame: ConceptFrame) -> ArrayImageContainer:
@@ -197,7 +197,7 @@ class MaskOverlayRenderer:
             RGB image with tinted instances.
         """
         instances: SegmentationResult = frame.instances
-        drawing_order: IntArray = np.argsort(instances.confidences, kind="stable").astype(np.int64)
+        drawing_order: Int64Array = np.argsort(instances.confidences, kind="stable").astype(np.int64)
         return self.render_masks(image, instances.image_size, instances.masks, frame.track_ids, drawing_order)
 
     def render_generated(self, image: ImageContainerType, result: MaskGenerationResult) -> ArrayImageContainer:
@@ -221,7 +221,7 @@ class MaskOverlayRenderer:
         ArrayImageContainer
             RGB image with tinted regions.
         """
-        drawing_order: IntArray = np.argsort(-result.areas, kind="stable").astype(np.int64)
+        drawing_order: Int64Array = np.argsort(-result.areas, kind="stable").astype(np.int64)
         return self.render_masks(
             image, result.image_size, result.masks, np.arange(len(result), dtype=np.int64), drawing_order
         )
@@ -231,8 +231,8 @@ class MaskOverlayRenderer:
         image: ImageContainerType,
         image_size: ImageSize,
         masks: BoolArray,
-        color_ids: IntArray,
-        drawing_order: IntArray,
+        color_ids: Int64Array,
+        drawing_order: Int64Array,
     ) -> ArrayImageContainer:
         """
         Draw arbitrary masks in palette colors.
@@ -245,9 +245,9 @@ class MaskOverlayRenderer:
             Size of the masks.
         masks : BoolArray
             Masks, shape (N, H, W).
-        color_ids : IntArray
+        color_ids : Int64Array
             Palette color id of each mask, shape (N,).
-        drawing_order : IntArray
+        drawing_order : Int64Array
             Indices of the masks in drawing order; later masks cover earlier ones.
 
         Raises
@@ -262,11 +262,11 @@ class MaskOverlayRenderer:
         """
         if color_ids.shape != (masks.shape[0],):
             raise ValueError(f"color_ids must have shape ({masks.shape[0]},). got {color_ids.shape}")
-        canvas: FloatArray = SourceImage.rgb_array(image, image_size).astype(np.float64)
+        canvas: Float64Array = SourceImage.rgb_array(image, image_size).astype(np.float64)
         order: list[int] = [int(index) for index in drawing_order]
         for index in order:
             mask: BoolArray = masks[index]
-            color: FloatArray = np.array(self.color_of(int(color_ids[index])), dtype=np.float64)
+            color: Float64Array = np.array(self.color_of(int(color_ids[index])), dtype=np.float64)
             canvas[mask] = (1.0 - self.opacity) * canvas[mask] + self.opacity * color
         pixels: UInt8Image = np.ascontiguousarray(canvas.round().clip(0, 255).astype(np.uint8))
         if self.contour_thickness > 0:
@@ -278,7 +278,7 @@ class MaskOverlayRenderer:
         return ArrayImageContainer(value=pixels, channel_order=ChannelOrder.RGB)
 
     def _draw_prompt(self, pixels: UInt8Image, prompt: ObjectPrompt, color: tuple[int, int, int]) -> None:
-        xyxy: FloatArray | None = prompt.xyxy
+        xyxy: Float64Array | None = prompt.xyxy
         if xyxy is not None:
             x_min, y_min, x_max, y_max = (round(float(value)) for value in xyxy)
             cv2.rectangle(pixels, (x_min, y_min), (x_max, y_max), color, max(1, self.contour_thickness))

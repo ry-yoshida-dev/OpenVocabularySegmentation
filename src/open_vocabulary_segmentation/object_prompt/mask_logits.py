@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import Float32Array
 from open_vocabulary_detector import ImageSize
 
-from ..array_types import Float32Array
 from ..options import PromptableBackend
 
 

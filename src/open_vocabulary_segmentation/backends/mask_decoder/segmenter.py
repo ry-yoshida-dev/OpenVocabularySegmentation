@@ -4,13 +4,13 @@ from typing import ClassVar, Final, TypeGuard
 
 import numpy as np
 import torch
+from array_type import BoolArray, Float32Array, Float64Array, Int64Array
 from geometry import Points2D
 from inference_engine import GraphRuntime, RuntimeKind, TorchRuntime
 from open_vocabulary_detector import ImageSize
 from PIL import Image
 from torch.nn import functional
 
-from ...array_types import BoolArray, Float32Array, FloatArray, IntArray
 from ...object_prompt import MaskLogits, ObjectAppearance, ObjectPrompt
 from ...options import MaskOutput
 from ...promptable import EncodedImage, ModelFrame, PromptableSegmenter, PromptableSegmenterSettings
@@ -292,8 +292,8 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
                 align_corners=False,
             )[:, 0]
             upscaled: torch.Tensor = self._upscale(similarity, encoding.frame).flatten(1)
-            highest_indices: IntArray = upscaled.argmax(dim=1).numpy()
-            lowest_indices: IntArray = upscaled.argmin(dim=1).numpy()
+            highest_indices: Int64Array = upscaled.argmax(dim=1).numpy()
+            lowest_indices: Int64Array = upscaled.argmin(dim=1).numpy()
             for offset in range(len(highest_indices)):
                 prompts.append(
                     ObjectPrompt(
@@ -314,13 +314,13 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
     ) -> list[PromptMask]:
         masks_per_prompt: int = decoded.masks_per_prompt
         flat_logits: torch.Tensor = decoded.low_resolution_logits.flatten(0, 1)
-        flat_scores: FloatArray = decoded.iou_scores.flatten().clamp(0.0, 1.0).numpy().astype(np.float64)
+        flat_scores: Float64Array = decoded.iou_scores.flatten().clamp(0.0, 1.0).numpy().astype(np.float64)
         prompt_masks: list[PromptMask] = []
         for start in range(0, flat_logits.shape[0], self.UPSCALE_CHUNK_SIZE):
             chunk_logits: torch.Tensor = flat_logits[start : start + self.UPSCALE_CHUNK_SIZE]
             upscaled: torch.Tensor = self._upscale(chunk_logits, encoding.frame)
             masks: BoolArray = (upscaled > self.MASK_THRESHOLD).numpy()
-            stability_scores: FloatArray = self._stability_scores(upscaled)
+            stability_scores: Float64Array = self._stability_scores(upscaled)
             for offset in range(chunk_logits.shape[0]):
                 flat_index: int = start + offset
                 prompt_masks.append(
@@ -343,7 +343,7 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
     def _mask_input_size_of(self, encoding: EncodedImage) -> int:
         return self.MASK_TO_EMBEDDING_RATIO * int(encoding.features[-1].shape[-1])
 
-    def _stability_scores(self, logits: torch.Tensor) -> FloatArray:
+    def _stability_scores(self, logits: torch.Tensor) -> Float64Array:
         intersections: torch.Tensor = (logits > self.MASK_THRESHOLD + self.STABILITY_OFFSET).sum(dim=(1, 2))
         unions: torch.Tensor = (logits > self.MASK_THRESHOLD - self.STABILITY_OFFSET).sum(dim=(1, 2))
         scores: torch.Tensor = torch.where(

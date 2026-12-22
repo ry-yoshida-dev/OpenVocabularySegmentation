@@ -3,6 +3,7 @@ from typing import ClassVar, cast
 
 import numpy as np
 import torch
+from array_type import BoolArray, Float64Array, Int64Array
 from image_container import BinaryImage
 from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize
@@ -20,7 +21,6 @@ from transformers import (
 )
 from transformers.models.edgetam_video.modeling_edgetam_video import EdgeTamVideoInferenceSession
 
-from ...array_types import BoolArray, FloatArray, IntArray
 from ...object_prompt import ObjectPrompt
 from ...video.object_tracking import TrackedFrame, TrackingSession
 from ..mask_decoder import PointLabel
@@ -167,9 +167,9 @@ class MemoryTrackingSession(TrackingSession):
                 input_masks=np.asarray(prompt.mask.value, dtype=np.bool_),
             )
             return
-        point_xy: FloatArray = prompt.point_xy
-        labels: IntArray = PointLabel.of_points(prompt.is_point_positive)
-        xyxy: FloatArray | None = prompt.xyxy
+        point_xy: Float64Array = prompt.point_xy
+        labels: Int64Array = PointLabel.of_points(prompt.is_point_positive)
+        xyxy: Float64Array | None = prompt.xyxy
         self._add_to_session(
             frame_index,
             object_id,
@@ -246,7 +246,7 @@ class MemoryTrackingSession(TrackingSession):
             output.pred_masks.float(), size=(image_size.height, image_size.width), mode="bilinear", align_corners=False
         )
         binary_masks: BoolArray = (upscaled[:, 0] > self.MASK_THRESHOLD).cpu().numpy()
-        presence_scores: FloatArray = (
+        presence_scores: Float64Array = (
             np.ones(len(object_ids), dtype=np.float64)
             if output.object_score_logits is None
             else output.object_score_logits.float().sigmoid().reshape(-1).cpu().numpy().astype(np.float64)

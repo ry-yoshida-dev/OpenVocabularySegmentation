@@ -1,9 +1,9 @@
 from typing import ClassVar
 
 import numpy as np
+from array_type import Float64Array
 from PIL import Image
 
-from ..array_types import FloatArray
 from .image_input import ImageInput
 
 
@@ -42,13 +42,13 @@ class RgbImage:
 
     @classmethod
     def _stretch_to_8_bit(cls, image: Image.Image) -> Image.Image:
-        values: FloatArray = np.asarray(image, dtype=np.float64)
-        finite_values: FloatArray = values[np.isfinite(values)]
+        values: Float64Array = np.asarray(image, dtype=np.float64)
+        finite_values: Float64Array = values[np.isfinite(values)]
         if not finite_values.size:
             return Image.fromarray(np.zeros(values.shape, dtype=np.uint8))
         minimum: float = float(finite_values.min())
         value_range: float = float(finite_values.max()) - minimum
-        scaled: FloatArray = (
+        scaled: Float64Array = (
             np.zeros_like(values)
             if value_range == 0.0
             else (np.nan_to_num(values, nan=minimum) - minimum) * (cls.MAX_8_BIT_VALUE / value_range)

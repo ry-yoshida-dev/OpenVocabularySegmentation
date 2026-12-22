@@ -1,6 +1,6 @@
 import numpy as np
+from array_type import BoolArray, Float64Array, Int64Array
 
-from ..array_types import BoolArray, FloatArray, IntArray
 from .mask_overlap import MaskOverlap
 
 
@@ -12,11 +12,11 @@ class MaskSuppression:
     @staticmethod
     def kept_indices(
         masks: BoolArray,
-        pixel_xyxy: IntArray,
-        scores: FloatArray,
+        pixel_xyxy: Int64Array,
+        scores: Float64Array,
         iou_threshold: float,
-        group_ids: IntArray | None = None,
-    ) -> IntArray:
+        group_ids: Int64Array | None = None,
+    ) -> Int64Array:
         """
         Indices of the masks kept by greedy NMS, most confident first.
 
@@ -24,13 +24,13 @@ class MaskSuppression:
         ----------
         masks : BoolArray
             Binary masks, shape (N, H, W).
-        pixel_xyxy : IntArray
+        pixel_xyxy : Int64Array
             Pixel bounds of each mask with exclusive right and bottom edges, shape (N, 4).
-        scores : FloatArray
+        scores : Float64Array
             Score of each mask, shape (N,).
         iou_threshold : float
             Masks overlapping a kept mask with IoU above this value are removed.
-        group_ids : IntArray | None, optional
+        group_ids : Int64Array | None, optional
             Group of each mask, shape (N,); masks only suppress masks of their own group. ``None`` suppresses
             across all masks.
 
@@ -41,7 +41,7 @@ class MaskSuppression:
 
         Returns
         -------
-        IntArray
+        Int64Array
             Kept indices ordered by descending score, shape (K,).
         """
         if not 0.0 <= iou_threshold <= 1.0:
@@ -51,7 +51,7 @@ class MaskSuppression:
             raise ValueError(f"scores must have shape ({mask_count},). got {scores.shape}")
         if not mask_count:
             return np.zeros((0,), dtype=np.int64)
-        overlaps: FloatArray = MaskOverlap.pairwise_iou(masks, pixel_xyxy)
+        overlaps: Float64Array = MaskOverlap.pairwise_iou(masks, pixel_xyxy)
         if group_ids is not None:
             if group_ids.shape != (mask_count,):
                 raise ValueError(f"group_ids must have shape ({mask_count},). got {group_ids.shape}")

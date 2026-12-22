@@ -2,11 +2,11 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
+from array_type import BoolArray, Float64Array, Int64Array
 from geometry import Box2D, Box2DFormat
 from image_container import BinaryImage
 from open_vocabulary_detector import ImageSize
 
-from ..array_types import BoolArray, FloatArray, IntArray
 from ..object_prompt import MaskLogits, ObjectPrompt
 from .mask_bounds import MaskBounds
 from .mask_suppression import MaskSuppression
@@ -25,11 +25,11 @@ class ObjectSegmentationResult:
     ----------
     masks : BoolArray
         Pixels of each mask in the source image, shape (N, H, W).
-    scores : FloatArray
+    scores : Float64Array
         Predicted IoU of each mask in ``[0, 1]``, shape (N,).
-    stability_scores : FloatArray
+    stability_scores : Float64Array
         Stability score of each mask in ``[0, 1]``, shape (N,).
-    prompt_indices : IntArray
+    prompt_indices : Int64Array
         Prompt of each mask, indexing ``prompts``, shape (N,).
     prompts : tuple[ObjectPrompt, ...]
         Prompts of the call, in input order.
@@ -37,7 +37,7 @@ class ObjectSegmentationResult:
         Low-resolution logits of each mask, length N; ``None`` for backends without logits (Florence-2).
     image_size : ImageSize
         Size of the image the masks cover.
-    pixel_xyxy : IntArray
+    pixel_xyxy : Int64Array
         Bounding box of each mask as pixel bounds with exclusive right and bottom edges, all zeros for an empty
         mask, shape (N, 4).
 
@@ -49,13 +49,13 @@ class ObjectSegmentationResult:
     """
 
     masks: BoolArray
-    scores: FloatArray
-    stability_scores: FloatArray
-    prompt_indices: IntArray
+    scores: Float64Array
+    stability_scores: Float64Array
+    prompt_indices: Int64Array
     prompts: tuple[ObjectPrompt, ...]
     mask_logits: tuple[MaskLogits | None, ...]
     image_size: ImageSize
-    pixel_xyxy: IntArray = field(init=False, repr=False)
+    pixel_xyxy: Int64Array = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         expected_shape: tuple[int, int] = (self.image_size.height, self.image_size.width)
@@ -110,13 +110,13 @@ class ObjectSegmentationResult:
         )
 
     @property
-    def areas(self) -> IntArray:
+    def areas(self) -> Int64Array:
         """
         Pixel count of every mask.
 
         Returns
         -------
-        IntArray
+        Int64Array
             Number of ``True`` pixels of each mask, shape (N,).
         """
         return self.masks.sum(axis=(1, 2)).astype(np.int64)
@@ -160,13 +160,13 @@ class ObjectSegmentationResult:
         for index in range(len(self)):
             yield self[index]
 
-    def select(self, indices: BoolArray | IntArray) -> "ObjectSegmentationResult":
+    def select(self, indices: BoolArray | Int64Array) -> "ObjectSegmentationResult":
         """
         Keep a subset of masks.
 
         Parameters
         ----------
-        indices : BoolArray | IntArray
+        indices : BoolArray | Int64Array
             Boolean mask of shape (N,) or integer indices.
 
         Returns
@@ -174,7 +174,7 @@ class ObjectSegmentationResult:
         ObjectSegmentationResult
             Masks at the given indices, in the given order, with every prompt of the call.
         """
-        positions: IntArray = np.arange(len(self), dtype=np.int64)[indices].reshape(-1)
+        positions: Int64Array = np.arange(len(self), dtype=np.int64)[indices].reshape(-1)
         return ObjectSegmentationResult(
             masks=self.masks[positions].reshape(-1, self.image_size.height, self.image_size.width),
             scores=self.scores[positions],
@@ -265,7 +265,7 @@ class ObjectSegmentationResult:
             raise ValueError(f"minimum_area must not be negative. got {minimum_area}")
         if maximum_area is not None and maximum_area < minimum_area:
             raise ValueError(f"maximum_area must be at least minimum_area. got {maximum_area} < {minimum_area}")
-        areas: IntArray = self.areas
+        areas: Int64Array = self.areas
         is_kept: BoolArray = areas >= minimum_area
         if maximum_area is not None:
             is_kept &= areas <= maximum_area
@@ -293,7 +293,7 @@ class ObjectSegmentationResult:
         """
         best_positions: list[int] = []
         for prompt_index in range(len(self.prompts)):
-            positions: IntArray = np.flatnonzero(self.prompt_indices == prompt_index).astype(np.int64)
+            positions: Int64Array = np.flatnonzero(self.prompt_indices == prompt_index).astype(np.int64)
             if len(positions):
                 best_positions.append(int(positions[np.argmax(self.scores[positions])]))
         return self.select(np.array(best_positions, dtype=np.int64))
@@ -330,7 +330,7 @@ class ObjectSegmentationResult:
         """
         return BinaryImage(value=self.masks.any(axis=0))
 
-    def instance_map(self) -> IntArray:
+    def instance_map(self) -> Int64Array:
         """
         Label map: the mask covering every pixel.
 
@@ -338,10 +338,10 @@ class ObjectSegmentationResult:
 
         Returns
         -------
-        IntArray
+        Int64Array
             Index of the mask in this result for each pixel, ``-1`` where no mask lies, shape (H, W).
         """
-        instance_map: IntArray = np.full((self.image_size.height, self.image_size.width), -1, dtype=np.int64)
+        instance_map: Int64Array = np.full((self.image_size.height, self.image_size.width), -1, dtype=np.int64)
         for index in np.argsort(self.scores, kind="stable").tolist():
             instance_map[self.masks[index]] = index
         return instance_map

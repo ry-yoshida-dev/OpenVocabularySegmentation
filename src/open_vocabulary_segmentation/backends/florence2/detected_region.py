@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from ...array_types import FloatArray
+from array_type import Float64Array
 
 
 @dataclass(frozen=True, eq=False)
@@ -14,7 +14,7 @@ class DetectedRegion:
         Index of the image in the mini-batch.
     query_id : int
         Index of the query in ``Prompt.queries``.
-    normalized_xyxy : FloatArray
+    normalized_xyxy : Float64Array
         XYXY box relative to the image size, shape (4,).
 
     Raises
@@ -25,7 +25,7 @@ class DetectedRegion:
 
     image_index: int
     query_id: int
-    normalized_xyxy: FloatArray
+    normalized_xyxy: Float64Array
 
     def __post_init__(self) -> None:
         if self.normalized_xyxy.shape != (4,):

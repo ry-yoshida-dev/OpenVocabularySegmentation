@@ -2,11 +2,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
+from array_type import BoolArray, Float64Array
 from geometry import Box2D, Box2DFormat, Points2D
 from image_container import BinaryImage
 from open_vocabulary_detector import ImageSize
 
-from ..array_types import BoolArray, FloatArray
 from ..options import PromptElement
 from .mask_logits import MaskLogits
 from .mask_prompt import MaskPrompt
@@ -58,12 +58,12 @@ class ObjectPrompt:
         for name, points in (("positive_points", self.positive_points), ("negative_points", self.negative_points)):
             if points is None:
                 continue
-            coordinates: FloatArray = self._coordinates_of(points)
+            coordinates: Float64Array = self._coordinates_of(points)
             if not len(coordinates):
                 raise ValueError(f"{name} must hold at least one point; pass None for no point.")
             if not bool(np.isfinite(coordinates).all()):
                 raise ValueError(f"{name} must be finite. got {coordinates.tolist()}")
-        xyxy: FloatArray | None = self.xyxy
+        xyxy: Float64Array | None = self.xyxy
         if xyxy is not None:
             if not bool(np.isfinite(xyxy).all()):
                 raise ValueError(f"box must be finite. got {xyxy.tolist()}")
@@ -134,13 +134,13 @@ class ObjectPrompt:
         return frozenset(elements)
 
     @property
-    def point_xy(self) -> FloatArray:
+    def point_xy(self) -> Float64Array:
         """
         Every point, positive ones first.
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` pixel coordinates, shape (P + Q, 2).
         """
         return np.concatenate(
@@ -179,13 +179,13 @@ class ObjectPrompt:
         return int(self.point_xy.shape[0])
 
     @property
-    def xyxy(self) -> FloatArray | None:
+    def xyxy(self) -> Float64Array | None:
         """
         Box as a plain array.
 
         Returns
         -------
-        FloatArray | None
+        Float64Array | None
             Absolute XYXY pixel box, shape (4,); ``None`` without a box.
         """
         if self.box is None:
@@ -218,13 +218,13 @@ class ObjectPrompt:
         ValueError
             If a point or the box lies outside the image, or the mask does not cover the image.
         """
-        bounds: FloatArray = np.array([image_size.width, image_size.height], dtype=np.float64)
-        point_xy: FloatArray = self.point_xy
+        bounds: Float64Array = np.array([image_size.width, image_size.height], dtype=np.float64)
+        point_xy: Float64Array = self.point_xy
         if bool(((point_xy < 0.0) | (point_xy > bounds)).any()):
             raise ValueError(
                 f"points must lie inside the {image_size.width}x{image_size.height} image. got {point_xy.tolist()}"
             )
-        xyxy: FloatArray | None = self.xyxy
+        xyxy: Float64Array | None = self.xyxy
         if xyxy is not None and bool(((xyxy < 0.0) | (xyxy > np.tile(bounds, 2))).any()):
             raise ValueError(
                 f"box must lie inside the {image_size.width}x{image_size.height} image. got xyxy {xyxy.tolist()}"
@@ -279,7 +279,7 @@ class ObjectPrompt:
         return replace(self, mask=mask)
 
     @staticmethod
-    def _coordinates_of(points: Points2D) -> FloatArray:
+    def _coordinates_of(points: Points2D) -> Float64Array:
         return np.asarray(points.value, dtype=np.float64).reshape(-1, 2)
 
     @staticmethod

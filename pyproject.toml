@@ -27,6 +27,7 @@ dependencies = [
     "inference-engine @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git",
     "image-container @ git+https://github.com/ry-yoshida-dev/ImageContainer.git",
     "opencv-contrib-python",
+    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@9000dfb88da405c2bff976895afdfff6a76096b4",
 ]
 
 [project.urls]

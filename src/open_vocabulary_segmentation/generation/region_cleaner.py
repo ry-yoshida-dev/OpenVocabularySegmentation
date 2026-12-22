@@ -3,8 +3,8 @@ from typing import ClassVar
 
 import cv2
 import numpy as np
+from array_type import BoolArray, Int64Array
 
-from ..array_types import BoolArray, IntArray
 from .region_kind import RegionKind
 
 
@@ -72,7 +72,7 @@ class RegionCleaner:
         label_count, labels, statistics, _ = cv2.connectedComponentsWithStats(
             working_mask, connectivity=self.CONNECTIVITY
         )
-        region_areas: IntArray = statistics[1:, cv2.CC_STAT_AREA].astype(np.int64)
+        region_areas: Int64Array = statistics[1:, cv2.CC_STAT_AREA].astype(np.int64)
         small_labels: list[int] = [int(label) + 1 for label in np.flatnonzero(region_areas < self.minimum_area)]
         if not small_labels:
             return mask

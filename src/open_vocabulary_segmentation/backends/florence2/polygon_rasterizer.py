@@ -3,10 +3,9 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 import numpy as np
+from array_type import BoolArray, Float64Array
 from open_vocabulary_detector import ImageSize
 from PIL import Image, ImageDraw
-
-from ...array_types import BoolArray, FloatArray
 
 
 class PolygonRasterizer:
@@ -21,13 +20,13 @@ class PolygonRasterizer:
     PIXEL_CENTER_OFFSET: ClassVar[float] = 0.5
 
     @classmethod
-    def rasterize(cls, polygons: Sequence[FloatArray], image_size: ImageSize) -> BoolArray:
+    def rasterize(cls, polygons: Sequence[Float64Array], image_size: ImageSize) -> BoolArray:
         """
         Fill the union of polygons.
 
         Parameters
         ----------
-        polygons : Sequence[FloatArray]
+        polygons : Sequence[Float64Array]
             Polygon points as ``(x, y)`` relative to the image size, shape (P, 2) each.
         image_size : ImageSize
             Size of the mask.
@@ -38,9 +37,9 @@ class PolygonRasterizer:
             Pixels inside any polygon, shape (H, W); empty without polygons.
         """
         mask: BoolArray = np.zeros((image_size.height, image_size.width), dtype=np.bool_)
-        scale: FloatArray = np.array([image_size.width, image_size.height], dtype=np.float64)
+        scale: Float64Array = np.array([image_size.width, image_size.height], dtype=np.float64)
         for points in polygons:
-            pixel_points: FloatArray = points * scale
+            pixel_points: Float64Array = points * scale
             polygon_mask: BoolArray = cls._fill(pixel_points, image_size)
             if not polygon_mask.any():
                 polygon_mask = cls._outline(pixel_points, image_size)
@@ -48,12 +47,12 @@ class PolygonRasterizer:
         return mask
 
     @classmethod
-    def _fill(cls, points: FloatArray, image_size: ImageSize) -> BoolArray:
+    def _fill(cls, points: Float64Array, image_size: ImageSize) -> BoolArray:
         mask: BoolArray = np.zeros((image_size.height, image_size.width), dtype=np.bool_)
-        start_x: FloatArray = points[:, 0]
-        start_y: FloatArray = points[:, 1]
-        end_x: FloatArray = np.roll(start_x, -1)
-        end_y: FloatArray = np.roll(start_y, -1)
+        start_x: Float64Array = points[:, 0]
+        start_y: Float64Array = points[:, 1]
+        end_x: Float64Array = np.roll(start_x, -1)
+        end_y: Float64Array = np.roll(start_y, -1)
         first_row: int = max(0, math.floor(float(start_y.min()) - cls.PIXEL_CENTER_OFFSET))
         last_row: int = min(image_size.height - 1, math.ceil(float(start_y.max())))
         for row in range(first_row, last_row + 1):
@@ -63,8 +62,10 @@ class PolygonRasterizer:
             )
             if not is_crossing.any():
                 continue
-            crossing_ratio: FloatArray = (center_y - start_y[is_crossing]) / (end_y[is_crossing] - start_y[is_crossing])
-            crossing_x: FloatArray = np.sort(
+            crossing_ratio: Float64Array = (center_y - start_y[is_crossing]) / (
+                end_y[is_crossing] - start_y[is_crossing]
+            )
+            crossing_x: Float64Array = np.sort(
                 start_x[is_crossing] + crossing_ratio * (end_x[is_crossing] - start_x[is_crossing])
             )
             for left_x, right_x in zip(crossing_x[0::2].tolist(), crossing_x[1::2].tolist(), strict=False):
@@ -75,7 +76,7 @@ class PolygonRasterizer:
         return mask
 
     @classmethod
-    def _outline(cls, points: FloatArray, image_size: ImageSize) -> BoolArray:
+    def _outline(cls, points: Float64Array, image_size: ImageSize) -> BoolArray:
         canvas: Image.Image = Image.new("1", (image_size.width, image_size.height), 0)
         vertices: list[tuple[float, float]] = [
             (float(x), float(y)) for x, y in (points - cls.PIXEL_CENTER_OFFSET).tolist()

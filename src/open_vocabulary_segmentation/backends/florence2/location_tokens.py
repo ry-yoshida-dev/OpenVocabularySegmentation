@@ -1,8 +1,7 @@
 from typing import ClassVar
 
 import numpy as np
-
-from ...array_types import FloatArray, IntArray
+from array_type import Float64Array, Int64Array
 
 
 class LocationTokens:
@@ -16,13 +15,13 @@ class LocationTokens:
     BIN_COUNT: ClassVar[int] = 1000
 
     @classmethod
-    def encode_box(cls, normalized_xyxy: FloatArray) -> str:
+    def encode_box(cls, normalized_xyxy: Float64Array) -> str:
         """
         Write a box as four location tokens.
 
         Parameters
         ----------
-        normalized_xyxy : FloatArray
+        normalized_xyxy : Float64Array
             XYXY box relative to the image size, shape (4,).
 
         Raises
@@ -37,5 +36,5 @@ class LocationTokens:
         """
         if normalized_xyxy.shape != (4,):
             raise ValueError(f"normalized_xyxy must have shape (4,). got {normalized_xyxy.shape}")
-        bins: IntArray = np.clip(np.floor(normalized_xyxy * cls.BIN_COUNT), 0, cls.BIN_COUNT - 1).astype(np.int64)
+        bins: Int64Array = np.clip(np.floor(normalized_xyxy * cls.BIN_COUNT), 0, cls.BIN_COUNT - 1).astype(np.int64)
         return "".join(f"<loc_{bin_index}>" for bin_index in bins.tolist())

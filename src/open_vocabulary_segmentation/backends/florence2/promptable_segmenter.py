@@ -3,11 +3,11 @@ from typing import ClassVar
 
 import numpy as np
 import torch
+from array_type import BoolArray, Float64Array
 from inference_engine import TorchRuntime
 from open_vocabulary_detector import ImageSize
 from PIL import Image
 
-from ...array_types import BoolArray, FloatArray
 from ...object_prompt import ObjectPrompt
 from ...options import MaskOutput, PromptableBackend
 from ...promptable import EncodedImage, ModelFrame, PromptableSegmenter, PromptableSegmenterSettings
@@ -71,7 +71,7 @@ class Florence2PromptableSegmenter(PromptableSegmenter):
         image_size: ImageSize = encoding.image_size
         if not prompts:
             return ObjectSegmentationResult.empty(prompts, image_size)
-        scale: FloatArray = np.array(
+        scale: Float64Array = np.array(
             [image_size.width, image_size.height, image_size.width, image_size.height], dtype=np.float64
         )
         regions: list[DetectedRegion] = [
@@ -92,8 +92,8 @@ class Florence2PromptableSegmenter(PromptableSegmenter):
         )
 
     @staticmethod
-    def _xyxy_of(prompt: ObjectPrompt) -> FloatArray:
-        xyxy: FloatArray | None = prompt.xyxy
+    def _xyxy_of(prompt: ObjectPrompt) -> Float64Array:
+        xyxy: Float64Array | None = prompt.xyxy
         if xyxy is None:
             raise ValueError("Florence-2 region segmentation needs a box in every prompt.")
         return xyxy

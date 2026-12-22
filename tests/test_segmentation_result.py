@@ -1,10 +1,10 @@
 import numpy as np
 import pytest
+from array_type import BoolArray, Int64Array
 from geometry import Box2DFormat
 from image_container import BinaryImage
 
 from open_vocabulary_segmentation import ImageSize, Prompt, SegmentationResult, TextQuery
-from open_vocabulary_segmentation.array_types import BoolArray, IntArray
 from open_vocabulary_segmentation.result import MaskOverlap
 
 IMAGE_SIZE: ImageSize = ImageSize(width=10, height=8)
@@ -75,7 +75,7 @@ def test_iteration_yields_masks_and_geometry_boxes() -> None:
 
 
 def test_class_map_lets_the_most_confident_instance_win() -> None:
-    class_map: IntArray = build_result().class_map()
+    class_map: Int64Array = build_result().class_map()
     assert class_map.shape == (IMAGE_SIZE.height, IMAGE_SIZE.width)
     assert class_map[2, 2] == 0
     assert class_map[4, 0] == 0
@@ -118,7 +118,7 @@ def test_empty_and_validation() -> None:
 
 def test_mask_overlap_counts_only_inside_box_intersections() -> None:
     masks: BoolArray = np.stack([rectangle(0, 0, 4, 4), rectangle(2, 2, 6, 6), rectangle(7, 6, 9, 8)])
-    pixel_xyxy: IntArray = np.array([[0, 0, 4, 4], [2, 2, 6, 6], [7, 6, 9, 8]], dtype=np.int64)
+    pixel_xyxy: Int64Array = np.array([[0, 0, 4, 4], [2, 2, 6, 6], [7, 6, 9, 8]], dtype=np.int64)
     overlaps = MaskOverlap.pairwise_iou(masks, pixel_xyxy)
     assert overlaps[0, 1] == pytest.approx(4 / 28)
     assert overlaps[1, 0] == pytest.approx(4 / 28)
@@ -170,7 +170,7 @@ def test_class_masks_union_instances_of_each_class() -> None:
 
 def test_instance_map_and_class_counts() -> None:
     result: SegmentationResult = build_result()
-    instance_map: IntArray = result.instance_map()
+    instance_map: Int64Array = result.instance_map()
     assert instance_map[2, 2] == 1
     assert instance_map[5, 7] == 3
     assert instance_map[7, 0] == -1

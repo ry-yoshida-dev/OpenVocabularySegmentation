@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from array_type import BoolArray
 from image_container import ArrayImageContainer, ChannelOrder, ImageContainer
 from PIL import Image
 
@@ -14,7 +15,6 @@ from open_vocabulary_segmentation import (
     SegmentationResult,
     TrackedFrame,
 )
-from open_vocabulary_segmentation.array_types import BoolArray
 
 IMAGE_SIZE: ImageSize = ImageSize(width=20, height=10)
 

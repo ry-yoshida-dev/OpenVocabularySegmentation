@@ -25,7 +25,6 @@ as `image_container` containers.
 | [exports/](./exports/README.md) | Export of SAM-family promptable segmenters, SAM 3 concept segmentation and video trackers to ONNX or a Triton model repository, and loading of the exports. |
 | [config/](./config/README.md) | YAML presets of every backend and interface. |
 | [backends/](./backends/README.md) | Implementations of every interface for SAM, SAM 2, SAM 3, EdgeTAM and Florence-2. |
-| [array_types.py](./array_types.py) | NumPy array aliases (`FloatArray`, `Float32Array`, `IntArray`, `BoolArray`). |
 
 ## Examples
 
