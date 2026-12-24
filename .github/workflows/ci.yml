@@ -23,6 +23,6 @@ jobs:
       - run: uv sync --locked --all-extras
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
-      - run: uv run --no-sync mypy src tests examples
+      - run: uv run --no-sync mypy
       - run: uv run --no-sync basedpyright
       - run: uv run --no-sync pytest
