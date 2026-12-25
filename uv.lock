@@ -628,7 +628,7 @@ wheels = [
 [[package]]
 name = "geometry"
 version = "0.1.0"
-source = { git = "https://github.com/ry-yoshida-dev/Geometry.git?rev=auto-refactoring#5b2a95adb4da18489781c770f8e03648c5c5b3b0" }
+source = { git = "https://github.com/ry-yoshida-dev/Geometry.git?rev=auto-refactoring#3b7a13f0ccdb7a070cc23fd12ed07d58ad852706" }
 dependencies = [
     { name = "array-type" },
     { name = "cartesian-axis-3d" },
@@ -1901,7 +1901,7 @@ wheels = [
 [[package]]
 name = "open-vocabulary-detector"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?rev=auto-refactoring#59a75bfb5798473c81d5fda7c131497b65d23064" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?rev=auto-refactoring#fda5f67d063af6bd4743e949f663d23d58beaa82" }
 dependencies = [
     { name = "array-type" },
     { name = "geometry" },
