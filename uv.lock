@@ -1901,7 +1901,7 @@ wheels = [
 [[package]]
 name = "open-vocabulary-detector"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?rev=auto-refactoring#fda5f67d063af6bd4743e949f663d23d58beaa82" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?rev=auto-refactoring#574dd3ff83561cb755e658111a2d254f47971d69" }
 dependencies = [
     { name = "array-type" },
     { name = "geometry" },
