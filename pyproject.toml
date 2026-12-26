@@ -96,3 +96,9 @@ target-version = "py312"
 
 [tool.uv]
 exclude-newer = "7 days"
+# Packages of the owner's own index carry no upload time, so the cooldown would hide them.
+exclude-newer-package = {cartesian-axis-3d = false, handedness-rotation = false, rotation = false, units = false}
+
+[[tool.uv.index]]
+name = "ry-yoshida-dev"
+url = "https://ry-yoshida-dev.github.io/python-index/simple/"
