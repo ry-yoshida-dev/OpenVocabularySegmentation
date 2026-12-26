@@ -32,7 +32,7 @@ cannot load or correctly run their published checkpoints. Module details are in
 pip install -e .
 pip install -e ".[edgetam]"  # timm, for EdgeTAM's image encoder
 pip install -e ".[kernels]"  # SAM 3 video mask post-processing
-pip install -e ".[onnx]"  # ONNX export and ONNX Runtime; use onnxruntime-gpu instead of onnxruntime for CUDA and TensorRT
+pip install -e ".[onnx]"  # ONNX export and ONNX Runtime; use onnxruntime-gpu>=1.32 instead of onnxruntime for CUDA and TensorRT
 pip install -e ".[onnx,triton]"  # also the Triton Inference Server client
 ```
 

@@ -30,6 +30,7 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 | [stub_sam3.py](./stub_sam3.py) | `StubSam3`: SAM 3 concept graphs and a processor whose features reveal texts and geometry calls. |
 | [test_sam3_concept_export.py](./test_sam3_concept_export.py) | SAM 3 concept segmentation exported to ONNX and Triton (HTTP and gRPC) giving the detector outputs and semantic maps of PyTorch for text, visual and exemplar queries; manifest, server batching, runtime checks. |
 | [recording_graph.py](./recording_graph.py) | `RecordingGraph`: runs a graph and records its inputs and outputs. |
+| [test_graph_call_recorder.py](./test_graph_call_recorder.py) | Graphs that record another reporting the device its outputs stay on. |
 | [triton_serving.py](./triton_serving.py) | `serve`: the Triton repository of an export served in process. |
 | [tracking_scenarios.py](./tracking_scenarios.py) | Noise frames, prompts, offline and streaming tracking scenarios and frame comparisons shared by the object and concept tracker tests. |
 | [test_concept_tracker_export.py](./test_concept_tracker_export.py) | SAM 3 video concept tracking exported to ONNX and Triton (HTTP and gRPC) tracking text and visual queries as with PyTorch, the files of an export, unbatched Triton models and runtime checks. |

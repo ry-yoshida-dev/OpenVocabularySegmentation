@@ -970,7 +970,7 @@ dependencies = [
 [[package]]
 name = "inference-engine"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/InferenceEngine.git?rev=main#5a1d81e2644889caa369d024c1a4508bad4d9ede" }
+source = { git = "https://github.com/ry-yoshida-dev/InferenceEngine.git?rev=main#d3022ddf0a50f9296ebe8d1eed31ca0b3f8ef95e" }
 dependencies = [
     { name = "numpy" },
     { name = "torch" },
