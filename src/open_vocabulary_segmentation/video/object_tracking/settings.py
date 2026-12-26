@@ -19,7 +19,7 @@ class ObjectTrackerSettings(RuntimeSettings):
     Everything needed to load and run a video object tracker, identical for every backend.
 
     The fields map one-to-one onto the ``object_tracker`` section of the YAML presets under ``config/tracker``.
-    ``device``, ``precision``, ``runtime``, ``onnx_providers``, ``triton_url`` and ``triton_protocol`` are the fields
+    ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url`` and ``triton_protocol`` are the fields
     of ``RuntimeSettings``; ``precision`` also applies to the frames and tracking state. With ``ONNX`` and ``TRITON``,
     ``weights_path`` is an export directory written by ``export_onnx`` or ``export_triton``.
 

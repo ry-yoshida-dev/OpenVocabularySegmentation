@@ -29,12 +29,14 @@ from open_vocabulary_segmentation import (
     MaskOverlayRenderer,
     ObjectPrompt,
     ObjectSegmentationResult,
-    OnnxExecutionProvider,
+    OnnxAccelerator,
+    OnnxRuntimeOptions,
     Precision,
     PromptableBackend,
     PromptableSegmenter,
     PromptableSegmenterSettings,
     RuntimeKind,
+    TensorRTOptions,
     TritonProtocol,
 )
 
@@ -201,12 +203,17 @@ def main() -> None:
     parser.add_argument("--precision", type=Precision, choices=list(Precision), default=Precision.FLOAT32)
     parser.add_argument("--runtime", type=RuntimeKind, choices=list(RuntimeKind), default=RuntimeKind.PYTORCH)
     parser.add_argument(
-        "--onnx-providers",
-        type=OnnxExecutionProvider,
-        choices=list(OnnxExecutionProvider),
-        nargs="+",
-        default=[],
-        help="ONNX Runtime providers in priority order; none picks them from --device",
+        "--onnx-accelerator",
+        type=OnnxAccelerator,
+        choices=list(OnnxAccelerator),
+        default=OnnxAccelerator.AUTO,
+        help="ONNX Runtime accelerator, which must suit --device; auto follows the device",
+    )
+    parser.add_argument(
+        "--tensorrt-fp16", action="store_true", help="let TensorRT run layers in float16 (--onnx-accelerator tensorrt)"
+    )
+    parser.add_argument(
+        "--tensorrt-engine-cache", type=Path, default=None, help="directory to save and reuse TensorRT engines in"
     )
     parser.add_argument("--triton-url", default="localhost:8000", help="host:port of the Triton server")
     parser.add_argument(
@@ -220,7 +227,15 @@ def main() -> None:
         device=arguments.device,
         precision=arguments.precision,
         runtime=arguments.runtime,
-        onnx_providers=tuple(arguments.onnx_providers),
+        onnx_runtime=OnnxRuntimeOptions(
+            accelerator=arguments.onnx_accelerator,
+            tensorrt=TensorRTOptions(
+                is_fp16_enabled=arguments.tensorrt_fp16,
+                engine_cache_directory=None
+                if arguments.tensorrt_engine_cache is None
+                else str(arguments.tensorrt_engine_cache),
+            ),
+        ),
         triton_url=arguments.triton_url,
         triton_protocol=arguments.triton_protocol,
     ).build()

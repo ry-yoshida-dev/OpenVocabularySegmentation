@@ -209,7 +209,7 @@ wheels = [
 [[package]]
 name = "array-type"
 version = "0.1.0"
-source = { git = "https://github.com/ry-yoshida-dev/ArrayType.git?rev=main#9000dfb88da405c2bff976895afdfff6a76096b4" }
+source = { git = "https://github.com/ry-yoshida-dev/ArrayType.git?rev=main#619a0297515cc297cee72c45f70ea758f739c52c" }
 dependencies = [
     { name = "numpy" },
 ]
@@ -367,7 +367,7 @@ wheels = [
 [[package]]
 name = "cartesian-axis-3d"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/CartesianAxis3D.git?rev=main#5a1268aaf146db5040f3e127c92b4431603f5a11" }
+source = { git = "https://github.com/ry-yoshida-dev/CartesianAxis3D.git?rev=main#15483754179346ffcba16a43ac9e6692e929740c" }
 dependencies = [
     { name = "numpy" },
 ]
@@ -627,8 +627,8 @@ wheels = [
 
 [[package]]
 name = "geometry"
-version = "0.1.0"
-source = { git = "https://github.com/ry-yoshida-dev/Geometry.git?rev=auto-refactoring#3b7a13f0ccdb7a070cc23fd12ed07d58ad852706" }
+version = "0.2.1"
+source = { git = "https://github.com/ry-yoshida-dev/Geometry.git?rev=auto-refactoring#0d533d95e657d741dcd312e3058aa5b14c5436d7" }
 dependencies = [
     { name = "array-type" },
     { name = "cartesian-axis-3d" },
@@ -958,7 +958,7 @@ wheels = [
 [[package]]
 name = "image-container"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/ImageContainer.git?rev=main#13c99297da5da187301ccecc1d8037bc3aa882bc" }
+source = { git = "https://github.com/ry-yoshida-dev/ImageContainer.git?rev=main#d0a1416b45a33f99f4e93c42abd144de1731fae7" }
 dependencies = [
     { name = "numpy" },
     { name = "opencv-contrib-python" },
@@ -969,8 +969,8 @@ dependencies = [
 
 [[package]]
 name = "inference-engine"
-version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/InferenceEngine.git?rev=main#d3022ddf0a50f9296ebe8d1eed31ca0b3f8ef95e" }
+version = "0.1.0"
+source = { git = "https://github.com/ry-yoshida-dev/InferenceEngine.git?rev=main#ace243341e0e927a419b58f19ca3f3e383ba3476" }
 dependencies = [
     { name = "numpy" },
     { name = "torch" },
