@@ -22,12 +22,12 @@ dependencies = [
     "torch",
     "torchvision",
     "transformers>=5.0",
-    "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git@auto-refactoring",
-    "open-vocabulary-detector @ git+https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git@auto-refactoring",
-    "inference-engine @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git@auto-refactoring",
-    "image-container @ git+https://github.com/ry-yoshida-dev/ImageContainer.git@v0.0.1",
+    "geometry>=0.2.2",
+    "open-vocabulary-detector>=0.0.1",
+    "inference-engine>=0.1.0",
+    "image-container>=0.0.1",
     "opencv-contrib-python",
-    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@v0.1.0",
+    "array-type>=0.1.0",
 ]
 
 [project.urls]
@@ -35,8 +35,8 @@ Homepage = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation"
 "Bug Tracker" = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation/issues"
 
 [project.optional-dependencies]
-onnx = ["inference-engine[onnx] @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git@auto-refactoring"]
-triton = ["inference-engine[triton] @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git@auto-refactoring"]
+onnx = ["inference-engine[onnx]>=0.1.0"]
+triton = ["inference-engine[triton]>=0.1.0"]
 dev = [
     "open-vocabulary-segmentation[onnx,triton]",
     "pytest>=8.0",
@@ -96,9 +96,15 @@ target-version = "py312"
 
 [tool.uv]
 exclude-newer = "7 days"
-# Packages of the owner's own index carry no upload time, so the cooldown would hide them.
-exclude-newer-package = {cartesian-axis-3d = false, handedness-rotation = false, rotation = false, units = false}
+exclude-newer-package = {array-type = false, cartesian-axis-3d = false, dataclass-initializer = false, geometry = false, handedness-rotation = false, image-container = false, inference-engine = false, open-vocabulary-detector = false, rotation = false, units = false}
 
 [[tool.uv.index]]
 name = "ry-yoshida-dev"
 url = "https://ry-yoshida-dev.github.io/python-index/simple/"
+
+[tool.uv.sources]
+array-type = {index = "ry-yoshida-dev"}
+geometry = {index = "ry-yoshida-dev"}
+image-container = {index = "ry-yoshida-dev"}
+inference-engine = {index = "ry-yoshida-dev"}
+open-vocabulary-detector = {index = "ry-yoshida-dev"}
