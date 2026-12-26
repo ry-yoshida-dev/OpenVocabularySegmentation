@@ -166,5 +166,5 @@ def test_only_pytorch_checkpoints_are_exported(tracker_checkpoints: dict[Tracker
     with pytest.raises(ValueError, match="runtime pytorch"):
         dataclasses.replace(settings, runtime=RuntimeKind.ONNX).export_onnx(tmp_path / "onnx")
     assert not (tmp_path / "onnx").exists()
-    with pytest.raises(ValueError, match="float32 only"):
+    with pytest.raises(ValueError, match="needs precision float32"):
         dataclasses.replace(settings, runtime=RuntimeKind.ONNX, precision=Precision.FLOAT16)

@@ -20,7 +20,7 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 | [test_mask_generation.py](./test_mask_generation.py) | Crop layout, point grids, cut detection, region cleanup, generation options, the generator and its result. |
 | [test_video_tracking.py](./test_video_tracking.py) | `TrackedFrame`, `ConceptFrame`, offline and streaming session validation, propagation passes, resets and stream history pruning. |
 | [test_rgb_image.py](./test_rgb_image.py) | `RgbImage` conversion of RGB, channel-ordered containers and high bit depth grayscale images. |
-| [test_configuration.py](./test_configuration.py) | Every YAML preset matching its settings schema recursively, preset coverage of every backend, backend capabilities, settings validation and the promptable settings of box-prompted backends. |
+| [test_configuration.py](./test_configuration.py) | Every YAML preset matching its settings schema recursively with every ONNX Runtime option at its default, preset coverage of every backend, backend capabilities, settings validation and the promptable settings of box-prompted backends. |
 | [test_segmenter.py](./test_segmenter.py) | Shared mini-batching, post-processing (threshold, mask NMS, sorting), merging of queries per class, `ImageContainer` inputs, exemplar validation, query kind and backend checks. |
 | [test_segmentation_result.py](./test_segmentation_result.py) | `SegmentationResult` construction, boxes from masks, selection by class, query, area and rank, mask NMS, class and union masks, label maps, counts, and `MaskOverlap`. |
 | [test_segmentation.py](./test_segmentation.py) | `Segmentation` crop slices, crops keeping the container type, cutouts in RGB, size checks and polygons. |

@@ -15,7 +15,8 @@ from open_vocabulary_segmentation import (
     ObjectAppearance,
     ObjectPrompt,
     ObjectSegmentationResult,
-    OnnxExecutionProvider,
+    OnnxAccelerator,
+    OnnxRuntimeOptions,
     Precision,
     PromptableBackend,
     PromptableSegmenter,
@@ -197,7 +198,7 @@ def test_onnx_segmenter_matches_the_pytorch_segmenter(
 ) -> None:
     settings: PromptableSegmenterSettings = dataclasses.replace(
         exported_settings(torch_settings(sam_checkpoints[backend], backend), onnx_export, RuntimeKind.ONNX),
-        onnx_providers=(OnnxExecutionProvider.CPU,),
+        onnx_runtime=OnnxRuntimeOptions(accelerator=OnnxAccelerator.CPU),
     )
     segmenter: PromptableSegmenter = settings.build()
     assert segmenter.source_weights_path == str(sam_checkpoints[backend])
@@ -291,9 +292,11 @@ def test_settings_check_the_exported_graph_options(sam_checkpoints: dict[Prompta
     settings: PromptableSegmenterSettings = torch_settings(
         sam_checkpoints[PromptableBackend.SAM], PromptableBackend.SAM
     )
-    with pytest.raises(ValueError, match="float32 only"):
+    with pytest.raises(ValueError, match="needs precision float32"):
         dataclasses.replace(settings, runtime=RuntimeKind.ONNX, precision=Precision.BFLOAT16)
     with pytest.raises(ValueError, match="triton_url"):
         dataclasses.replace(settings, triton_url=" ")
-    with pytest.raises(ValueError, match="repeat"):
-        dataclasses.replace(settings, onnx_providers=(OnnxExecutionProvider.CPU, OnnxExecutionProvider.CPU))
+    with pytest.raises(ValueError, match="accelerator coreml cannot run on device cpu"):
+        dataclasses.replace(
+            settings, runtime=RuntimeKind.ONNX, onnx_runtime=OnnxRuntimeOptions(accelerator=OnnxAccelerator.COREML)
+        )

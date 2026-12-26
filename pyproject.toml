@@ -22,12 +22,12 @@ dependencies = [
     "torch",
     "torchvision",
     "transformers>=5.0",
-    "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git@auto-refactoring",
-    "open-vocabulary-detector @ git+https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git@auto-refactoring",
-    "inference-engine @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git@main",
-    "image-container @ git+https://github.com/ry-yoshida-dev/ImageContainer.git@main",
+    "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git@v0.1.0",
+    "open-vocabulary-detector @ git+https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git",
+    "inference-engine @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git",
+    "image-container @ git+https://github.com/ry-yoshida-dev/ImageContainer.git",
     "opencv-contrib-python",
-    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@main",
+    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@9000dfb88da405c2bff976895afdfff6a76096b4",
 ]
 
 [project.urls]
@@ -35,8 +35,8 @@ Homepage = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation"
 "Bug Tracker" = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation/issues"
 
 [project.optional-dependencies]
-onnx = ["inference-engine[onnx] @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git@main"]
-triton = ["inference-engine[triton] @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git@main"]
+onnx = ["inference-engine[onnx] @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git"]
+triton = ["inference-engine[triton] @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git"]
 dev = [
     "open-vocabulary-segmentation[onnx,triton]",
     "pytest>=8.0",

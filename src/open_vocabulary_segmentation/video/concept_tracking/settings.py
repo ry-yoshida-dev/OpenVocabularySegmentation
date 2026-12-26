@@ -18,7 +18,7 @@ class ConceptTrackerSettings(RuntimeSettings):
     Everything needed to load and run a video concept tracker (SAM 3 video).
 
     The fields map one-to-one onto the ``concept_tracker`` section of the YAML presets under
-    ``config/concept_tracker``. ``device``, ``precision``, ``runtime``, ``onnx_providers``, ``triton_url`` and
+    ``config/concept_tracker``. ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url`` and
     ``triton_protocol`` are the fields of ``RuntimeSettings``; ``precision`` also applies to the frames and tracking
     state. With ``ONNX`` and ``TRITON``, ``weights_path`` is an export directory written by ``export_onnx`` or
     ``export_triton``.

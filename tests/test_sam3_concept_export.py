@@ -227,5 +227,5 @@ def test_only_pytorch_sam3_checkpoints_are_exported(sam3_concept_checkpoint: Pat
     assert not (tmp_path / "onnx").exists()
     with pytest.raises(ValueError, match="florence2 is not exported"):
         dataclasses.replace(settings, backend=SegmenterBackend.FLORENCE2, runtime=RuntimeKind.ONNX)
-    with pytest.raises(ValueError, match="float32 only"):
+    with pytest.raises(ValueError, match="needs precision float32"):
         dataclasses.replace(settings, runtime=RuntimeKind.ONNX, precision=Precision.FLOAT16)

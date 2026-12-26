@@ -19,7 +19,7 @@ class PromptableExportLoader:
         ----------
         settings : PromptableSegmenterSettings
             Export directory as ``weights_path``, with the backend and ``runtime`` it was exported for; with ``ONNX``,
-            ``onnx_providers`` or else the providers of ``device`` run the graphs, and with ``TRITON``, the server
+            the accelerator of ``onnx_runtime`` runs the graphs on ``device``, and with ``TRITON``, the server
             at ``triton_url`` does, over ``triton_protocol``.
 
         Returns
