@@ -29,11 +29,11 @@ cannot load or correctly run their published checkpoints. Module details are in
 ## Installation
 
 ```bash
-pip install -e .
-pip install -e ".[edgetam]"  # timm, for EdgeTAM's image encoder
-pip install -e ".[kernels]"  # SAM 3 video mask post-processing
-pip install -e ".[onnx]"  # ONNX export and ONNX Runtime; use onnxruntime-gpu>=1.32 instead of onnxruntime for CUDA and TensorRT
-pip install -e ".[onnx,triton]"  # also the Triton Inference Server client
+pip install open-vocabulary-segmentation --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
+pip install "open-vocabulary-segmentation[edgetam]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # timm, for EdgeTAM's image encoder
+pip install "open-vocabulary-segmentation[kernels]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # SAM 3 video mask post-processing
+pip install "open-vocabulary-segmentation[onnx]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # ONNX export and ONNX Runtime; use onnxruntime-gpu>=1.32 instead of onnxruntime for CUDA and TensorRT
+pip install "open-vocabulary-segmentation[onnx,triton]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # also the Triton Inference Server client
 ```
 
 `facebook/sam3` is gated on the Hugging Face Hub: request access and run `hf auth login` before first use.
@@ -142,6 +142,6 @@ Command-line examples for every interface are in [examples/](examples/README.md)
 Unit tests run offline; `--run-slow` adds tests of every interface on the real checkpoints:
 
 ```bash
-pip install -e ".[dev]"
+uv sync --all-extras
 pytest --run-slow
 ```
