@@ -49,6 +49,18 @@ class GraphCallRecorder(GraphRuntime):
         return self._graph.output_names
 
     @property
+    def tensor_device(self) -> torch.device:
+        """
+        Device the recorded graph returns outputs on.
+
+        Returns
+        -------
+        torch.device
+            Device of the ``run_tensors`` outputs.
+        """
+        return self._graph.tensor_device
+
+    @property
     def calls(self) -> tuple[dict[str, torch.Tensor], ...]:
         """
         Inputs of every call so far, in order.

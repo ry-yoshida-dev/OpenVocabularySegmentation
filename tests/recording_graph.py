@@ -19,6 +19,10 @@ class RecordingGraph(GraphRuntime):
     def output_names(self) -> tuple[str, ...]:
         return self.graph.output_names
 
+    @property
+    def tensor_device(self) -> torch.device:
+        return self.graph.tensor_device
+
     def run_tensors(self, inputs: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
         outputs: dict[str, torch.Tensor] = self.graph.run_tensors(inputs)
         self.calls.append((dict(inputs), outputs))
