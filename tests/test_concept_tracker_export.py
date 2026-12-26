@@ -160,5 +160,5 @@ def test_only_pytorch_concept_checkpoints_are_exported(sam3_video_checkpoint: Pa
     with pytest.raises(ValueError, match="runtime pytorch"):
         dataclasses.replace(settings, runtime=RuntimeKind.ONNX).export_onnx(tmp_path / "onnx")
     assert not (tmp_path / "onnx").exists()
-    with pytest.raises(ValueError, match="float32 only"):
+    with pytest.raises(ValueError, match="needs precision float32"):
         dataclasses.replace(settings, runtime=RuntimeKind.ONNX, precision=Precision.FLOAT16)

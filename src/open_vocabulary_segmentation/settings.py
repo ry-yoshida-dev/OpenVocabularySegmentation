@@ -21,7 +21,7 @@ class SegmenterSettings(RuntimeSettings):
 
     The fields map one-to-one onto the ``segmenter`` section of the YAML presets in this package, so a preset can be
     turned into settings by any dataclass builder (enums are written by value). ``box_detector`` is a nested
-    ``open_vocabulary_detector`` section. ``device``, ``precision``, ``runtime``, ``onnx_providers``, ``triton_url``
+    ``open_vocabulary_detector`` section. ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url``
     and ``triton_protocol`` are the fields of ``RuntimeSettings`` and apply to the segmentation model; the box
     detector has its own. With ``ONNX`` and ``TRITON``, ``weights_path`` is an export directory written by
     ``export_onnx`` or ``export_triton``; Florence-2 families are not exported.
@@ -134,7 +134,7 @@ class SegmenterSettings(RuntimeSettings):
             device=self.device,
             precision=self.precision,
             runtime=self.runtime,
-            onnx_providers=self.onnx_providers,
+            onnx_runtime=self.onnx_runtime,
             triton_url=self.triton_url,
             triton_protocol=self.triton_protocol,
         )

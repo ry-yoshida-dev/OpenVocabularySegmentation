@@ -16,7 +16,8 @@ from open_vocabulary_segmentation import (
     Device,
     MaskGeneratorSettings,
     ObjectTrackerSettings,
-    OnnxExecutionProvider,
+    OnnxAccelerator,
+    OnnxRuntimeOptions,
     Precision,
     PromptableBackend,
     PromptableSegmenterSettings,
@@ -28,6 +29,8 @@ from open_vocabulary_segmentation import (
     TritonProtocol,
 )
 
+# Every ONNX Runtime option is written out at its default, so Hydra overrides of any of them need no "+".
+DEFAULT_ONNX_RUNTIME: dict[str, object] = dataclasses.asdict(OnnxRuntimeOptions())
 PRESET_DIRECTORY: Path = Path(open_vocabulary_segmentation.__file__).parent / "config"
 SEGMENTER_PRESET_PATHS: list[Path] = sorted(PRESET_DIRECTORY.glob("*/*.yaml"))
 FAMILY_SECTIONS: dict[str, tuple[str, type[object]]] = {
@@ -101,10 +104,12 @@ def test_segmenter_preset_matches_settings_schema(path: Path) -> None:
     assert ("box_detector" in section) is backend.is_box_prompted
     assert_matches_schema(section, SegmenterSettings)
     assert section["precision"] in {precision.value for precision in Precision}
+    assert section["onnx_runtime"] == DEFAULT_ONNX_RUNTIME
     if backend.is_box_prompted:
         box_detector: dict[str, object] = to_section(section["box_detector"])
         assert set(box_detector) == {field.name for field in dataclasses.fields(DetectorSettings)}
         assert box_detector["backend"] in {detector.value for detector in DetectorBackend}
+        assert box_detector["onnx_runtime"] == DEFAULT_ONNX_RUNTIME
         assert set(to_section(box_detector["thresholds"])) == {
             field.name for field in dataclasses.fields(DetectionThresholds)
         }
@@ -124,6 +129,7 @@ def test_family_preset_matches_settings_schema(path: Path) -> None:
     )
     if "backend" in backend_section:
         assert backend_section["backend"] == path.parent.name
+    assert backend_section["onnx_runtime"] == DEFAULT_ONNX_RUNTIME
 
 
 def test_family_presets_cover_every_backend() -> None:
@@ -187,7 +193,7 @@ def test_box_detector_must_match_the_backend() -> None:
         batch_size=2,
         device=Device.CPU,
         runtime=RuntimeKind.TRITON,
-        onnx_providers=(OnnxExecutionProvider.CPU,),
+        onnx_runtime=OnnxRuntimeOptions(accelerator=OnnxAccelerator.CPU),
         triton_url="triton:8001",
         triton_protocol=TritonProtocol.GRPC,
     )
@@ -197,7 +203,7 @@ def test_box_detector_must_match_the_backend() -> None:
         batch_size=2,
         device=Device.CPU,
         runtime=RuntimeKind.TRITON,
-        onnx_providers=(OnnxExecutionProvider.CPU,),
+        onnx_runtime=OnnxRuntimeOptions(accelerator=OnnxAccelerator.CPU),
         triton_url="triton:8001",
         triton_protocol=TritonProtocol.GRPC,
     )

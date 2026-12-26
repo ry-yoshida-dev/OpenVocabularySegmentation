@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-15T08:37:39.751845Z"
+exclude-newer = "2026-12-19T11:11:38.033044Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -969,8 +969,8 @@ dependencies = [
 
 [[package]]
 name = "inference-engine"
-version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/InferenceEngine.git#5a1d81e2644889caa369d024c1a4508bad4d9ede" }
+version = "0.1.0"
+source = { git = "https://github.com/ry-yoshida-dev/InferenceEngine.git#f98f8dc137ae2719dfafc2884833dc054bebe583" }
 dependencies = [
     { name = "numpy" },
     { name = "torch" },
@@ -1901,7 +1901,7 @@ wheels = [
 [[package]]
 name = "open-vocabulary-detector"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git#4fe2c1d8d1a32d193552968dfc617a7ee7d00712" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git#267049f484382151747d76b35b194a422337ed2a" }
 dependencies = [
     { name = "array-type" },
     { name = "geometry" },

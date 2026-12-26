@@ -18,7 +18,7 @@ class PromptableSegmenterSettings(RuntimeSettings):
     Everything needed to load and run a promptable segmenter, identical for every backend.
 
     The fields map one-to-one onto the ``promptable_segmenter`` section of the YAML presets under
-    ``config/promptable``. ``device``, ``precision``, ``runtime``, ``onnx_providers``, ``triton_url`` and
+    ``config/promptable``. ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url`` and
     ``triton_protocol`` are the fields of ``RuntimeSettings``: ``ONNX`` and ``TRITON`` run the graphs of an export
     directory written by ``export_onnx`` or ``export_triton`` (SAM-family backends). Prompt coordinates are model
     inputs too: in ``bfloat16`` a point near the far edge of a 1024-pixel model input is rounded to a few pixels, as
