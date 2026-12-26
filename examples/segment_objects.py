@@ -19,8 +19,7 @@ from pathlib import Path
 
 import numpy as np
 from geometry import Points2D
-from image_container import ChannelOrder, ImageContainer
-from PIL import Image, ImageOps
+from image_container import PILImageContainer
 
 from open_vocabulary_segmentation import (
     Device,
@@ -239,7 +238,7 @@ def main() -> None:
         triton_url=arguments.triton_url,
         triton_protocol=arguments.triton_protocol,
     ).build()
-    image: Image.Image = ImageOps.exif_transpose(Image.open(arguments.image)).convert("RGB")
+    image: PILImageContainer = PILImageContainer.from_path(str(arguments.image))
     encoding: EncodedImage = segmenter.encode(image)
     prompts: list[ObjectPrompt] = [parse_object(description) for description in arguments.objects]
     result: ObjectSegmentationResult = segmenter.segment(encoding, prompts, arguments.mask_output)
@@ -258,8 +257,7 @@ def main() -> None:
         result = segmenter.segment(encoding, [refined_prompt, *prompts[1:]], arguments.mask_output)
         print_result("after refinement", result)
 
-    source = ImageContainer.register(image, ChannelOrder.RGB)
-    MaskOverlayRenderer().render_objects(source, result).save(str(arguments.output))
+    MaskOverlayRenderer().render_objects(image, result).save(str(arguments.output))
 
 
 if __name__ == "__main__":

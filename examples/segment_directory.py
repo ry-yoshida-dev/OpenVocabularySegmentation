@@ -13,8 +13,7 @@ Box-prompted backends (``sam``, ``sam2``) also need ``--box-detector-backend`` a
 import argparse
 from pathlib import Path
 
-from image_container import ChannelOrder, ImageContainer
-from PIL import Image, ImageOps
+from image_container import ImageIterator, PILImageContainer
 
 from open_vocabulary_segmentation import (
     DetectionThresholds,
@@ -34,7 +33,6 @@ from open_vocabulary_segmentation import (
     VisualQuery,
 )
 
-IMAGE_SUFFIXES: frozenset[str] = frozenset({".jpg", ".jpeg", ".png", ".bmp", ".webp"})
 CLASS_QUERY_SEPARATOR: str = ":"
 QUERY_SEPARATOR: str = ","
 
@@ -83,24 +81,6 @@ def describe_query(query: PromptQuery) -> str:
             return text
         case VisualQuery(references=references):
             return f"<{len(references)} reference images>"
-
-
-def load_image(path: Path) -> Image.Image:
-    """
-    Read an image upright (EXIF orientation applied) in RGB and close its file.
-
-    Parameters
-    ----------
-    path : Path
-        Image file.
-
-    Returns
-    -------
-    Image.Image
-        RGB image, fully loaded.
-    """
-    with Image.open(path) as image:
-        return ImageOps.exif_transpose(image).convert("RGB")
 
 
 def build_box_detector(arguments: argparse.Namespace) -> DetectorSettings | None:
@@ -160,12 +140,9 @@ def main() -> None:
     parser.add_argument("--precision", type=Precision, choices=list(Precision), default=Precision.FLOAT32)
     arguments: argparse.Namespace = parser.parse_args()
 
-    image_directory: Path = arguments.image_directory
-    image_paths: list[Path] = sorted(
-        path for path in image_directory.iterdir() if path.suffix.lower() in IMAGE_SUFFIXES
-    )
-    if not image_paths:
-        raise FileNotFoundError(f"no images found in {image_directory}")
+    image_paths: list[Path] = [
+        Path(path) for path in ImageIterator.find_paths([arguments.image_directory], is_recursive=False)
+    ]
     output_directory: Path = arguments.output_directory
     output_directory.mkdir(parents=True, exist_ok=True)
 
@@ -185,7 +162,7 @@ def main() -> None:
     renderer: MaskOverlayRenderer = MaskOverlayRenderer()
     for start in range(0, len(image_paths), arguments.batch_size):
         batch_paths: list[Path] = image_paths[start : start + arguments.batch_size]
-        images: list[Image.Image] = [load_image(path) for path in batch_paths]
+        images: list[PILImageContainer] = [PILImageContainer.from_path(str(path)) for path in batch_paths]
         results: list[SegmentationResult] = segmenter.segment_images(images, prompt)
         for path, image, result in zip(batch_paths, images, results, strict=True):
             print(f"{path.name}: {len(result)} instances")
@@ -195,8 +172,7 @@ def main() -> None:
                     + f"{segmentation.confidence:.3f} {segmentation.area:8d}px "
                     + f"{segmentation.box.value.round(1).tolist()}"
                 )
-            source = ImageContainer.register(image, ChannelOrder.RGB)
-            renderer.render(source, result).save(str(output_directory / f"{path.stem}_overlay.png"))
+            renderer.render(image, result).save(str(output_directory / f"{path.stem}_overlay.png"))
 
 
 if __name__ == "__main__":

@@ -25,7 +25,7 @@ dependencies = [
     "geometry>=0.2.2",
     "open-vocabulary-detector>=0.0.1",
     "inference-engine>=0.1.0",
-    "image-container>=0.0.1",
+    "image-container>=0.1.0",
     "opencv-contrib-python",
     "array-type>=0.1.0",
 ]
