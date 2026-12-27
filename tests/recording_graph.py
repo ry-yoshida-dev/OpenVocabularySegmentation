@@ -1,14 +1,14 @@
 from collections.abc import Mapping
 
 import torch
-from inference_engine import Array, GraphRuntime
+from inference_engine import Array, ModelRuntime
 
 
-class RecordingGraph(GraphRuntime):
+class RecordingGraph(ModelRuntime):
     """Graph that runs another and records the inputs and outputs of every call."""
 
-    def __init__(self, graph: GraphRuntime) -> None:
-        self.graph: GraphRuntime = graph
+    def __init__(self, graph: ModelRuntime) -> None:
+        self.graph: ModelRuntime = graph
         self.calls: list[tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]]] = []
 
     @property

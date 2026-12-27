@@ -30,7 +30,7 @@ The memory attention is exported inside `ExportableRotaryEncoding`, which replac
 | [attention.py](./attention.py) | `MemoryAttentionGraph`: the memory attention, on memory split by frame. |
 | [encoder.py](./encoder.py) | `MemoryEncoderGraph`: the memory encoder. |
 | [modules.py](./modules.py) | `MemoryTrackerModules`: the PyTorch modules of the five graphs, wrapping one video model. |
-| [towers.py](./towers.py) | `MemoryTrackerTowers`: the five graphs, run by any `GraphRuntime`, and their installation in a model. |
+| [towers.py](./towers.py) | `MemoryTrackerTowers`: the five graphs, run by any `ModelRuntime`, and their installation in a model. |
 | [exportable_rotary_encoding.py](./exportable_rotary_encoding.py) | `ExportableRotaryEncoding`: the rotary encoding of the memory attention in a traceable form, during export. |
 | [adapter.py](./adapter.py) | `GraphAdapter`: runs a graph and returns its outputs on the device and in the dtype of the model. |
 | [image_features_adapter.py](./image_features_adapter.py) | `ImageFeaturesAdapter`: stands in for `get_image_features`. |

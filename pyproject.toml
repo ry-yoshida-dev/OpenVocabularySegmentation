@@ -24,7 +24,7 @@ dependencies = [
     "transformers>=5.0",
     "geometry>=0.3.0",
     "open-vocabulary-detector>=0.1.0",
-    "inference-engine>=0.2.0",
+    "inference-engine>=0.3.0",
     "image-container>=0.4.0",
     "image-size>=0.1.0",
     "opencv-contrib-python",
@@ -38,8 +38,8 @@ Homepage = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation"
 "Bug Tracker" = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation/issues"
 
 [project.optional-dependencies]
-onnx = ["inference-engine[onnx]>=0.2.0"]
-triton = ["inference-engine[triton]>=0.2.0"]
+onnx = ["inference-engine[onnx]>=0.3.0"]
+triton = ["inference-engine[triton]>=0.3.0"]
 dev = [
     "open-vocabulary-segmentation[onnx,triton]",
     "pytest>=8.0",

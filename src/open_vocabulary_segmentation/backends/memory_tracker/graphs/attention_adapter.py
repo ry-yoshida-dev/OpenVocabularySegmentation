@@ -1,5 +1,5 @@
 import torch
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime
 
 from .adapter import GraphAdapter
 
@@ -13,15 +13,15 @@ class MemoryAttentionAdapter(GraphAdapter):
     the current frame.
     """
 
-    def __init__(self, graph: GraphRuntime) -> None:
+    def __init__(self, graph: ModelRuntime) -> None:
         """
         Parameters
         ----------
-        graph : GraphRuntime
+        graph : ModelRuntime
             Graph of ``MemoryAttentionGraph``.
         """
         super().__init__()
-        self._graph: GraphRuntime = graph
+        self._graph: ModelRuntime = graph
 
     def forward(
         self,

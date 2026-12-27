@@ -1,12 +1,12 @@
 import pytest
 import torch
-from inference_engine import Array, GraphRuntime
+from inference_engine import Array, ModelRuntime
 from recording_graph import RecordingGraph
 
 from open_vocabulary_segmentation.backends.tracker_export import GraphCallRecorder
 
 
-class MetaGraph(GraphRuntime):
+class MetaGraph(ModelRuntime):
     """Graph whose tensors stay on the meta device, as those of a GPU session stay on the GPU."""
 
     @property

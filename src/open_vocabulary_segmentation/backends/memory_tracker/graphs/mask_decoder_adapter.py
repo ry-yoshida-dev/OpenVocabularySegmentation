@@ -1,5 +1,5 @@
 import torch
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime
 
 from .adapter import GraphAdapter
 
@@ -14,22 +14,22 @@ class MaskDecoderAdapter(GraphAdapter):
 
     def __init__(
         self,
-        single_mask_decoder: GraphRuntime,
-        multi_mask_decoder: GraphRuntime,
+        single_mask_decoder: ModelRuntime,
+        multi_mask_decoder: ModelRuntime,
         conv_s0: torch.nn.Module,
         conv_s1: torch.nn.Module,
     ) -> None:
         """
         Parameters
         ----------
-        single_mask_decoder, multi_mask_decoder : GraphRuntime
+        single_mask_decoder, multi_mask_decoder : ModelRuntime
             Graphs of ``TrackerMaskDecoderGraph`` with the one-mask and the three-mask head.
         conv_s0, conv_s1 : torch.nn.Module
             Projections of the high-resolution maps of the replaced decoder.
         """
         super().__init__()
-        self._single_mask_decoder: GraphRuntime = single_mask_decoder
-        self._multi_mask_decoder: GraphRuntime = multi_mask_decoder
+        self._single_mask_decoder: ModelRuntime = single_mask_decoder
+        self._multi_mask_decoder: ModelRuntime = multi_mask_decoder
         self.conv_s0: torch.nn.Module = conv_s0
         self.conv_s1: torch.nn.Module = conv_s1
 
@@ -75,7 +75,7 @@ class MaskDecoderAdapter(GraphAdapter):
             raise ValueError("the mask decoder graph of a tracker takes no personalization inputs.")
         if len(high_resolution_features) != 2:
             raise ValueError(f"expected 2 high-resolution maps. got {len(high_resolution_features)}")
-        graph: GraphRuntime = self._multi_mask_decoder if multimask_output else self._single_mask_decoder
+        graph: ModelRuntime = self._multi_mask_decoder if multimask_output else self._single_mask_decoder
         outputs: dict[str, torch.Tensor] = self.run(
             graph,
             {

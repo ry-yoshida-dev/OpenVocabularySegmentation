@@ -35,15 +35,11 @@ class ConceptExportLoader:
         """
         directory: Path = Path(settings.weights_path)
         manifest: ConceptExportManifest = ConceptExportManifest.read(directory)
-        if manifest.runtime is not settings.runtime:
-            raise ValueError(
-                f"{directory} was exported for runtime {manifest.runtime}, not {settings.runtime}; "
-                + "export the checkpoint again for this runtime."
-            )
+        manifest.check_runtime(settings.runtime, directory)
         towers: Sam3ConceptTowers = Sam3ConceptTowers(
-            vision=settings.open_graph(directory, manifest.vision),
-            text=settings.open_graph(directory, manifest.text),
-            geometry=settings.open_graph(directory, manifest.geometry),
-            detector=settings.open_graph(directory, manifest.detector),
+            vision=settings.open_model(directory, manifest.vision),
+            text=settings.open_model(directory, manifest.text),
+            geometry=settings.open_model(directory, manifest.geometry),
+            detector=settings.open_model(directory, manifest.detector),
         )
         return Sam3Segmenter(settings, towers)

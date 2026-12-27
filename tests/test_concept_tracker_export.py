@@ -6,7 +6,7 @@ import pytest
 import torch
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import GraphExportSettings, Precision, RuntimeKind, TritonModelConfig, TritonProtocol
+from inference_engine import OnnxExportSettings, Precision, RuntimeKind, TritonModelConfig, TritonProtocol
 from inference_engine.testing import InProcessTritonServer
 from PIL import Image
 from tracking_scenarios import FRAME_COUNT, assert_same_concept_frames, concept_settings_of, noise_frames
@@ -77,7 +77,7 @@ def triton_export(sam3_video_checkpoint: Path, tmp_path_factory: pytest.TempPath
     ConceptTrackerOnnxExporter().export(
         concept_settings_of(sam3_video_checkpoint),
         directory,
-        GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix=TRITON_PREFIX),
+        OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix=TRITON_PREFIX),
     )
     return directory
 
@@ -144,7 +144,7 @@ def test_triton_export_serves_every_graph_without_server_batching(sam3_video_che
     ConceptTrackerOnnxExporter().export(
         concept_settings_of(sam3_video_checkpoint),
         tmp_path,
-        GraphExportSettings(
+        OnnxExportSettings(
             runtime=RuntimeKind.TRITON,
             triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
         ),

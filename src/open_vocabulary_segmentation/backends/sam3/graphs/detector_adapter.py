@@ -1,5 +1,5 @@
 import torch
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime
 from transformers.modeling_outputs import BaseModelOutputWithPooling
 from transformers.models.sam3.modeling_sam3 import Sam3ImageSegmentationOutput
 
@@ -17,18 +17,18 @@ class DetectorAdapter(GraphAdapter):
     never encodes text itself.
     """
 
-    def __init__(self, vision: GraphRuntime, detector: GraphRuntime) -> None:
+    def __init__(self, vision: ModelRuntime, detector: ModelRuntime) -> None:
         """
         Parameters
         ----------
-        vision : GraphRuntime
+        vision : ModelRuntime
             Graph of ``Sam3VideoVisionGraph``.
-        detector : GraphRuntime
+        detector : ModelRuntime
             Graph of ``Sam3DetectorGraph``.
         """
         super().__init__()
-        self._vision: GraphRuntime = vision
-        self._detector: GraphRuntime = detector
+        self._vision: ModelRuntime = vision
+        self._detector: ModelRuntime = detector
 
     def get_vision_features(self, pixel_values: torch.Tensor, **kwargs: object) -> Sam3VideoFeatures:
         """

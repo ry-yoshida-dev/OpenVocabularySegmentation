@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from array_type import BoolArray, Float32Array, Float64Array, Int64Array
 from image_size import ImageSize
-from inference_engine import GraphRuntime, HostUpload, TorchRuntime
+from inference_engine import HostUpload, ModelRuntime, TorchRuntime
 from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 from transformers import Sam3LiteTextModel, Sam3Model, Sam3Processor
@@ -303,7 +303,7 @@ class Sam3Segmenter(OpenVocabularySegmenter):
                     )
                 )
         prompt_features, prompt_mask = PromptEncoding.padded_rows(rows)
-        detector: GraphRuntime = self._towers.detector
+        detector: ModelRuntime = self._towers.detector
         inputs: dict[str, torch.Tensor] = self._select_images(
             features, group.image_indices, len(prediction.image_sizes)
         )

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime
 
 from ..model_types import MemoryTrackerModel
 from .attention_adapter import MemoryAttentionAdapter
@@ -21,16 +21,16 @@ class MemoryTrackerTowers:
 
     Attributes
     ----------
-    vision : GraphRuntime | None
+    vision : ModelRuntime | None
         ``TrackerVisionGraph``; ``None`` for a model without an image encoder, whose features are given to it (the
         tracker of SAM 3 video).
-    single_mask_decoder : GraphRuntime
+    single_mask_decoder : ModelRuntime
         ``TrackerMaskDecoderGraph`` with the one-mask head.
-    multi_mask_decoder : GraphRuntime
+    multi_mask_decoder : ModelRuntime
         ``TrackerMaskDecoderGraph`` with the three-mask head.
-    memory_attention : GraphRuntime
+    memory_attention : ModelRuntime
         ``MemoryAttentionGraph``.
-    memory_encoder : GraphRuntime
+    memory_encoder : ModelRuntime
         ``MemoryEncoderGraph``.
 
     Raises
@@ -39,11 +39,11 @@ class MemoryTrackerTowers:
         If the vision graph does not return every image feature the tracker reads.
     """
 
-    vision: GraphRuntime | None
-    single_mask_decoder: GraphRuntime
-    multi_mask_decoder: GraphRuntime
-    memory_attention: GraphRuntime
-    memory_encoder: GraphRuntime
+    vision: ModelRuntime | None
+    single_mask_decoder: ModelRuntime
+    multi_mask_decoder: ModelRuntime
+    memory_attention: ModelRuntime
+    memory_encoder: ModelRuntime
 
     def __post_init__(self) -> None:
         if self.vision is None:

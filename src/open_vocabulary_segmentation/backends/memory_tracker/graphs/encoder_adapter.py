@@ -1,5 +1,5 @@
 import torch
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime
 
 from .adapter import GraphAdapter
 
@@ -13,15 +13,15 @@ class MemoryEncoderAdapter(GraphAdapter):
     which projects the same features once per object.
     """
 
-    def __init__(self, graph: GraphRuntime) -> None:
+    def __init__(self, graph: ModelRuntime) -> None:
         """
         Parameters
         ----------
-        graph : GraphRuntime
+        graph : ModelRuntime
             Graph of ``MemoryEncoderGraph``.
         """
         super().__init__()
-        self._graph: GraphRuntime = graph
+        self._graph: ModelRuntime = graph
 
     def forward(self, vision_features: torch.Tensor, masks: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """

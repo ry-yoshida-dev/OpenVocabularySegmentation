@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 
 import torch
-from inference_engine import GraphRuntime, HostUpload
+from inference_engine import HostUpload, ModelRuntime
 
 
 class GraphAdapter(torch.nn.Module):
@@ -13,13 +13,13 @@ class GraphAdapter(torch.nn.Module):
     """
 
     @staticmethod
-    def run(graph: GraphRuntime, inputs: Mapping[str, torch.Tensor], like: torch.Tensor) -> dict[str, torch.Tensor]:
+    def run(graph: ModelRuntime, inputs: Mapping[str, torch.Tensor], like: torch.Tensor) -> dict[str, torch.Tensor]:
         """
         Run a graph and return its outputs where the model computes.
 
         Parameters
         ----------
-        graph : GraphRuntime
+        graph : ModelRuntime
             Graph to run.
         inputs : Mapping[str, torch.Tensor]
             Exactly the inputs of the graph.

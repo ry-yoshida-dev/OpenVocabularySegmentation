@@ -38,7 +38,7 @@ class MaskDecoderModules:
         Returns
         -------
         MaskDecoderTowers
-            Towers backed by ``TorchGraphRuntime``.
+            Towers backed by ``TorchModelRuntime``.
         """
         return MaskDecoderTowers(
             image_encoder=self.image_encoder.to_graph(runtime),

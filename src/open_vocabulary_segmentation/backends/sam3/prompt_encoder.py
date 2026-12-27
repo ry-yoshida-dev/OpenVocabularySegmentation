@@ -3,7 +3,7 @@ from typing import ClassVar
 
 import torch
 from image_size import ImageSize
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime
 from open_vocabulary_detector import Prompt, TextQuery, VisualQuery, VisualReference
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Sam3Processor, Sam3VideoProcessor
@@ -123,7 +123,7 @@ class PromptEncoder:
         ReferenceGeometry
             One token per box followed by the CLS token.
         """
-        graph: GraphRuntime = self._towers.geometry
+        graph: ModelRuntime = self._towers.geometry
         boxes: ExemplarTensors = ExemplarTensors.build((exemplars,), (image_size,))
         inputs: dict[str, torch.Tensor] = {
             name: values[image_index : image_index + 1] for name, values in features.items()

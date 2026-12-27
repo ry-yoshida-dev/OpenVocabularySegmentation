@@ -12,6 +12,6 @@ records what each graph receives and traces the graph on it. In a Triton reposit
 
 | Component | Description |
 | --------- | ----------- |
-| [recorded_graphs.py](./recorded_graphs.py) | `RecordedGraphs`, which records the graphs of a video model during the example run and exports them. |
+| [recorded_graphs.py](./recorded_graphs.py) | `RecordedGraphs`, which records the graphs of a video model during the example run and describes them for an export. |
 | [graph_call_recorder.py](./graph_call_recorder.py) | `GraphCallRecorder`, which runs a graph, records its inputs and gives the largest call, repeated along the dynamic axes, to trace it on. |
 | [noise_frames.py](./noise_frames.py) | `NoiseFrames`, the reproducible noise frames of the example run. |

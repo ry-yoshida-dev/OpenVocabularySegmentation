@@ -1,17 +1,18 @@
 from pathlib import Path
 from typing import ClassVar
 
-from inference_engine import Device, GraphExporter, GraphExportSettings, Precision, TorchRuntime
+from inference_engine import Device, OnnxCheckpointExporter, OnnxExportSettings, Precision, TorchRuntime
 from open_vocabulary_detector import ImageSize
 from PIL import Image
 
 from ....object_prompt import ObjectPrompt
 from ....video.object_tracking import ObjectTrackerSettings
 from ...tracker_export import NoiseFrames, RecordedGraphs
-from ..graphs import MemoryTrackerModules, MemoryTrackerTowers
+from ..graphs import ExportableRotaryEncoding, MemoryTrackerModules, MemoryTrackerTowers
 from ..session import MemoryTrackingSession
 from ..tracker import MemoryObjectTracker
 from .manifest import TrackerExportManifest
+from .source import TrackerExportSource
 
 
 class TrackerOnnxExporter:
@@ -33,7 +34,7 @@ class TrackerOnnxExporter:
     EXAMPLE_BOX: ClassVar[tuple[float, float, float, float]] = (30.0, 20.0, 60.0, 44.0)
 
     def export(
-        self, settings: ObjectTrackerSettings, directory: Path, export_settings: GraphExportSettings | None = None
+        self, settings: ObjectTrackerSettings, directory: Path, export_settings: OnnxExportSettings | None = None
     ) -> TrackerExportManifest:
         """
         Export the graphs of the checkpoint of ``settings``.
@@ -48,7 +49,7 @@ class TrackerOnnxExporter:
         directory : Path
             Directory to write; created when missing, and files of an earlier export are overwritten. A Triton model
             repository goes into its ``TrackerExportManifest.TRITON_REPOSITORY_DIRECTORY``.
-        export_settings : GraphExportSettings | None
+        export_settings : OnnxExportSettings | None
             Runtime to export for, with the names and serving options of Triton models; None exports for ONNX Runtime.
 
         Returns
@@ -88,15 +89,8 @@ class TrackerOnnxExporter:
         )
         for _ in session.propagate():
             pass
-        graphs: GraphExporter = (GraphExportSettings() if export_settings is None else export_settings).exporter(
-            directory, settings.weights_path
-        )
-        manifest: TrackerExportManifest = TrackerExportManifest(
-            source_weights_path=settings.weights_path,
-            runtime=graphs.runtime,
-            **recorded.export(graphs),
-        )
-        processor.save_pretrained(str(directory))
-        MemoryObjectTracker.save_exported(model, directory)
-        manifest.write(directory)
-        return manifest
+        exporter: OnnxCheckpointExporter = (
+            OnnxExportSettings() if export_settings is None else export_settings
+        ).exporter(directory, settings.weights_path)
+        with ExportableRotaryEncoding():
+            return exporter.export_checkpoint(TrackerExportSource(settings, model, processor, recorded))

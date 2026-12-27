@@ -11,12 +11,12 @@ from triton_serving import URL, serve
 
 from open_vocabulary_segmentation import (
     Device,
-    GraphExportSettings,
     MaskOutput,
     ObjectAppearance,
     ObjectPrompt,
     ObjectSegmentationResult,
     OnnxAccelerator,
+    OnnxExportSettings,
     OnnxRuntimeOptions,
     Precision,
     PromptableBackend,
@@ -30,6 +30,7 @@ from open_vocabulary_segmentation.backends.mask_decoder.export import (
     PromptableExportManifest,
     PromptableSegmenterOnnxExporter,
 )
+from open_vocabulary_segmentation.backends.mask_decoder.export.source import PromptableExportSource
 from open_vocabulary_segmentation.object_prompt import MaskLogits
 
 BACKENDS: list[PromptableBackend] = [
@@ -171,7 +172,7 @@ def triton_export(
     PromptableSegmenterOnnxExporter().export(
         torch_settings(sam_checkpoints[backend], backend),
         directory,
-        GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="segmenter"),
+        OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="segmenter"),
     )
     return directory
 
@@ -242,7 +243,7 @@ def test_triton_export_serves_the_decoders_without_server_batching(
     PromptableSegmenterOnnxExporter().export(
         torch_settings(sam_checkpoints[PromptableBackend.SAM2], PromptableBackend.SAM2),
         tmp_path,
-        GraphExportSettings(
+        OnnxExportSettings(
             runtime=RuntimeKind.TRITON,
             triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
         ),
@@ -250,7 +251,7 @@ def test_triton_export_serves_the_decoders_without_server_batching(
     manifest: PromptableExportManifest = PromptableExportManifest.read(tmp_path)
     prefix: str = sam_checkpoints[PromptableBackend.SAM2].name
     assert manifest.runtime is RuntimeKind.TRITON
-    assert manifest.image_encoder == f"{prefix}_{PromptableSegmenterOnnxExporter.IMAGE_ENCODER_ROLE}"
+    assert manifest.image_encoder == f"{prefix}_{PromptableExportSource.IMAGE_ENCODER_ROLE}"
     repository: Path = tmp_path / PromptableExportManifest.TRITON_REPOSITORY_DIRECTORY
     assert sorted(path.name for path in repository.iterdir()) == [
         f"{prefix}_image_encoder",
@@ -275,7 +276,7 @@ def test_exports_load_with_their_own_runtime_and_backend_only(
     )
     PromptableSegmenterOnnxExporter().export(settings, tmp_path / "onnx")
     PromptableSegmenterOnnxExporter().export(
-        settings, tmp_path / "triton", GraphExportSettings(runtime=RuntimeKind.TRITON)
+        settings, tmp_path / "triton", OnnxExportSettings(runtime=RuntimeKind.TRITON)
     )
     with pytest.raises(ValueError, match="exported for runtime triton, not onnx"):
         exported_settings(settings, tmp_path / "triton", RuntimeKind.ONNX).build()

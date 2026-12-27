@@ -4,18 +4,19 @@ from typing import ClassVar
 import numpy as np
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import Device, GraphExporter, GraphExportSettings, Precision, TorchRuntime
+from inference_engine import Device, OnnxCheckpointExporter, OnnxExportSettings, Precision, TorchRuntime
 from open_vocabulary_detector import ImageSize, Prompt, TextQuery, VisualQuery, VisualReference
 from PIL import Image
 
 from ....video.concept_tracking import ConceptTrackerSettings, ConceptTrackingParameters
-from ...memory_tracker.graphs import MemoryTrackerTowers
+from ...memory_tracker.graphs import ExportableRotaryEncoding, MemoryTrackerTowers
 from ...tracker_export import NoiseFrames, RecordedGraphs
 from ..concept_tracker import Sam3ConceptTracker
 from ..concept_tracking_session import Sam3ConceptTrackingSession
 from ..graphs import Sam3ConceptTowers, Sam3VideoModules, Sam3VideoTowers
 from ..prompt_encoder import PromptEncoder
 from .manifest import ConceptTrackerExportManifest
+from .source import ConceptTrackerExportSource
 
 
 class ConceptTrackerOnnxExporter:
@@ -45,7 +46,7 @@ class ConceptTrackerOnnxExporter:
     ATTENTION_IMPLEMENTATION: ClassVar[str] = "eager"
 
     def export(
-        self, settings: ConceptTrackerSettings, directory: Path, export_settings: GraphExportSettings | None = None
+        self, settings: ConceptTrackerSettings, directory: Path, export_settings: OnnxExportSettings | None = None
     ) -> ConceptTrackerExportManifest:
         """
         Export the graphs of the checkpoint of ``settings``.
@@ -60,7 +61,7 @@ class ConceptTrackerOnnxExporter:
         directory : Path
             Directory to write; created when missing, and files of an earlier export are overwritten. A Triton model
             repository goes into its ``ConceptTrackerExportManifest.TRITON_REPOSITORY_DIRECTORY``.
-        export_settings : GraphExportSettings | None
+        export_settings : OnnxExportSettings | None
             Runtime to export for, with the names and serving options of Triton models; None exports for ONNX Runtime.
 
         Returns
@@ -103,19 +104,13 @@ class ConceptTrackerOnnxExporter:
         )
         for _ in session.propagate():
             pass
-        graphs: GraphExporter = (GraphExportSettings() if export_settings is None else export_settings).exporter(
-            directory, settings.weights_path
-        )
-        manifest: ConceptTrackerExportManifest = ConceptTrackerExportManifest(
-            source_weights_path=settings.weights_path,
-            runtime=graphs.runtime,
-            **concept.export(graphs),
-            **tracker.export(graphs, {"single_mask_decoder": "multi_mask_decoder"}),
-        )
-        processor.save_pretrained(str(directory))
-        Sam3ConceptTracker.save_exported(model, directory)
-        manifest.write(directory)
-        return manifest
+        exporter: OnnxCheckpointExporter = (
+            OnnxExportSettings() if export_settings is None else export_settings
+        ).exporter(directory, settings.weights_path)
+        with ExportableRotaryEncoding():
+            return exporter.export_checkpoint(
+                ConceptTrackerExportSource(settings, model, processor, concept=concept, tracker=tracker)
+            )
 
     def _example_prompt(self, reference_image: Image.Image) -> Prompt:
         boxes: Boxes2D[FloatArray] = Boxes2D.register(

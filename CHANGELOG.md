@@ -5,6 +5,15 @@ All notable changes are recorded here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0.0, a minor version may break
 the API.
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** `export` of every exporter takes the `OnnxExportSettings` of
+  [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) 0.3.0, the new name of `GraphExportSettings`,
+  which is also importable from `open_vocabulary_segmentation` under the new name only. Exports made before still load.
+- **Breaking:** towers built by hand take a `ModelRuntime`, the new name of `GraphRuntime`.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

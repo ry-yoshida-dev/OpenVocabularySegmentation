@@ -7,7 +7,7 @@ import pytest
 import torch
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import GraphRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchRuntime
 from inference_engine.testing import InProcessTritonServer
 from PIL import Image
 from recording_graph import RecordingGraph
@@ -19,8 +19,8 @@ from open_vocabulary_segmentation import (
     DetectorBackend,
     DetectorSettings,
     Device,
-    GraphExportSettings,
     ImageExemplars,
+    OnnxExportSettings,
     OpenVocabularySegmenter,
     Precision,
     Prompt,
@@ -37,6 +37,7 @@ from open_vocabulary_segmentation import (
 )
 from open_vocabulary_segmentation.backends.sam3 import Sam3Segmenter
 from open_vocabulary_segmentation.backends.sam3.concept_export import ConceptExportManifest, Sam3ConceptOnnxExporter
+from open_vocabulary_segmentation.backends.sam3.concept_export.source import ConceptExportSource
 from open_vocabulary_segmentation.backends.sam3.graphs import Sam3ConceptTowers, Sam3DetectorGraph
 
 # Absolute tolerance on logits: the export runs eager attention and ONNX Runtime kernels, PyTorch SDPA.
@@ -93,8 +94,8 @@ def recorded_segmenter(settings: SegmenterSettings, towers: Sam3ConceptTowers) -
 def exported_towers(settings: SegmenterSettings) -> Sam3ConceptTowers:
     directory: Path = Path(settings.weights_path)
     manifest: ConceptExportManifest = ConceptExportManifest.read(directory)
-    graphs: list[GraphRuntime] = [
-        settings.open_graph(directory, name)
+    graphs: list[ModelRuntime] = [
+        settings.open_model(directory, name)
         for name in (manifest.vision, manifest.text, manifest.geometry, manifest.detector)
     ]
     return Sam3ConceptTowers(vision=graphs[0], text=graphs[1], geometry=graphs[2], detector=graphs[3])
@@ -139,7 +140,7 @@ def triton_export(sam3_concept_checkpoint: Path, tmp_path_factory: pytest.TempPa
     Sam3ConceptOnnxExporter().export(
         torch_settings(sam3_concept_checkpoint),
         directory,
-        GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="concept"),
+        OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="concept"),
     )
     return directory
 
@@ -200,7 +201,7 @@ def test_triton_export_serves_geometry_and_detector_without_server_batching(
     Sam3ConceptOnnxExporter().export(
         torch_settings(sam3_concept_checkpoint),
         tmp_path,
-        GraphExportSettings(
+        OnnxExportSettings(
             runtime=RuntimeKind.TRITON,
             triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
         ),
@@ -208,7 +209,7 @@ def test_triton_export_serves_geometry_and_detector_without_server_batching(
     manifest: ConceptExportManifest = ConceptExportManifest.read(tmp_path)
     prefix: str = sam3_concept_checkpoint.name
     assert manifest.runtime is RuntimeKind.TRITON
-    assert manifest.vision == f"{prefix}_{Sam3ConceptOnnxExporter.VISION_ROLE}"
+    assert manifest.vision == f"{prefix}_{ConceptExportSource.VISION_ROLE}"
     repository: Path = tmp_path / "model_repository"
 
     def config_of(name: str) -> str:

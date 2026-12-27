@@ -69,6 +69,6 @@ class Sam3VideoModules:
         Returns
         -------
         Sam3VideoTowers
-            Towers backed by ``TorchGraphRuntime``.
+            Towers backed by ``TorchModelRuntime``.
         """
         return Sam3VideoTowers(concept=self.concept.to_towers(runtime), tracker=self.tracker.to_towers(runtime))

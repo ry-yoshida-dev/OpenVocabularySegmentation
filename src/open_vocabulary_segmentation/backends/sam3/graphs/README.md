@@ -32,7 +32,7 @@ detections and tracks.
 | [geometry.py](./geometry.py) | `Sam3GeometryGraph`: the geometry encoder of the boxes of one image. |
 | [detector.py](./detector.py) | `Sam3DetectorGraph`: DETR encoder and decoder, scoring and mask decoder on prompt rows. |
 | [modules.py](./modules.py) | `Sam3ConceptModules`: the PyTorch modules of the four graphs, wrapping one detector. |
-| [towers.py](./towers.py) | `Sam3ConceptTowers`: the four graphs, run by any `GraphRuntime`. |
+| [towers.py](./towers.py) | `Sam3ConceptTowers`: the four graphs, run by any `ModelRuntime`. |
 | [video_vision.py](./video_vision.py) | `Sam3VideoVisionGraph`: the vision encoder of SAM 3 video, giving the detector and tracker features of a frame. |
 | [video_features.py](./video_features.py) | `Sam3VideoFeatures`: the outputs of the video vision graph, standing in for the vision outputs of the detector. |
 | [detector_adapter.py](./detector_adapter.py) | `DetectorAdapter`: runs the vision and detector graphs in place of the detector of the video model. |

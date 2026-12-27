@@ -75,7 +75,7 @@ class MemoryTrackerModules:
         Returns
         -------
         MemoryTrackerTowers
-            Towers backed by ``TorchGraphRuntime``.
+            Towers backed by ``TorchModelRuntime``.
         """
         return MemoryTrackerTowers(
             vision=None if self.vision is None else self.vision.to_graph(runtime),

@@ -43,7 +43,7 @@ class PromptableExportManifest(ExportManifest):
     multi_mask_decoder: str
 
     @override
-    def recorded_graphs(self) -> dict[str, str]:
+    def recorded_models(self) -> dict[str, str]:
         return {
             "image_encoder": self.image_encoder,
             "single_mask_decoder": self.single_mask_decoder,

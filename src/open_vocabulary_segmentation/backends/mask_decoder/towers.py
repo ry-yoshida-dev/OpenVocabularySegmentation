@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime
 
 
 @dataclass(frozen=True, eq=False)
@@ -10,12 +10,12 @@ class MaskDecoderTowers:
 
     Attributes
     ----------
-    image_encoder : GraphRuntime
+    image_encoder : ModelRuntime
         Takes ``pixel_values`` and returns the image features, the main embedding last.
-    single_mask_decoder : GraphRuntime
+    single_mask_decoder : ModelRuntime
         Takes the image features of one image and ``PromptArrays``, and returns ``masks`` and ``iou_scores`` of the
         one-mask head.
-    multi_mask_decoder : GraphRuntime
+    multi_mask_decoder : ModelRuntime
         Same as ``single_mask_decoder`` with the three-mask head.
 
     Raises
@@ -24,9 +24,9 @@ class MaskDecoderTowers:
         If a decoder does not take every image feature.
     """
 
-    image_encoder: GraphRuntime
-    single_mask_decoder: GraphRuntime
-    multi_mask_decoder: GraphRuntime
+    image_encoder: ModelRuntime
+    single_mask_decoder: ModelRuntime
+    multi_mask_decoder: ModelRuntime
 
     def __post_init__(self) -> None:
         for decoder in (self.single_mask_decoder, self.multi_mask_decoder):
@@ -34,7 +34,7 @@ class MaskDecoderTowers:
             if missing:
                 raise ValueError(f"the mask decoders must take every image feature. missing {sorted(missing)}")
 
-    def mask_decoder(self, is_multimask: bool) -> GraphRuntime:
+    def mask_decoder(self, is_multimask: bool) -> ModelRuntime:
         """
         Decoder of a mask head.
 
@@ -45,7 +45,7 @@ class MaskDecoderTowers:
 
         Returns
         -------
-        GraphRuntime
+        ModelRuntime
             ``multi_mask_decoder`` or ``single_mask_decoder``.
         """
         return self.multi_mask_decoder if is_multimask else self.single_mask_decoder

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 import torch
-from inference_engine import GraphExportSettings, Precision, RuntimeKind, TritonModelConfig, TritonProtocol
+from inference_engine import OnnxExportSettings, Precision, RuntimeKind, TritonModelConfig, TritonProtocol
 from inference_engine.testing import InProcessTritonServer
 from tracking_scenarios import (
     BOX_PROMPT,
@@ -56,7 +56,7 @@ def triton_export(tracker_checkpoints: dict[TrackerBackend, Path], tmp_path_fact
     TrackerOnnxExporter().export(
         settings_of(TrackerBackend.SAM2, tracker_checkpoints[TrackerBackend.SAM2]),
         directory,
-        GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix=TRITON_PREFIX),
+        OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix=TRITON_PREFIX),
     )
     return directory
 
@@ -137,7 +137,7 @@ def test_triton_export_serves_every_graph_without_server_batching(
     TrackerOnnxExporter().export(
         settings_of(TrackerBackend.SAM2, tracker_checkpoints[TrackerBackend.SAM2]),
         tmp_path,
-        GraphExportSettings(
+        OnnxExportSettings(
             runtime=RuntimeKind.TRITON,
             triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
         ),

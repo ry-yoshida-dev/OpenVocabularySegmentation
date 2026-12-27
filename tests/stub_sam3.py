@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 import torch
-from inference_engine import Device, Precision, TorchGraphRuntime, TorchRuntime
+from inference_engine import Device, Precision, TorchModelRuntime, TorchRuntime
 from PIL import Image
 
 from open_vocabulary_segmentation.backends.sam3.graphs import (
@@ -65,15 +65,15 @@ class StubSam3:
         self._geometry: StubGeometry = StubGeometry()
         runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
         self.towers: Sam3ConceptTowers = Sam3ConceptTowers(
-            vision=TorchGraphRuntime(StubVision(), runtime, ("pixel_values",), Sam3VisionGraph.OUTPUT_NAMES),
-            text=TorchGraphRuntime(StubText(), runtime, Sam3TextGraph.INPUT_NAMES, Sam3TextGraph.OUTPUT_NAMES),
-            geometry=TorchGraphRuntime(
+            vision=TorchModelRuntime(StubVision(), runtime, ("pixel_values",), Sam3VisionGraph.OUTPUT_NAMES),
+            text=TorchModelRuntime(StubText(), runtime, Sam3TextGraph.INPUT_NAMES, Sam3TextGraph.OUTPUT_NAMES),
+            geometry=TorchModelRuntime(
                 self._geometry,
                 runtime,
                 (*Sam3GeometryGraph.BOX_INPUT_NAMES, *Sam3GeometryGraph.FEATURE_NAMES),
                 Sam3GeometryGraph.OUTPUT_NAMES,
             ),
-            detector=TorchGraphRuntime(
+            detector=TorchModelRuntime(
                 StubDetector(), runtime, Sam3DetectorGraph.PROMPT_INPUT_NAMES, Sam3DetectorGraph.OUTPUT_NAMES
             ),
         )

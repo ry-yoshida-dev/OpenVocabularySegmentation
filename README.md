@@ -82,7 +82,7 @@ export directory keeps the processor the client needs:
 import dataclasses
 from pathlib import Path
 
-from open_vocabulary_segmentation import GraphExportSettings, RuntimeKind, TritonProtocol
+from open_vocabulary_segmentation import OnnxExportSettings, RuntimeKind, TritonProtocol
 from open_vocabulary_segmentation.backends.mask_decoder.export import PromptableSegmenterOnnxExporter
 
 settings = PromptableSegmenterSettings(backend=PromptableBackend.SAM2, weights_path="facebook/sam2.1-hiera-large")
@@ -92,7 +92,7 @@ segmenter = dataclasses.replace(settings, weights_path="exports/sam2", runtime=R
 PromptableSegmenterOnnxExporter().export(
     settings,
     Path("exports/sam2_triton"),
-    GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="sam2"),
+    OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="sam2"),
 )
 # tritonserver --model-repository=exports/sam2_triton/model_repository
 segmenter = dataclasses.replace(

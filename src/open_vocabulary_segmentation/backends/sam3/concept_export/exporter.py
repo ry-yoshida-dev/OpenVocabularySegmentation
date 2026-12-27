@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import Device, GraphExporter, GraphExportSettings, Precision, TorchRuntime
+from inference_engine import Device, OnnxCheckpointExporter, OnnxExportSettings, Precision, TorchRuntime
 from open_vocabulary_detector import ImageSize, Prompt
 from PIL import Image
 from transformers import BatchEncoding, Sam3Processor
@@ -13,7 +13,6 @@ from transformers import BatchEncoding, Sam3Processor
 from ....exemplars import BoxExemplars
 from ....options import SegmenterBackend
 from ....settings import SegmenterSettings
-from ...mask_decoder import SegmenterGraphModule
 from ..exemplar_tensors import ExemplarTensors
 from ..graphs import Sam3ConceptModules
 from ..prompt_encoder import PromptEncoder
@@ -21,6 +20,7 @@ from ..prompt_encoding import PromptEncoding
 from ..reference_geometry import ReferenceGeometry
 from ..segmenter import Sam3Segmenter
 from .manifest import ConceptExportManifest
+from .source import ConceptExportSource
 
 
 class Sam3ConceptOnnxExporter:
@@ -45,13 +45,9 @@ class Sam3ConceptOnnxExporter:
     EXAMPLE_POSITIVE_BOX: ClassVar[tuple[float, float, float, float]] = (4.0, 6.0, 40.0, 30.0)
     EXAMPLE_NEGATIVE_BOX: ClassVar[tuple[float, float, float, float]] = (20.0, 10.0, 60.0, 44.0)
     ATTENTION_IMPLEMENTATION: ClassVar[str] = "eager"
-    VISION_ROLE: ClassVar[str] = "vision"
-    TEXT_ROLE: ClassVar[str] = "text"
-    GEOMETRY_ROLE: ClassVar[str] = "geometry"
-    DETECTOR_ROLE: ClassVar[str] = "detector"
 
     def export(
-        self, settings: SegmenterSettings, directory: Path, export_settings: GraphExportSettings | None = None
+        self, settings: SegmenterSettings, directory: Path, export_settings: OnnxExportSettings | None = None
     ) -> ConceptExportManifest:
         """
         Export the graphs of the checkpoint of ``settings``.
@@ -66,7 +62,7 @@ class Sam3ConceptOnnxExporter:
         directory : Path
             Directory to write; created when missing, and files of an earlier export are overwritten. A Triton model
             repository goes into its ``ConceptExportManifest.TRITON_REPOSITORY_DIRECTORY``.
-        export_settings : GraphExportSettings | None
+        export_settings : OnnxExportSettings | None
             Runtime to export for, with the names and serving options of Triton models; None exports for ONNX Runtime.
 
         Returns
@@ -114,50 +110,20 @@ class Sam3ConceptOnnxExporter:
             ]
         )
         box_inputs: dict[str, torch.Tensor] = self._box_inputs(exemplars, image_size)
-        graphs: GraphExporter = (GraphExportSettings() if export_settings is None else export_settings).exporter(
-            directory, settings.weights_path
+        exporter: OnnxCheckpointExporter = (
+            OnnxExportSettings() if export_settings is None else export_settings
+        ).exporter(directory, settings.weights_path)
+        return exporter.export_checkpoint(
+            ConceptExportSource(
+                settings=settings,
+                modules=modules,
+                processor=processor,
+                vision_inputs={"pixel_values": pixel_values},
+                text_inputs={"input_ids": tokens["input_ids"], "attention_mask": tokens["attention_mask"]},
+                geometry_inputs={**box_inputs, **{name: values[:1] for name, values in features.items()}},
+                detector_inputs={**features, "prompt_features": prompt_features, "prompt_mask": prompt_mask},
+            )
         )
-        manifest: ConceptExportManifest = ConceptExportManifest(
-            source_weights_path=settings.weights_path,
-            runtime=graphs.runtime,
-            vision=graphs.export(
-                self.VISION_ROLE,
-                modules.vision,
-                {"pixel_values": pixel_values},
-                modules.vision.output_names,
-                modules.vision.dynamic_axes,
-            ),
-            text=graphs.export(
-                self.TEXT_ROLE,
-                modules.text,
-                {"input_ids": tokens["input_ids"], "attention_mask": tokens["attention_mask"]},
-                modules.text.output_names,
-                modules.text.dynamic_axes,
-            ),
-            geometry=graphs.export(
-                self.GEOMETRY_ROLE,
-                modules.geometry,
-                self._inputs_of(
-                    modules.geometry, {**box_inputs, **{name: values[:1] for name, values in features.items()}}
-                ),
-                modules.geometry.output_names,
-                modules.geometry.dynamic_axes,
-                is_batched=False,
-            ),
-            detector=graphs.export(
-                self.DETECTOR_ROLE,
-                modules.detector,
-                self._inputs_of(
-                    modules.detector, {**features, "prompt_features": prompt_features, "prompt_mask": prompt_mask}
-                ),
-                modules.detector.output_names,
-                modules.detector.dynamic_axes,
-                is_batched=False,
-            ),
-        )
-        processor.save_pretrained(str(directory))
-        manifest.write(directory)
-        return manifest
 
     @staticmethod
     def _boxes(xyxy: tuple[float, float, float, float]) -> Boxes2D[FloatArray]:
@@ -167,7 +133,3 @@ class Sam3ConceptOnnxExporter:
     def _box_inputs(exemplars: BoxExemplars, image_size: ImageSize) -> dict[str, torch.Tensor]:
         boxes: ExemplarTensors = ExemplarTensors.build((exemplars,), (image_size,))
         return {"boxes": boxes.boxes, "box_labels": boxes.labels}
-
-    @staticmethod
-    def _inputs_of(module: SegmenterGraphModule, tensors: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
-        return {name: tensors[name].clone() for name in module.input_names}

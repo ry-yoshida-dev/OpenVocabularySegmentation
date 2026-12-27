@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import torch
-from inference_engine import Device, GraphExporter, GraphExportSettings, Precision, TorchRuntime
+from inference_engine import Device, OnnxCheckpointExporter, OnnxExportSettings, Precision, TorchRuntime
 from PIL import Image
 
 from ....object_prompt import ObjectPrompt
@@ -13,6 +13,7 @@ from ..modules import MaskDecoderModules
 from ..pretrained_processor import PretrainedProcessor
 from ..segmenter import MaskDecoderSegmenter
 from .manifest import PromptableExportManifest
+from .source import PromptableExportSource
 
 
 class PromptableSegmenterOnnxExporter:
@@ -34,12 +35,9 @@ class PromptableSegmenterOnnxExporter:
         ((10.0, 12.0), (30.0, 20.0)),
         ((20.0, 30.0), (5.0, 40.0)),
     )
-    IMAGE_ENCODER_ROLE: ClassVar[str] = "image_encoder"
-    SINGLE_MASK_DECODER_ROLE: ClassVar[str] = "single_mask_decoder"
-    MULTI_MASK_DECODER_ROLE: ClassVar[str] = "multi_mask_decoder"
 
     def export(
-        self, settings: PromptableSegmenterSettings, directory: Path, export_settings: GraphExportSettings | None = None
+        self, settings: PromptableSegmenterSettings, directory: Path, export_settings: OnnxExportSettings | None = None
     ) -> PromptableExportManifest:
         """
         Export the graphs of the checkpoint of ``settings``.
@@ -54,7 +52,7 @@ class PromptableSegmenterOnnxExporter:
         directory : Path
             Directory to write; created when missing, and files of an earlier export are overwritten. A Triton model
             repository goes into its ``PromptableExportManifest.TRITON_REPOSITORY_DIRECTORY``.
-        export_settings : GraphExportSettings | None
+        export_settings : OnnxExportSettings | None
             Runtime to export for, with the names and serving options of Triton models; None exports for ONNX Runtime.
 
         Returns
@@ -83,40 +81,18 @@ class PromptableSegmenterOnnxExporter:
         input_size: int = encodings[0].frame.input_size
         pixel_values: torch.Tensor = torch.zeros(len(encodings), 3, input_size, input_size)
         decoder_inputs: dict[str, torch.Tensor] = self._decoder_example(segmenter, encodings[0])
-        graphs: GraphExporter = (GraphExportSettings() if export_settings is None else export_settings).exporter(
-            directory, settings.weights_path
+        exporter: OnnxCheckpointExporter = (
+            OnnxExportSettings() if export_settings is None else export_settings
+        ).exporter(directory, settings.weights_path)
+        return exporter.export_checkpoint(
+            PromptableExportSource(
+                settings=settings,
+                modules=modules,
+                processor=segmenter_class.load_processor(settings.weights_path),
+                pixel_values=pixel_values,
+                decoder_inputs=decoder_inputs,
+            )
         )
-        manifest: PromptableExportManifest = PromptableExportManifest(
-            backend=settings.backend,
-            source_weights_path=settings.weights_path,
-            runtime=graphs.runtime,
-            image_encoder=graphs.export(
-                self.IMAGE_ENCODER_ROLE,
-                modules.image_encoder,
-                {"pixel_values": pixel_values},
-                modules.image_encoder.output_names,
-                modules.image_encoder.dynamic_axes,
-            ),
-            single_mask_decoder=graphs.export(
-                self.SINGLE_MASK_DECODER_ROLE,
-                modules.single_mask_decoder,
-                decoder_inputs,
-                modules.single_mask_decoder.output_names,
-                modules.single_mask_decoder.dynamic_axes,
-                is_batched=False,
-            ),
-            multi_mask_decoder=graphs.export(
-                self.MULTI_MASK_DECODER_ROLE,
-                modules.multi_mask_decoder,
-                decoder_inputs,
-                modules.multi_mask_decoder.output_names,
-                modules.multi_mask_decoder.dynamic_axes,
-                is_batched=False,
-            ),
-        )
-        segmenter_class.load_processor(settings.weights_path).save_pretrained(str(directory))
-        manifest.write(directory)
-        return manifest
 
     def _segmenter_class(
         self, settings: PromptableSegmenterSettings

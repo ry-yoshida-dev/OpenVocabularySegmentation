@@ -36,16 +36,12 @@ class TrackerExportLoader:
         """
         directory: Path = Path(settings.weights_path)
         manifest: TrackerExportManifest = TrackerExportManifest.read(directory)
-        if manifest.runtime is not settings.runtime:
-            raise ValueError(
-                f"{directory} was exported for runtime {manifest.runtime}, not {settings.runtime}; "
-                + "export the checkpoint again for this runtime."
-            )
+        manifest.check_runtime(settings.runtime, directory)
         towers: MemoryTrackerTowers = MemoryTrackerTowers(
-            vision=settings.open_graph(directory, manifest.vision),
-            single_mask_decoder=settings.open_graph(directory, manifest.single_mask_decoder),
-            multi_mask_decoder=settings.open_graph(directory, manifest.multi_mask_decoder),
-            memory_attention=settings.open_graph(directory, manifest.memory_attention),
-            memory_encoder=settings.open_graph(directory, manifest.memory_encoder),
+            vision=settings.open_model(directory, manifest.vision),
+            single_mask_decoder=settings.open_model(directory, manifest.single_mask_decoder),
+            multi_mask_decoder=settings.open_model(directory, manifest.multi_mask_decoder),
+            memory_attention=settings.open_model(directory, manifest.memory_attention),
+            memory_encoder=settings.open_model(directory, manifest.memory_encoder),
         )
         return MemoryObjectTracker(settings, towers)

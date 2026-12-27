@@ -3,7 +3,7 @@
 ## Overview
 
 Export of SAM, SAM 2, the SAM 3 tracker and EdgeTAM to ONNX, as files for ONNX Runtime or as a Triton model repository,
-and creation of promptable segmenters on the exported graphs. `GraphExportSettings` of `inference_engine` chooses the
+and creation of promptable segmenters on the exported graphs. `OnnxExportSettings` of `inference_engine` chooses the
 runtime; `PromptableSegmenterSettings.build` with `runtime: onnx` or `runtime: triton` opens an export.
 
 Three graphs are exported: the image encoder with a dynamic batch size, and the one-mask and three-mask decoders with
@@ -16,6 +16,7 @@ not a batch of requests. Box-prompted segmenters run the export of their prompta
 | Component | Description |
 | --------- | ----------- |
 | [exporter.py](./exporter.py) | `PromptableSegmenterOnnxExporter`, which traces the graphs of a checkpoint and saves them with the processor and manifest. |
+| [source.py](./source.py) | `PromptableExportSource`, the graphs, processor and manifest of a checkpoint as `OnnxCheckpointExporter` of `inference_engine` exports them. |
 | [loader.py](./loader.py) | `PromptableExportLoader`, which creates the segmenter of an export directory on graphs of ONNX Runtime or Triton. |
 | [manifest.py](./manifest.py) | `PromptableExportManifest`, the backend, runtime and graph names of an export. |
 
@@ -29,7 +30,7 @@ segmenter = dataclasses.replace(settings, weights_path="exports/sam2", runtime=R
 PromptableSegmenterOnnxExporter().export(
     settings,
     Path("exports/sam2_triton"),
-    GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="sam2"),
+    OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="sam2"),
 )
 segmenter = dataclasses.replace(
     settings, weights_path="exports/sam2_triton", runtime=RuntimeKind.TRITON, triton_url="localhost:8000"

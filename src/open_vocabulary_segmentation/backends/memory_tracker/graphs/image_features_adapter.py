@@ -1,5 +1,5 @@
 import torch
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime
 
 from .adapter import GraphAdapter
 from .image_features import TrackerImageFeatures
@@ -13,14 +13,14 @@ class ImageFeaturesAdapter:
     The features keep the dtype of ``pixel_values``, which the model casts to its own precision.
     """
 
-    def __init__(self, graph: GraphRuntime) -> None:
+    def __init__(self, graph: ModelRuntime) -> None:
         """
         Parameters
         ----------
-        graph : GraphRuntime
+        graph : ModelRuntime
             Graph of ``TrackerVisionGraph``.
         """
-        self._graph: GraphRuntime = graph
+        self._graph: ModelRuntime = graph
 
     def __call__(self, pixel_values: torch.Tensor, return_dict: bool = True, **kwargs: object) -> TrackerImageFeatures:
         """

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime
 
 from .detector import Sam3DetectorGraph
 from .geometry import Sam3GeometryGraph
@@ -13,13 +13,13 @@ class Sam3ConceptTowers:
 
     Attributes
     ----------
-    vision : GraphRuntime
+    vision : ModelRuntime
         Takes ``pixel_values`` and returns the FPN levels and position encoding of ``Sam3VisionGraph``.
-    text : GraphRuntime
+    text : ModelRuntime
         Takes ``input_ids`` and ``attention_mask`` and returns ``text_features``.
-    geometry : GraphRuntime
+    geometry : ModelRuntime
         Takes the boxes of one image and its features, and returns its geometry tokens and their mask.
-    detector : GraphRuntime
+    detector : ModelRuntime
         Takes the image features and one prompt row per image, and returns the outputs of ``Sam3DetectorGraph``.
 
     Raises
@@ -29,10 +29,10 @@ class Sam3ConceptTowers:
         returned by the vision encoder.
     """
 
-    vision: GraphRuntime
-    text: GraphRuntime
-    geometry: GraphRuntime
-    detector: GraphRuntime
+    vision: ModelRuntime
+    text: ModelRuntime
+    geometry: ModelRuntime
+    detector: ModelRuntime
 
     def __post_init__(self) -> None:
         for name, graph, own_names in (

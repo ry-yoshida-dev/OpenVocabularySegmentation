@@ -7,7 +7,7 @@ import torch
 from array_type import BoolArray, Float32Array, Float64Array, Int64Array
 from geometry import Points2D
 from image_size import ImageSize
-from inference_engine import GraphRuntime, RuntimeKind, TorchRuntime
+from inference_engine import ModelRuntime, RuntimeKind, TorchRuntime
 from PIL import Image
 from torch.nn import functional
 
@@ -181,7 +181,7 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
 
     def _encode_mini_batch(self, images: Sequence[Image.Image]) -> list[EncodedImage]:
         preprocessed: PreprocessedImages = self._preprocess(images)
-        encoder: GraphRuntime = self._towers.image_encoder
+        encoder: ModelRuntime = self._towers.image_encoder
         outputs: dict[str, torch.Tensor] = encoder.run_tensors(
             encoder.select_inputs({"pixel_values": preprocessed.pixel_values.float()})
         )
@@ -227,7 +227,7 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
         return features | {name: torch.from_numpy(values) for name, values in arrays.inputs.items()}
 
     def _decode(self, inputs: dict[str, torch.Tensor], is_multimask: bool) -> DecodedMasks:
-        decoder: GraphRuntime = self._towers.mask_decoder(is_multimask)
+        decoder: ModelRuntime = self._towers.mask_decoder(is_multimask)
         outputs: dict[str, torch.Tensor] = decoder.run_tensors(decoder.select_inputs(inputs))
         return DecodedMasks(
             low_resolution_logits=outputs["masks"][0].float().cpu(),

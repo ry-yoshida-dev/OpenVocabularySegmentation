@@ -2,26 +2,26 @@ from collections.abc import Mapping
 from typing import ClassVar
 
 import torch
-from inference_engine import Array, GraphRuntime
+from inference_engine import Array, ModelRuntime
 
 from ..mask_decoder import SegmenterGraphModule
 
 
-class GraphCallRecorder(GraphRuntime):
+class GraphCallRecorder(ModelRuntime):
     """
     Graph that runs another and records the inputs of every call, which an exporter traces the graph on.
     """
 
     MINIMUM_DYNAMIC_SIZE: ClassVar[int] = 2
 
-    def __init__(self, graph: GraphRuntime) -> None:
+    def __init__(self, graph: ModelRuntime) -> None:
         """
         Parameters
         ----------
-        graph : GraphRuntime
+        graph : ModelRuntime
             Graph to run.
         """
-        self._graph: GraphRuntime = graph
+        self._graph: ModelRuntime = graph
         self._calls: list[dict[str, torch.Tensor]] = []
 
     @property

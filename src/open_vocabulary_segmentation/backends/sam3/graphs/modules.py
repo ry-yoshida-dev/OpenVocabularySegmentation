@@ -68,7 +68,7 @@ class Sam3ConceptModules:
         Returns
         -------
         Sam3ConceptTowers
-            Towers backed by ``TorchGraphRuntime``.
+            Towers backed by ``TorchModelRuntime``.
         """
         return Sam3ConceptTowers(
             vision=self.vision.to_graph(runtime),

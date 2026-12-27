@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from image_size import ImageSize
-from inference_engine import Device, GraphRuntime, Precision, TorchRuntime
+from inference_engine import Device, ModelRuntime, Precision, TorchRuntime
 from PIL import Image
 from recording_graph import RecordingGraph
 from tracking_scenarios import (
@@ -131,7 +131,7 @@ def test_towers_require_every_image_feature(tracker_checkpoints: dict[TrackerBac
         settings_of(TrackerBackend.SAM2, tracker_checkpoints[TrackerBackend.SAM2])
     )
     towers: MemoryTrackerTowers = MemoryTrackerModules.of(model).to_towers(TorchRuntime(Device.CPU, Precision.FLOAT32))
-    decoder: GraphRuntime = towers.single_mask_decoder
+    decoder: ModelRuntime = towers.single_mask_decoder
     with pytest.raises(ValueError, match="every image feature"):
         MemoryTrackerTowers(
             vision=decoder,

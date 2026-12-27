@@ -54,7 +54,7 @@ class ConceptTrackerExportManifest(ExportManifest):
     memory_encoder: str
 
     @override
-    def recorded_graphs(self) -> dict[str, str]:
+    def recorded_models(self) -> dict[str, str]:
         return {
             "vision": self.vision,
             "text": self.text,

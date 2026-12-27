@@ -4,7 +4,7 @@ from typing import ClassVar
 import numpy as np
 import pytest
 import torch
-from inference_engine import Array, Device, GraphRuntime
+from inference_engine import Array, Device, ModelRuntime
 from PIL import Image
 from torch.nn import functional
 
@@ -56,7 +56,7 @@ class StubCalls:
         self.decoded_inputs: list[dict[str, Array]] = []
 
 
-class StubImageEncoder(GraphRuntime):
+class StubImageEncoder(ModelRuntime):
     """
     Image encoder of a 4x4 embedding with a constant channel and a channel rising from left to right, so appearances
     learned on the right resemble the right edge most.
@@ -81,7 +81,7 @@ class StubImageEncoder(GraphRuntime):
         return {"image_embeddings": embedding}
 
 
-class StubMaskDecoder(GraphRuntime):
+class StubMaskDecoder(ModelRuntime):
     """
     Mask decoder painting the mask prompt, boxes and 3x3 squares around positive points into its logits, so masks are
     predictable; the low-resolution logits are the 16x16 input frame itself. With the three-mask head the candidates

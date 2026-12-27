@@ -28,7 +28,7 @@ Points, boxes and binary masks are mapped into the model input frame by `ModelFr
 | Component | Description |
 | --------- | ----------- |
 | [segmenter.py](./segmenter.py) | `MaskDecoderSegmenter`: grouping, passes, head selection, upscaling and stability scores on the graphs of its towers; `decoder_inputs` builds the feed of one decoder pass; generic over the processor type; subclasses load the graph modules and the processor. |
-| [towers.py](./towers.py) | `MaskDecoderTowers`: the image encoder and the one-mask and three-mask decoder graphs, run by any `GraphRuntime`. |
+| [towers.py](./towers.py) | `MaskDecoderTowers`: the image encoder and the one-mask and three-mask decoder graphs, run by any `ModelRuntime`. |
 | [pretrained_processor.py](./pretrained_processor.py) | `PretrainedProcessor`: what the segmenters need of every processor, saving it next to exported graphs. |
 | [modules.py](./modules.py) | `MaskDecoderModules`: the PyTorch modules of those graphs, run with PyTorch or exported. |
 | [export/](./export/README.md) | Export of SAM-family promptable segmenters to ONNX Runtime and Triton, and loading of the exports. |

@@ -41,5 +41,5 @@ class ConceptExportManifest(ExportManifest):
     detector: str
 
     @override
-    def recorded_graphs(self) -> dict[str, str]:
+    def recorded_models(self) -> dict[str, str]:
         return {"vision": self.vision, "text": self.text, "geometry": self.geometry, "detector": self.detector}
