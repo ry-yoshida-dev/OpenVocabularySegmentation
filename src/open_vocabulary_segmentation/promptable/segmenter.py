@@ -97,7 +97,7 @@ class PromptableSegmenter(ABC):
         images : Sequence[ImageInput]
             Input images of arbitrary size.
         batch_size : int | None
-            Most images per forward pass; None for ``settings.batch_size``.
+            Most images per forward pass; None for ``settings.execution.batch_size``.
 
         Raises
         ------
@@ -111,7 +111,7 @@ class PromptableSegmenter(ABC):
         """
         if batch_size is not None and batch_size <= 0:
             raise ValueError(f"batch_size must be positive. got {batch_size}")
-        pass_size: int = self.settings.batch_size if batch_size is None else batch_size
+        pass_size: int = self.settings.execution.batch_size if batch_size is None else batch_size
         encodings: list[EncodedImage] = []
         for start in range(0, len(images), pass_size):
             mini_batch: Sequence[ImageInput] = images[start : start + pass_size]
@@ -227,7 +227,7 @@ class PromptableSegmenter(ABC):
         mask_output: MaskOutput = MaskOutput.AUTO,
     ) -> list[ObjectSegmentationResult]:
         """
-        Segment the prompted objects of many images; raw images are encoded ``settings.batch_size`` at a time.
+        Segment the prompted objects of many images; raw images are encoded ``settings.execution.batch_size`` at a time.
 
         Parameters
         ----------
@@ -254,11 +254,11 @@ class PromptableSegmenter(ABC):
         for prompts in prompts_per_image:
             self._validate_elements(prompts)
         results: list[ObjectSegmentationResult] = []
-        for start in range(0, len(images), self.settings.batch_size):
-            mini_batch: Sequence[PromptableInput] = images[start : start + self.settings.batch_size]
+        for start in range(0, len(images), self.settings.execution.batch_size):
+            mini_batch: Sequence[PromptableInput] = images[start : start + self.settings.execution.batch_size]
             encodings: list[EncodedImage] = self._encodings_of(mini_batch)
             for encoding, prompts in zip(
-                encodings, prompts_per_image[start : start + self.settings.batch_size], strict=True
+                encodings, prompts_per_image[start : start + self.settings.execution.batch_size], strict=True
             ):
                 self._validate_prompts(encoding, prompts)
                 results.append(self._segment_encoded(encoding, prompts, mask_output))
@@ -267,7 +267,7 @@ class PromptableSegmenter(ABC):
     @abstractmethod
     def _encode_mini_batch(self, images: Sequence[Image.Image]) -> list[EncodedImage]:
         """
-        Encode at most ``settings.batch_size`` RGB images.
+        Encode at most ``settings.execution.batch_size`` RGB images.
 
         Parameters
         ----------

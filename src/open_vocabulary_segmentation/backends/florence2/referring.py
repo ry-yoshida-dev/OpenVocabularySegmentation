@@ -46,7 +46,7 @@ class Florence2ReferringSegmenter(OpenVocabularySegmenter):
         """
         super().__init__(settings)
         self._engine: Florence2Engine = Florence2Engine(
-            settings.weights_path, TorchRuntime(settings.device, settings.precision)
+            settings.weights_path, TorchRuntime(settings.execution.device, settings.execution.precision)
         )
 
     @property

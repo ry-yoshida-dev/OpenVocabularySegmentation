@@ -4,7 +4,7 @@ from typing import ClassVar
 import numpy as np
 import pytest
 import torch
-from inference_engine import Array, Device, ModelRuntime
+from inference_engine import Array, Device, ModelRuntime, RuntimeSettings
 from PIL import Image
 from torch.nn import functional
 
@@ -40,9 +40,8 @@ def build_promptable_settings(
     return PromptableSegmenterSettings(
         backend=backend,
         weights_path=weights_path,
-        batch_size=2,
+        execution=RuntimeSettings(batch_size=2, device=Device.CPU),
         decode_batch_size=decode_batch_size,
-        device=Device.CPU,
     )
 
 

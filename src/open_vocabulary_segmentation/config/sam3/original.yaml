@@ -1,32 +1,33 @@
 segmenter:
   backend: sam3
   weights_path: facebook/sam3
-  batch_size: 2
-  device: auto
-  precision: float32
-  runtime: pytorch
-  onnx_runtime:
-    accelerator: auto
-    tensorrt:
-      is_fp16_enabled: false
-      is_bf16_enabled: false
-      engine_cache_directory: null
-      timing_cache_directory: null
-      max_workspace_bytes: null
-      builder_optimization_level: 3
-    cuda:
-      memory_limit_bytes: null
-      arena_extend_strategy: next_power_of_two
-      convolution_algorithm_search: exhaustive
-      is_tf32_enabled: true
-    coreml:
-      compute_units: all
-      model_format: ml_program
-      specialization_strategy: default
-      is_low_precision_gpu_accumulation_allowed: false
-      model_cache_directory: null
-  triton_url: localhost:8000
-  triton_protocol: http
   thresholds:
     confidence_threshold: 0.5
     nms_iou_threshold: 0.5
+  execution:
+    device: auto
+    precision: float32
+    batch_size: 2
+    runtime: pytorch
+    onnx_runtime:
+      accelerator: auto
+      tensorrt:
+        is_fp16_enabled: false
+        is_bf16_enabled: false
+        engine_cache_directory: null
+        timing_cache_directory: null
+        max_workspace_bytes: null
+        builder_optimization_level: 3
+      cuda:
+        memory_limit_bytes: null
+        arena_extend_strategy: next_power_of_two
+        convolution_algorithm_search: exhaustive
+        is_tf32_enabled: true
+      coreml:
+        compute_units: all
+        model_format: ml_program
+        specialization_strategy: default
+        is_low_precision_gpu_accumulation_allowed: false
+        model_cache_directory: null
+    triton_url: localhost:8000
+    triton_protocol: http

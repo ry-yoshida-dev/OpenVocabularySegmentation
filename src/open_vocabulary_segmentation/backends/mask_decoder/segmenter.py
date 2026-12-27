@@ -83,10 +83,12 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
             If the checkpoint is not one of the backend's model types.
         """
         super().__init__(settings, source_weights_path)
-        if settings.runtime is RuntimeKind.PYTORCH:
+        if settings.execution.runtime is RuntimeKind.PYTORCH:
             CheckpointConfig.require_model_type(settings.weights_path, self.BACKEND.model_types)
         self._towers: MaskDecoderTowers = (
-            self.load_modules(settings.weights_path).to_towers(TorchRuntime(settings.device, settings.precision))
+            self.load_modules(settings.weights_path).to_towers(
+                TorchRuntime(settings.execution.device, settings.execution.precision)
+            )
             if towers is None
             else towers
         )

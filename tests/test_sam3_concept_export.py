@@ -25,6 +25,7 @@ from open_vocabulary_segmentation import (
     Precision,
     Prompt,
     RuntimeKind,
+    RuntimeSettings,
     SegmentationThresholds,
     SegmenterBackend,
     SegmenterSettings,
@@ -77,13 +78,17 @@ def torch_settings(checkpoint: Path) -> SegmenterSettings:
         backend=SegmenterBackend.SAM3,
         weights_path=str(checkpoint),
         thresholds=SegmentationThresholds(confidence_threshold=0.0, nms_iou_threshold=None),
-        batch_size=3,
-        device=Device.CPU,
+        execution=RuntimeSettings(batch_size=3, device=Device.CPU),
     )
 
 
 def exported_settings(checkpoint: Path, directory: Path, runtime: RuntimeKind) -> SegmenterSettings:
-    return dataclasses.replace(torch_settings(checkpoint), weights_path=str(directory), runtime=runtime, triton_url=URL)
+    settings: SegmenterSettings = torch_settings(checkpoint)
+    return dataclasses.replace(
+        settings,
+        weights_path=str(directory),
+        execution=dataclasses.replace(settings.execution, runtime=runtime, triton_url=URL),
+    )
 
 
 def recorded_segmenter(settings: SegmenterSettings, towers: Sam3ConceptTowers) -> tuple[Sam3Segmenter, RecordingGraph]:
@@ -95,7 +100,7 @@ def exported_towers(settings: SegmenterSettings) -> Sam3ConceptTowers:
     directory: Path = Path(settings.weights_path)
     manifest: ConceptExportManifest = ConceptExportManifest.read(directory)
     graphs: list[ModelRuntime] = [
-        settings.open_model(directory, name)
+        settings.execution.open_model(directory, name)
         for name in (manifest.vision, manifest.text, manifest.geometry, manifest.detector)
     ]
     return Sam3ConceptTowers(vision=graphs[0], text=graphs[1], geometry=graphs[2], detector=graphs[3])
@@ -185,8 +190,9 @@ def test_triton_segmenter_matches_the_pytorch_segmenter(
     protocol: TritonProtocol,
 ) -> None:
     server: InProcessTritonServer = serve(monkeypatch, triton_export, protocol)
+    exported: SegmenterSettings = exported_settings(sam3_concept_checkpoint, triton_export, RuntimeKind.TRITON)
     settings: SegmenterSettings = dataclasses.replace(
-        exported_settings(sam3_concept_checkpoint, triton_export, RuntimeKind.TRITON), triton_protocol=protocol
+        exported, execution=dataclasses.replace(exported.execution, triton_protocol=protocol)
     )
     assert isinstance(settings.build(), Sam3Segmenter)
     segmenter, detector = recorded_segmenter(settings, exported_towers(settings))
@@ -234,7 +240,10 @@ def test_exports_load_with_their_own_runtime_only(
 def test_only_pytorch_sam3_checkpoints_are_exported(sam3_concept_checkpoint: Path, tmp_path: Path) -> None:
     settings: SegmenterSettings = torch_settings(sam3_concept_checkpoint)
     with pytest.raises(ValueError, match="runtime pytorch"):
-        Sam3ConceptOnnxExporter().export(dataclasses.replace(settings, runtime=RuntimeKind.ONNX), tmp_path / "onnx")
+        Sam3ConceptOnnxExporter().export(
+            dataclasses.replace(settings, execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX)),
+            tmp_path / "onnx",
+        )
     with pytest.raises(ValueError, match="only sam3 concept segmentation"):
         Sam3ConceptOnnxExporter().export(
             dataclasses.replace(settings, backend=SegmenterBackend.FLORENCE2), tmp_path / "florence2"
@@ -254,6 +263,13 @@ def test_only_pytorch_sam3_checkpoints_are_exported(sam3_concept_checkpoint: Pat
     assert not (tmp_path / "sam2").exists()
     assert not (tmp_path / "onnx").exists()
     with pytest.raises(ValueError, match="florence2 is not exported"):
-        dataclasses.replace(settings, backend=SegmenterBackend.FLORENCE2, runtime=RuntimeKind.ONNX)
+        dataclasses.replace(
+            settings,
+            backend=SegmenterBackend.FLORENCE2,
+            execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX),
+        )
     with pytest.raises(ValueError, match="needs precision float32"):
-        dataclasses.replace(settings, runtime=RuntimeKind.ONNX, precision=Precision.FLOAT16)
+        dataclasses.replace(
+            settings,
+            execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX, precision=Precision.FLOAT16),
+        )

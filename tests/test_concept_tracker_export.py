@@ -53,10 +53,12 @@ def mixed_prompt(reference_image: Image.Image) -> Prompt:
 
 
 def exported_settings(directory: Path, runtime: RuntimeKind) -> ConceptTrackerSettings:
+    settings: ConceptTrackerSettings = concept_settings_of(directory)
     return dataclasses.replace(
-        concept_settings_of(directory),
-        runtime=runtime,
-        triton_url=URL if runtime is RuntimeKind.TRITON else "localhost:8000",
+        settings,
+        execution=dataclasses.replace(
+            settings.execution, runtime=runtime, triton_url=URL if runtime is RuntimeKind.TRITON else "localhost:8000"
+        ),
     )
 
 
@@ -128,8 +130,9 @@ def test_triton_concept_tracking_matches_pytorch(
     monkeypatch: pytest.MonkeyPatch, sam3_video_checkpoint: Path, triton_export: Path, protocol: TritonProtocol
 ) -> None:
     server: InProcessTritonServer = serve(monkeypatch, triton_export, protocol)
+    exported: ConceptTrackerSettings = exported_settings(triton_export, RuntimeKind.TRITON)
     settings: ConceptTrackerSettings = dataclasses.replace(
-        exported_settings(triton_export, RuntimeKind.TRITON), triton_protocol=protocol
+        exported, execution=dataclasses.replace(exported.execution, triton_protocol=protocol)
     )
     frames: list[Image.Image] = noise_frames(FRAME_COUNT)
     tracked: list[ConceptFrame] = track_offline(settings, frames)
@@ -171,7 +174,13 @@ def test_concept_exports_load_with_their_own_runtime_only(onnx_export: Path, tri
 def test_only_pytorch_concept_checkpoints_are_exported(sam3_video_checkpoint: Path, tmp_path: Path) -> None:
     settings: ConceptTrackerSettings = concept_settings_of(sam3_video_checkpoint)
     with pytest.raises(ValueError, match="runtime pytorch"):
-        ConceptTrackerOnnxExporter().export(dataclasses.replace(settings, runtime=RuntimeKind.ONNX), tmp_path / "onnx")
+        ConceptTrackerOnnxExporter().export(
+            dataclasses.replace(settings, execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX)),
+            tmp_path / "onnx",
+        )
     assert not (tmp_path / "onnx").exists()
     with pytest.raises(ValueError, match="needs precision float32"):
-        dataclasses.replace(settings, runtime=RuntimeKind.ONNX, precision=Precision.FLOAT16)
+        dataclasses.replace(
+            settings,
+            execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX, precision=Precision.FLOAT16),
+        )

@@ -10,15 +10,13 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ConceptTrackerSettings(RuntimeSettings):
+class ConceptTrackerSettings:
     """
     Everything needed to load and run a video concept tracker (SAM 3 video).
 
     The fields map one-to-one onto the ``concept_tracker`` section of the YAML presets under
-    ``config/concept_tracker``. ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url`` and
-    ``triton_protocol`` are the fields of ``RuntimeSettings``; ``precision`` also applies to the frames and tracking
-    state. With ``ONNX`` and ``TRITON``, ``weights_path`` is an export directory written for that runtime
-    by ``ConceptTrackerOnnxExporter`` of ``backends.sam3.concept_tracker_export``.
+    ``config/concept_tracker``. With ``execution.runtime`` ``ONNX`` and ``TRITON``, ``weights_path`` is an export
+    directory written for that runtime by ``ConceptTrackerOnnxExporter`` of ``backends.sam3.concept_tracker_export``.
 
     Attributes
     ----------
@@ -41,12 +39,15 @@ class ConceptTrackerSettings(RuntimeSettings):
     stream_lost_track_frame_count : int
         A stream drops a track that has had no visible instance for this many frames, so the tracks of a long stream
         stay bounded; SAM 3 has no hot start removal in streams.
+    execution : RuntimeSettings
+        How the tracker runs, whatever the model: device, precision, which also applies to the frames and tracking
+        state, and PyTorch, ONNX Runtime or Triton. ``batch_size`` is ignored: a tracker runs one frame at a time.
 
     Raises
     ------
     ValueError
         If ``weights_path`` is blank, a threshold is outside ``[0, 1]``, ``stream_conditioning_frame_limit`` is below 2
-        or ``stream_lost_track_frame_count`` is not positive, or a field of ``RuntimeSettings`` is invalid.
+        or ``stream_lost_track_frame_count`` is not positive.
     """
 
     weights_path: str
@@ -57,9 +58,9 @@ class ConceptTrackerSettings(RuntimeSettings):
     is_tracking_state_on_device: bool = False
     stream_conditioning_frame_limit: int = 8
     stream_lost_track_frame_count: int = 300
+    execution: RuntimeSettings = field(default_factory=RuntimeSettings)
 
     def __post_init__(self) -> None:
-        super().__post_init__()
         if not self.weights_path.strip():
             raise ValueError("weights_path must not be blank.")
         for name, threshold in (
@@ -92,7 +93,7 @@ class ConceptTrackerSettings(RuntimeSettings):
         ValueError
             If the checkpoint is not a SAM 3 video checkpoint, or the export was made for another runtime.
         """
-        if self.runtime is not RuntimeKind.PYTORCH:
+        if self.execution.runtime is not RuntimeKind.PYTORCH:
             from ...backends.sam3.concept_tracker_export import ConceptTrackerExportLoader
 
             return ConceptTrackerExportLoader.load(self)

@@ -11,15 +11,13 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ObjectTrackerSettings(RuntimeSettings):
+class ObjectTrackerSettings:
     """
     Everything needed to load and run a video object tracker, identical for every backend.
 
     The fields map one-to-one onto the ``object_tracker`` section of the YAML presets under ``config/tracker``.
-    ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url`` and ``triton_protocol`` are the fields
-    of ``RuntimeSettings``; ``precision`` also applies to the frames and tracking state. With ``ONNX`` and ``TRITON``,
-    ``weights_path`` is an export directory written for that runtime by ``TrackerOnnxExporter`` of
-    ``backends.memory_tracker.export``.
+    With ``execution.runtime`` ``ONNX`` and ``TRITON``, ``weights_path`` is an export directory written for that
+    runtime by ``TrackerOnnxExporter`` of ``backends.memory_tracker.export``.
 
     Attributes
     ----------
@@ -39,12 +37,14 @@ class ObjectTrackerSettings(RuntimeSettings):
         ones, so re-prompting a stream again and again keeps its footprint bounded.
     parameters : ObjectTrackingParameters
         Overrides of the mask head and memory selection.
+    execution : RuntimeSettings
+        How the tracker runs, whatever the model: device, precision, which also applies to the frames and tracking
+        state, and PyTorch, ONNX Runtime or Triton. ``batch_size`` is ignored: a tracker runs one frame at a time.
 
     Raises
     ------
     ValueError
-        If ``weights_path`` is blank, ``stream_conditioning_frame_limit`` is below 2, or a field of
-        ``RuntimeSettings`` is invalid.
+        If ``weights_path`` is blank or ``stream_conditioning_frame_limit`` is below 2.
     """
 
     backend: TrackerBackend
@@ -53,9 +53,9 @@ class ObjectTrackerSettings(RuntimeSettings):
     is_tracking_state_on_device: bool = False
     stream_conditioning_frame_limit: int = 8
     parameters: ObjectTrackingParameters = field(default_factory=ObjectTrackingParameters)
+    execution: RuntimeSettings = field(default_factory=RuntimeSettings)
 
     def __post_init__(self) -> None:
-        super().__post_init__()
         if not self.weights_path.strip():
             raise ValueError("weights_path must not be blank.")
         if self.stream_conditioning_frame_limit < 2:
@@ -78,7 +78,7 @@ class ObjectTrackerSettings(RuntimeSettings):
         ValueError
             If the checkpoint has an architecture of another backend, or the export was made for another runtime.
         """
-        if self.runtime is not RuntimeKind.PYTORCH:
+        if self.execution.runtime is not RuntimeKind.PYTORCH:
             from ...backends.memory_tracker.export import TrackerExportLoader
 
             return TrackerExportLoader.load(self)

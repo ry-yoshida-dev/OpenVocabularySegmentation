@@ -4,7 +4,7 @@
 
 Export of SAM 3 concept segmentation to ONNX, as files for ONNX Runtime or as a Triton model repository, and creation
 of `Sam3Segmenter` on the exported graphs. `OnnxExportSettings` of `inference_engine` chooses the runtime;
-`SegmenterSettings.build` with `runtime: onnx` or `runtime: triton` opens an export.
+`SegmenterSettings.build` with `execution.runtime` `onnx` or `triton` opens an export.
 
 Four graphs are exported, all traced with eager attention: the vision and text encoders with dynamic batch and text
 counts, the geometry encoder of one image with a dynamic box count, and the detector with dynamic image and token
@@ -24,5 +24,7 @@ not a batch of requests.
 
 ```python
 Sam3ConceptOnnxExporter().export(settings, Path("exports/sam3"))
-segmenter = dataclasses.replace(settings, weights_path="exports/sam3", runtime=RuntimeKind.ONNX).build()
+segmenter = dataclasses.replace(
+    settings, weights_path="exports/sam3", execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX)
+).build()
 ```

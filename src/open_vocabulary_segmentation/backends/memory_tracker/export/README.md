@@ -4,7 +4,7 @@
 
 Export of the SAM 2, SAM 3 and EdgeTAM video trackers to ONNX, as files for ONNX Runtime or as a Triton model
 repository, and creation of trackers on the exported graphs. `OnnxExportSettings` of `inference_engine` chooses the
-runtime; `ObjectTrackerSettings.build` with `runtime: onnx` or `runtime: triton` opens an export.
+runtime; `ObjectTrackerSettings.build` with `execution.runtime` `onnx` or `triton` opens an export.
 
 Five graphs are exported: the image encoder, the two mask decoder heads, the memory attention and the memory encoder.
 They are traced on what they receive while the model tracks two objects through noise frames
@@ -25,5 +25,9 @@ without the weights of the exported modules.
 
 ```python
 TrackerOnnxExporter().export(settings, Path("exports/sam2_tracker"))
-tracker = dataclasses.replace(settings, weights_path="exports/sam2_tracker", runtime=RuntimeKind.ONNX).build()
+tracker = dataclasses.replace(
+    settings,
+    weights_path="exports/sam2_tracker",
+    execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX),
+).build()
 ```

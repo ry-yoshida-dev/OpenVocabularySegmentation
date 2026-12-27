@@ -16,6 +16,7 @@ from open_vocabulary_segmentation import (
     OpenVocabularySegmenter,
     Prompt,
     PromptKind,
+    RuntimeSettings,
     SegmentationResult,
     SegmentationThresholds,
     SegmenterBackend,
@@ -86,8 +87,7 @@ def build_settings(nms_iou_threshold: float | None = None) -> SegmenterSettings:
         backend=SegmenterBackend.SAM3,
         weights_path="stub",
         thresholds=SegmentationThresholds(confidence_threshold=0.5, nms_iou_threshold=nms_iou_threshold),
-        batch_size=2,
-        device=Device.CPU,
+        execution=RuntimeSettings(batch_size=2, device=Device.CPU),
     )
 
 

@@ -25,6 +25,7 @@ from open_vocabulary_segmentation import (
     MaskOverlayRenderer,
     Precision,
     Prompt,
+    RuntimeSettings,
 )
 
 
@@ -66,8 +67,7 @@ def main() -> None:
     tracker: ConceptTracker = ConceptTrackerSettings(
         weights_path=arguments.weights,
         confidence_threshold=arguments.confidence_threshold,
-        device=arguments.device,
-        precision=arguments.precision,
+        execution=RuntimeSettings(device=arguments.device, precision=arguments.precision),
     ).build()
     prompt: Prompt = parse_prompt(arguments.classes)
     renderer: MaskOverlayRenderer = MaskOverlayRenderer()

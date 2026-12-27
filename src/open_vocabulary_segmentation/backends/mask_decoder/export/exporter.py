@@ -42,13 +42,13 @@ class PromptableSegmenterOnnxExporter:
         """
         Export the graphs of the checkpoint of ``settings``.
 
-        The settings then load the export with ``directory`` as ``weights_path`` and the exported ``runtime``.
+        The settings then load the export with ``directory`` as ``weights_path`` and the exported ``execution.runtime``.
         Exporting needs the ``onnx`` extra.
 
         Parameters
         ----------
         settings : PromptableSegmenterSettings
-            Checkpoint to export; ``device`` and ``precision`` are ignored, the graphs are float32.
+            Checkpoint to export; ``execution`` is ignored, the graphs are float32.
         directory : Path
             Directory to write; created when missing, and files of an earlier export are overwritten. A Triton model
             repository goes into its ``PromptableExportManifest.TRITON_REPOSITORY_DIRECTORY``.
@@ -63,14 +63,14 @@ class PromptableSegmenterOnnxExporter:
         Raises
         ------
         ValueError
-            If ``runtime`` is not ``PYTORCH``, ``backend`` is not exportable, or the Triton model names are not valid
-            directory names.
+            If ``execution.runtime`` is not ``PYTORCH``, ``backend`` is not exportable, or the Triton model names are
+            not valid directory names.
         """
-        settings.check_exportable()
+        settings.execution.check_exportable()
         segmenter_class: type[MaskDecoderSegmenter[PretrainedProcessor]] = self._segmenter_class(settings)
         modules: MaskDecoderModules = segmenter_class.load_modules(settings.weights_path)
         cpu_settings: PromptableSegmenterSettings = dataclasses.replace(
-            settings, device=Device.CPU, precision=Precision.FLOAT32
+            settings, execution=dataclasses.replace(settings.execution, device=Device.CPU, precision=Precision.FLOAT32)
         )
         segmenter: MaskDecoderSegmenter[PretrainedProcessor] = segmenter_class(
             cpu_settings, modules.to_towers(TorchRuntime(Device.CPU, Precision.FLOAT32))

@@ -4,7 +4,7 @@
 
 Export of SAM, SAM 2, the SAM 3 tracker and EdgeTAM to ONNX, as files for ONNX Runtime or as a Triton model repository,
 and creation of promptable segmenters on the exported graphs. `OnnxExportSettings` of `inference_engine` chooses the
-runtime; `PromptableSegmenterSettings.build` with `runtime: onnx` or `runtime: triton` opens an export.
+runtime; `PromptableSegmenterSettings.build` with `execution.runtime` `onnx` or `triton` opens an export.
 
 Three graphs are exported: the image encoder with a dynamic batch size, and the one-mask and three-mask decoders with
 dynamic prompt and token counts. In a Triton repository, the decoders get `max_batch_size` 0, since their first axis is
@@ -24,7 +24,9 @@ not a batch of requests. Box-prompted segmenters run the export of their prompta
 
 ```python
 PromptableSegmenterOnnxExporter().export(settings, Path("exports/sam2"))
-segmenter = dataclasses.replace(settings, weights_path="exports/sam2", runtime=RuntimeKind.ONNX).build()
+segmenter = dataclasses.replace(
+    settings, weights_path="exports/sam2", execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX)
+).build()
 
 # then serve exports/sam2_triton/model_repository
 PromptableSegmenterOnnxExporter().export(
@@ -33,6 +35,8 @@ PromptableSegmenterOnnxExporter().export(
     OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="sam2"),
 )
 segmenter = dataclasses.replace(
-    settings, weights_path="exports/sam2_triton", runtime=RuntimeKind.TRITON, triton_url="localhost:8000"
+    settings,
+    weights_path="exports/sam2_triton",
+    execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.TRITON, triton_url="localhost:8000"),
 ).build()
 ```

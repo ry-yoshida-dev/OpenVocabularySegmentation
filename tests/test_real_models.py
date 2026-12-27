@@ -29,6 +29,7 @@ from open_vocabulary_segmentation import (
     PromptableSegmenter,
     PromptableSegmenterSettings,
     PropagationDirection,
+    RuntimeSettings,
     SegmentationResult,
     SegmentationThresholds,
     SegmenterBackend,
@@ -98,7 +99,7 @@ def build_grounding_dino_settings() -> DetectorSettings:
         backend=DetectorBackend.GROUNDING_DINO,
         weights_path="IDEA-Research/grounding-dino-tiny",
         thresholds=DetectionThresholds(confidence_threshold=0.3, nms_iou_threshold=0.5),
-        device=Device.CPU,
+        execution=RuntimeSettings(device=Device.CPU),
     )
 
 
@@ -108,8 +109,7 @@ def build_settings(backend: SegmenterBackend, weights_path: str) -> SegmenterSet
         weights_path=weights_path,
         thresholds=SegmentationThresholds(confidence_threshold=0.3, nms_iou_threshold=0.5),
         box_detector=build_grounding_dino_settings() if backend.is_box_prompted else None,
-        batch_size=2,
-        device=Device.CPU,
+        execution=RuntimeSettings(batch_size=2, device=Device.CPU),
     )
 
 
@@ -153,7 +153,7 @@ def test_real_model_segments_a_circle(backend: SegmenterBackend, weights_path: s
 def test_promptable_model_segments_points_boxes_and_refinements(backend: PromptableBackend, weights_path: str) -> None:
     skip_if_gated(weights_path)
     segmenter: PromptableSegmenter = PromptableSegmenterSettings(
-        backend=backend, weights_path=weights_path, device=Device.CPU
+        backend=backend, weights_path=weights_path, execution=RuntimeSettings(device=Device.CPU)
     ).build()
     encoding = segmenter.encode(build_circle_image())
     result: ObjectSegmentationResult = segmenter.segment(
@@ -185,7 +185,7 @@ def test_appearance_finds_the_reference_object_on_another_image(
 ) -> None:
     skip_if_gated(weights_path)
     segmenter: PromptableSegmenter = PromptableSegmenterSettings(
-        backend=backend, weights_path=weights_path, device=Device.CPU
+        backend=backend, weights_path=weights_path, execution=RuntimeSettings(device=Device.CPU)
     ).build()
     appearance: ObjectAppearance = segmenter.learn_appearance(build_circle_image(), BinaryImage(value=circle_mask()))
     target: Image.Image = Image.new("RGB", (400, 300), (255, 255, 255))
@@ -204,7 +204,9 @@ def test_appearance_finds_the_reference_object_on_another_image(
 
 def test_florence2_segments_boxes() -> None:
     segmenter: PromptableSegmenter = PromptableSegmenterSettings(
-        backend=PromptableBackend.FLORENCE2, weights_path=FLORENCE2_WEIGHTS, device=Device.CPU
+        backend=PromptableBackend.FLORENCE2,
+        weights_path=FLORENCE2_WEIGHTS,
+        execution=RuntimeSettings(device=Device.CPU),
     ).build()
     result: ObjectSegmentationResult = segmenter.segment(
         build_circle_image(), [ObjectPrompt.from_coordinates(box_xyxy=(85, 45, 235, 195))]
@@ -215,7 +217,9 @@ def test_florence2_segments_boxes() -> None:
 
 def test_automatic_mask_generation_finds_the_circle() -> None:
     segmenter: PromptableSegmenter = PromptableSegmenterSettings(
-        backend=PromptableBackend.SAM2, weights_path="facebook/sam2.1-hiera-tiny", device=Device.CPU
+        backend=PromptableBackend.SAM2,
+        weights_path="facebook/sam2.1-hiera-tiny",
+        execution=RuntimeSettings(device=Device.CPU),
     ).build()
     result: MaskGenerationResult = AutomaticMaskGenerator(
         segmenter, MaskGenerationOptions(points_per_side=8, predicted_iou_threshold=0.8)
@@ -233,7 +237,9 @@ def test_automatic_mask_generation_finds_the_circle() -> None:
 )
 def test_object_tracker_follows_a_moving_circle(backend: TrackerBackend, weights_path: str) -> None:
     skip_if_gated(weights_path)
-    tracker = ObjectTrackerSettings(backend=backend, weights_path=weights_path, device=Device.CPU).build()
+    tracker = ObjectTrackerSettings(
+        backend=backend, weights_path=weights_path, execution=RuntimeSettings(device=Device.CPU)
+    ).build()
     frames: list[Image.Image] = build_moving_frames(4)
     session: TrackingSession = tracker.start_session(frames)
     session.prompt_object(1, 7, ObjectPrompt.from_coordinates(positive_points=[(100, 120)]))
@@ -264,7 +270,7 @@ def test_concept_tracker_keeps_identities() -> None:
         weights_path=GATED_SAM3_WEIGHTS,
         confidence_threshold=0.3,
         parameters=ConceptTrackingParameters(hotstart_delay=0),
-        device=Device.CPU,
+        execution=RuntimeSettings(device=Device.CPU),
     ).build()
     session = tracker.start_session(build_moving_frames(3), Prompt.from_class_names(("red circle",)))
     frames: list[ConceptFrame] = list(session.propagate())

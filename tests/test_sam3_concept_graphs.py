@@ -6,7 +6,7 @@ import pytest
 import torch
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import Device, Precision, TorchRuntime
+from inference_engine import Device, Precision, RuntimeSettings, TorchRuntime
 from PIL import Image
 from recording_graph import RecordingGraph
 from transformers import BatchEncoding, Sam3Model, Sam3Processor
@@ -60,7 +60,7 @@ def recorded(sam3_concept_checkpoint: Path) -> tuple[Sam3Segmenter, RecordingGra
         backend=SegmenterBackend.SAM3,
         weights_path=str(sam3_concept_checkpoint),
         thresholds=SegmentationThresholds(confidence_threshold=0.0, nms_iou_threshold=None),
-        device=Device.CPU,
+        execution=RuntimeSettings(device=Device.CPU),
     )
     towers: Sam3ConceptTowers = Sam3Segmenter.load_modules(settings.weights_path).to_towers(
         TorchRuntime(Device.CPU, Precision.FLOAT32)

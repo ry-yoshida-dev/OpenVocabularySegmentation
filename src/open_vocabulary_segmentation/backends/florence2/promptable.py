@@ -45,7 +45,7 @@ class Florence2PromptableSegmenter(PromptableSegmenter):
         """
         super().__init__(settings)
         self._engine: Florence2Engine = Florence2Engine(
-            settings.weights_path, TorchRuntime(settings.device, settings.precision)
+            settings.weights_path, TorchRuntime(settings.execution.device, settings.execution.precision)
         )
 
     def _encode_mini_batch(self, images: Sequence[Image.Image]) -> list[EncodedImage]:

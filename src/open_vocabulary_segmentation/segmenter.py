@@ -88,7 +88,7 @@ class OpenVocabularySegmenter(ABC):
         int
             Mini-batch size used by ``segment_images``.
         """
-        return self.settings.batch_size
+        return self.settings.execution.batch_size
 
     @property
     def thresholds(self) -> SegmentationThresholds:

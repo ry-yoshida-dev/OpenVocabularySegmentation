@@ -69,10 +69,10 @@ class MemoryObjectTracker(ObjectTracker):
             ``TRITON``, or the multimask point count range of the overrides and the checkpoint is empty.
         """
         super().__init__(settings)
-        self._runtime: TorchRuntime = TorchRuntime(settings.device, settings.precision)
+        self._runtime: TorchRuntime = TorchRuntime(settings.execution.device, settings.execution.precision)
         self._model: MemoryTrackerModel
         self._processor: MemoryTrackerProcessor
-        if settings.runtime is RuntimeKind.PYTORCH:
+        if settings.execution.runtime is RuntimeKind.PYTORCH:
             self._model, self._processor = self.load_model(settings)
             self._runtime.prepare_model(self._model)
             if towers is None:
@@ -80,7 +80,9 @@ class MemoryObjectTracker(ObjectTracker):
             towers.install(self._model)
         else:
             if towers is None:
-                raise ValueError(f"runtime {settings.runtime} runs exported graphs; open them with settings.build().")
+                raise ValueError(
+                    f"runtime {settings.execution.runtime} runs exported graphs; open them with settings.build()."
+                )
             self._model, self._processor = self._load_exported(settings, towers)
             self._runtime.prepare_model(self._model)
         self._apply(settings.parameters)

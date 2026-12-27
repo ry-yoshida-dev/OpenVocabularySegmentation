@@ -29,6 +29,7 @@ from open_vocabulary_segmentation import (
     ObjectTrackerSettings,
     Precision,
     PropagationDirection,
+    RuntimeSettings,
     TrackedFrame,
     TrackerBackend,
     TrackingSession,
@@ -195,8 +196,7 @@ def main() -> None:
     tracker: ObjectTracker = ObjectTrackerSettings(
         backend=arguments.backend,
         weights_path=arguments.weights,
-        device=arguments.device,
-        precision=arguments.precision,
+        execution=RuntimeSettings(device=arguments.device, precision=arguments.precision),
     ).build()
     prompted_objects: list[PromptedObject] = [parse_object(description) for description in arguments.objects]
     prompts: dict[int, ObjectPrompt] = {prompted.object_id: prompted.prompt for prompted in prompted_objects}

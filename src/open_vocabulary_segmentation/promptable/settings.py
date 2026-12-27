@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from inference_engine import RuntimeKind, RuntimeSettings
@@ -10,14 +10,13 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, kw_only=True)
-class PromptableSegmenterSettings(RuntimeSettings):
+class PromptableSegmenterSettings:
     """
     Everything needed to load and run a promptable segmenter, identical for every backend.
 
     The fields map one-to-one onto the ``promptable_segmenter`` section of the YAML presets under
-    ``config/promptable``. ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url`` and
-    ``triton_protocol`` are the fields of ``RuntimeSettings``: ``ONNX`` and ``TRITON`` run the graphs of an export
-    directory written by ``PromptableSegmenterOnnxExporter`` of ``backends.mask_decoder.export``
+    ``config/promptable``. With ``execution.runtime`` ``ONNX`` and ``TRITON``, the segmenter runs the graphs of an
+    export directory written by ``PromptableSegmenterOnnxExporter`` of ``backends.mask_decoder.export``
     (SAM-family backends). Prompt coordinates are model inputs too: in ``bfloat16`` a point near the far edge of a
     1024-pixel model input is rounded to a few pixels, as in the ``transformers`` reference usage; use ``float32`` when
     clicks must be exact.
@@ -28,37 +27,35 @@ class PromptableSegmenterSettings(RuntimeSettings):
         Model family able to load ``weights_path``.
     weights_path : str
         Hugging Face Hub model id or local checkpoint directory.
-    batch_size : int
-        Number of images encoded per forward pass.
     decode_batch_size : int
         Maximum number of object prompts decoded per forward pass.
+    execution : RuntimeSettings
+        How the segmenter runs, whatever the model: device, precision, images encoded per forward pass, and PyTorch,
+        ONNX Runtime or Triton.
 
     Raises
     ------
     ValueError
-        If ``weights_path`` is blank, a batch size is not positive, or a field of ``RuntimeSettings`` is invalid.
+        If ``weights_path`` is blank or ``decode_batch_size`` is not positive.
     """
 
     backend: PromptableBackend
     weights_path: str
-    batch_size: int = 4
     decode_batch_size: int = 64
+    execution: RuntimeSettings = field(default_factory=RuntimeSettings)
 
     def __post_init__(self) -> None:
         if not self.weights_path.strip():
             raise ValueError("weights_path must not be blank.")
-        if self.batch_size <= 0:
-            raise ValueError(f"batch_size must be positive. got {self.batch_size}")
         if self.decode_batch_size <= 0:
             raise ValueError(f"decode_batch_size must be positive. got {self.decode_batch_size}")
-        super().__post_init__()
 
     def build(self) -> "PromptableSegmenter":
         """
         Load the promptable segmenter of ``backend`` with these settings.
 
         Only the sub-package of ``backend`` is imported. With ``ONNX`` and ``TRITON``, ``weights_path`` is an export
-        directory whose graphs are run by ONNX Runtime or the Triton server at ``triton_url``.
+        directory whose graphs are run by ONNX Runtime or the Triton server at ``execution.triton_url``.
 
         Returns
         -------
@@ -71,7 +68,7 @@ class PromptableSegmenterSettings(RuntimeSettings):
             If the checkpoint has an architecture of another backend, or an export was made for another backend or
             runtime.
         """
-        if self.runtime is not RuntimeKind.PYTORCH:
+        if self.execution.runtime is not RuntimeKind.PYTORCH:
             from ..backends.mask_decoder.export import PromptableExportLoader
 
             return PromptableExportLoader.load(self)

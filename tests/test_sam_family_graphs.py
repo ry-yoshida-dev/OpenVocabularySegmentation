@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import torch
 from image_container import BinaryImage
-from inference_engine import Device
+from inference_engine import Device, RuntimeSettings
 from PIL import Image
 from transformers import (
     BatchFeature,
@@ -64,7 +64,9 @@ def input_size_of(backend: PromptableBackend) -> int:
 
 
 def build_segmenter(checkpoint: Path, backend: PromptableBackend) -> PromptableSegmenter:
-    return PromptableSegmenterSettings(backend=backend, weights_path=str(checkpoint), device=Device.CPU).build()
+    return PromptableSegmenterSettings(
+        backend=backend, weights_path=str(checkpoint), execution=RuntimeSettings(device=Device.CPU)
+    ).build()
 
 
 def load_model(checkpoint: Path, backend: PromptableBackend) -> SamModel | Sam2Model | EdgeTamModel | Sam3TrackerModel:

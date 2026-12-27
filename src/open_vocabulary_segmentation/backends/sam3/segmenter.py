@@ -74,7 +74,9 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         super().__init__(settings)
         self._processor: Sam3Processor = Sam3Processor.from_pretrained(settings.weights_path)
         self._towers: Sam3ConceptTowers = (
-            self.load_modules(settings.weights_path).to_towers(TorchRuntime(settings.device, settings.precision))
+            self.load_modules(settings.weights_path).to_towers(
+                TorchRuntime(settings.execution.device, settings.execution.precision)
+            )
             if towers is None
             else towers
         )

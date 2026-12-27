@@ -4,7 +4,7 @@
 
 Export of SAM 3 video concept tracking to ONNX, as files for ONNX Runtime or as a Triton model repository, and creation
 of `Sam3ConceptTracker` on the exported graphs. `OnnxExportSettings` of `inference_engine` chooses the runtime;
-`ConceptTrackerSettings.build` with `runtime: onnx` or `runtime: triton` opens an export.
+`ConceptTrackerSettings.build` with `execution.runtime` `onnx` or `triton` opens an export.
 
 Eight graphs are exported: the concept graphs, whose vision graph also runs the tracker neck, and the tracker graphs.
 They are traced on what they receive while the model tracks a text and a visual query through noise frames with every
@@ -25,5 +25,9 @@ with them, so the tracker is rebuilt without the weights of the exported modules
 
 ```python
 ConceptTrackerOnnxExporter().export(settings, Path("exports/sam3_video"))
-tracker = dataclasses.replace(settings, weights_path="exports/sam3_video", runtime=RuntimeKind.ONNX).build()
+tracker = dataclasses.replace(
+    settings,
+    weights_path="exports/sam3_video",
+    execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX),
+).build()
 ```

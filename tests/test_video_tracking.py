@@ -27,6 +27,7 @@ from open_vocabulary_segmentation import (
     Prompt,
     PromptableBackend,
     PropagationDirection,
+    RuntimeSettings,
     SegmentationResult,
     TrackedFrame,
     TrackerBackend,
@@ -91,7 +92,11 @@ class StubObjectTracker(ObjectTracker):
 
 
 def build_tracker() -> StubObjectTracker:
-    return StubObjectTracker(ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights_path="stub", device=Device.CPU))
+    return StubObjectTracker(
+        ObjectTrackerSettings(
+            backend=TrackerBackend.SAM2, weights_path="stub", execution=RuntimeSettings(device=Device.CPU)
+        )
+    )
 
 
 def frames(count: int) -> list[Image.Image]:

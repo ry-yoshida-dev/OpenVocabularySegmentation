@@ -10,10 +10,17 @@ the API.
 ### Added
 
 - `PromptableSegmenter.encode_images(images, batch_size=...)`: the most images per forward pass, instead of
-  `settings.batch_size`.
+  `settings.execution.batch_size`.
 
 ### Changed
 
+- **Breaking:** how a segmenter or tracker runs is in a section of its own, `execution`, which is the `RuntimeSettings`
+  of [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) 0.4.0, also importable from the package:
+  `device`, `precision`, `batch_size`, `runtime`, `onnx_runtime`, `triton_url` and `triton_protocol` move there, in YAML
+  files and Hydra overrides too (`segmenter.device` is `segmenter.execution.device`). `SegmenterSettings(device=...)` is
+  `SegmenterSettings(execution=RuntimeSettings(device=...))`. The presets keep their batch sizes; settings that give
+  none run 16 images per forward pass instead of 4. `PromptableSegmenterSettings`, `ObjectTrackerSettings`,
+  `ConceptTrackerSettings` and `box_detector` have the section too. Trackers ignore its `batch_size`.
 - **Breaking:** `export` of every exporter takes the `OnnxExportSettings` of
   [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) 0.3.0, the new name of `GraphExportSettings`,
   which is also importable from `open_vocabulary_segmentation` under the new name only. Exports made before still load.

@@ -87,7 +87,9 @@ from open_vocabulary_segmentation.backends.mask_decoder.export import Promptable
 
 settings = PromptableSegmenterSettings(backend=PromptableBackend.SAM2, weights_path="facebook/sam2.1-hiera-large")
 PromptableSegmenterOnnxExporter().export(settings, Path("exports/sam2"))
-segmenter = dataclasses.replace(settings, weights_path="exports/sam2", runtime=RuntimeKind.ONNX).build()
+segmenter = dataclasses.replace(
+    settings, weights_path="exports/sam2", execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX)
+).build()
 
 PromptableSegmenterOnnxExporter().export(
     settings,
@@ -98,9 +100,9 @@ PromptableSegmenterOnnxExporter().export(
 segmenter = dataclasses.replace(
     settings,
     weights_path="exports/sam2_triton",
-    runtime=RuntimeKind.TRITON,
-    triton_url="localhost:8001",
-    triton_protocol=TritonProtocol.GRPC,
+    execution=dataclasses.replace(
+        settings.execution, runtime=RuntimeKind.TRITON, triton_url="localhost:8001", triton_protocol=TritonProtocol.GRPC
+    ),
 ).build()
 ```
 
@@ -117,7 +119,9 @@ concept = SegmenterSettings(
     thresholds=SegmentationThresholds(confidence_threshold=0.5, nms_iou_threshold=0.5),
 )
 Sam3ConceptOnnxExporter().export(concept, Path("exports/sam3"))
-segmenter = dataclasses.replace(concept, weights_path="exports/sam3", runtime=RuntimeKind.ONNX).build()
+segmenter = dataclasses.replace(
+    concept, weights_path="exports/sam3", execution=dataclasses.replace(concept.execution, runtime=RuntimeKind.ONNX)
+).build()
 ```
 
 Video tracking:
@@ -140,7 +144,11 @@ from open_vocabulary_segmentation.backends.memory_tracker.export import TrackerO
 
 settings = ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights_path="facebook/sam2.1-hiera-tiny")
 TrackerOnnxExporter().export(settings, Path("exports/sam2_tracker"))
-tracker = dataclasses.replace(settings, weights_path="exports/sam2_tracker", runtime=RuntimeKind.ONNX).build()
+tracker = dataclasses.replace(
+    settings,
+    weights_path="exports/sam2_tracker",
+    execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX),
+).build()
 ```
 
 `ConceptTrackerOnnxExporter` exports SAM 3 video as the concept graphs (with the tracker neck in the vision graph) plus the

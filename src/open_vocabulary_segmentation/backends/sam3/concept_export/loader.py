@@ -19,7 +19,7 @@ class ConceptExportLoader:
         Parameters
         ----------
         settings : SegmenterSettings
-            Export directory as ``weights_path``, with ``runtime`` the export was made for; with ``ONNX``,
+            Export directory as ``weights_path``, with the ``execution.runtime`` the export was made for; with ``ONNX``,
             the accelerator of ``onnx_runtime`` runs the graphs on ``device``, and with ``TRITON``, the server at
             ``triton_url`` does, over ``triton_protocol``.
 
@@ -35,11 +35,11 @@ class ConceptExportLoader:
         """
         directory: Path = Path(settings.weights_path)
         manifest: ConceptExportManifest = ConceptExportManifest.read(directory)
-        manifest.check_runtime(settings.runtime, directory)
+        manifest.check_runtime(settings.execution.runtime, directory)
         towers: Sam3ConceptTowers = Sam3ConceptTowers(
-            vision=settings.open_model(directory, manifest.vision),
-            text=settings.open_model(directory, manifest.text),
-            geometry=settings.open_model(directory, manifest.geometry),
-            detector=settings.open_model(directory, manifest.detector),
+            vision=settings.execution.open_model(directory, manifest.vision),
+            text=settings.execution.open_model(directory, manifest.text),
+            geometry=settings.execution.open_model(directory, manifest.geometry),
+            detector=settings.execution.open_model(directory, manifest.detector),
         )
         return Sam3Segmenter(settings, towers)

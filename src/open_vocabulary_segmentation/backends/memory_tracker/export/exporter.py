@@ -39,13 +39,13 @@ class TrackerOnnxExporter:
         """
         Export the graphs of the checkpoint of ``settings``.
 
-        The settings then load the export with ``directory`` as ``weights_path`` and the exported ``runtime``.
+        The settings then load the export with ``directory`` as ``weights_path`` and the exported ``execution.runtime``.
         Exporting needs the ``onnx`` extra.
 
         Parameters
         ----------
         settings : ObjectTrackerSettings
-            Checkpoint to export; ``device`` and ``precision`` are ignored, the graphs are float32.
+            Checkpoint to export; ``execution`` is ignored, the graphs are float32.
         directory : Path
             Directory to write; created when missing, and files of an earlier export are overwritten. A Triton model
             repository goes into its ``TrackerExportManifest.TRITON_REPOSITORY_DIRECTORY``.
@@ -60,9 +60,9 @@ class TrackerOnnxExporter:
         Raises
         ------
         ValueError
-            If ``runtime`` is not ``PYTORCH`` or the Triton model names are not valid directory names.
+            If ``execution.runtime`` is not ``PYTORCH`` or the Triton model names are not valid directory names.
         """
-        settings.check_exportable()
+        settings.execution.check_exportable()
         model, processor = MemoryObjectTracker.load_model(settings)
         runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
         runtime.prepare_model(model)

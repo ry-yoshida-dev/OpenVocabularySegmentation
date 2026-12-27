@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 from image_container import BinaryImage
-from inference_engine import Device
+from inference_engine import Device, RuntimeSettings
 from PIL import Image
 
 from open_vocabulary_segmentation import (
@@ -37,7 +37,9 @@ def box_mask(x_min: int, y_min: int, x_max: int, y_max: int) -> BinaryImage:
 
 
 def settings_of(backend: TrackerBackend, checkpoint: Path) -> ObjectTrackerSettings:
-    return ObjectTrackerSettings(backend=backend, weights_path=str(checkpoint), device=Device.CPU)
+    return ObjectTrackerSettings(
+        backend=backend, weights_path=str(checkpoint), execution=RuntimeSettings(device=Device.CPU)
+    )
 
 
 BOX_PROMPT: ObjectPrompt = ObjectPrompt.from_coordinates(box_xyxy=(4.0, 24.0, 28.0, 46.0))
@@ -80,7 +82,7 @@ def assert_same_frames(actual: list[TrackedFrame], expected: list[TrackedFrame],
 
 
 def concept_settings_of(checkpoint: Path) -> ConceptTrackerSettings:
-    return ConceptTrackerSettings(weights_path=str(checkpoint), device=Device.CPU)
+    return ConceptTrackerSettings(weights_path=str(checkpoint), execution=RuntimeSettings(device=Device.CPU))
 
 
 def assert_same_concept_frames(

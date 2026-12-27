@@ -19,6 +19,7 @@ from open_vocabulary_segmentation import (
     PromptableSegmenter,
     PromptableSegmenterSettings,
     PromptKind,
+    RuntimeSettings,
     SegmentationResult,
     SegmentationThresholds,
     SegmenterBackend,
@@ -90,10 +91,9 @@ def build_settings() -> SegmenterSettings:
             backend=DetectorBackend.OWL_VIT,
             weights_path="stub",
             thresholds=DetectionThresholds(confidence_threshold=0.1, nms_iou_threshold=None),
-            device=Device.CPU,
+            execution=RuntimeSettings(device=Device.CPU),
         ),
-        batch_size=3,
-        device=Device.CPU,
+        execution=RuntimeSettings(batch_size=3, device=Device.CPU),
     )
 
 
@@ -121,7 +121,11 @@ def test_batch_sizes_set_after_loading_reach_both_models(segmenter: StubBoxPromp
     assert segmenter.settings.box_detector is not None
     larger: StubBoxPromptedSegmenter = copy.copy(segmenter)
     larger.settings = replace(
-        segmenter.settings, batch_size=10, box_detector=replace(segmenter.settings.box_detector, batch_size=9)
+        segmenter.settings,
+        execution=replace(segmenter.settings.execution, batch_size=10),
+        box_detector=replace(
+            segmenter.settings.box_detector, execution=replace(segmenter.settings.box_detector.execution, batch_size=9)
+        ),
     )
     images: list[Image.Image] = [Image.new("RGB", (100, 50))] * 10
     larger.segment_images(images, Prompt.from_class_names(("car", "suv", "dog")))

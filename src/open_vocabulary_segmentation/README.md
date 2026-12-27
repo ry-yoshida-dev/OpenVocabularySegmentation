@@ -12,7 +12,7 @@ as `image_container` containers.
 | Component | Description |
 | --------- | ----------- |
 | [segmenter.py](./segmenter.py) | `OpenVocabularySegmenter`: runtime-independent base with `segment`, `segment_images`, optional box exemplars, prompt kind validation and shared post-processing. |
-| [settings.py](./settings.py) | `SegmenterSettings`: backend, weights, thresholds, box detector and batch size, with the device, precision, runtime and serving fields of `RuntimeSettings`; `build()` loads the segmenter, `promptable_settings()` gives those of the promptable segmenter of a box-prompted backend. |
+| [settings.py](./settings.py) | `SegmenterSettings`: backend, weights, thresholds, box detector and the `execution` section, a `RuntimeSettings`; `build()` loads the segmenter, `promptable_settings()` gives those of the promptable segmenter of a box-prompted backend. |
 | [promptable/](./promptable/README.md) | `PromptableSegmenter`: segments the object of each point, box or mask prompt, reusing image encodings. |
 | [object_prompt/](./object_prompt/README.md) | `ObjectPrompt` and `MaskLogits`: points, box and mask marking one object. |
 | [exemplars/](./exemplars/README.md) | `BoxExemplars` and `ImageExemplars`: SAM 3 box exemplars of a concept. |

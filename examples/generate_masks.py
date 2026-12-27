@@ -24,6 +24,7 @@ from open_vocabulary_segmentation import (
     PromptableBackend,
     PromptableSegmenterSettings,
     PromptElement,
+    RuntimeSettings,
 )
 
 
@@ -53,8 +54,7 @@ def main() -> None:
         segmenter=PromptableSegmenterSettings(
             backend=arguments.backend,
             weights_path=arguments.weights,
-            device=arguments.device,
-            precision=arguments.precision,
+            execution=RuntimeSettings(device=arguments.device, precision=arguments.precision),
         ),
         options=MaskGenerationOptions(
             points_per_side=arguments.points_per_side,

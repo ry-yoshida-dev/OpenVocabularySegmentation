@@ -26,6 +26,7 @@ from open_vocabulary_segmentation import (
     Precision,
     Prompt,
     PromptQuery,
+    RuntimeSettings,
     SegmentationResult,
     SegmentationThresholds,
     SegmenterBackend,
@@ -132,9 +133,9 @@ def build_box_detector(arguments: argparse.Namespace) -> DetectorSettings | None
         thresholds=DetectionThresholds(
             confidence_threshold=arguments.box_confidence_threshold, nms_iou_threshold=arguments.box_nms_iou_threshold
         ),
-        batch_size=arguments.batch_size,
-        device=arguments.device,
-        precision=arguments.precision,
+        execution=RuntimeSettings(
+            batch_size=arguments.batch_size, device=arguments.device, precision=arguments.precision
+        ),
     )
 
 
@@ -175,9 +176,9 @@ def main() -> None:
             confidence_threshold=arguments.confidence_threshold, nms_iou_threshold=arguments.nms_iou_threshold
         ),
         box_detector=build_box_detector(arguments),
-        batch_size=arguments.batch_size,
-        device=arguments.device,
-        precision=arguments.precision,
+        execution=RuntimeSettings(
+            batch_size=arguments.batch_size, device=arguments.device, precision=arguments.precision
+        ),
     ).build()
     prompt: Prompt = parse_prompt(arguments.classes)
 

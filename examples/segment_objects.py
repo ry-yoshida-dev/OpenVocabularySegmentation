@@ -36,6 +36,7 @@ from open_vocabulary_segmentation import (
     PromptableSegmenter,
     PromptableSegmenterSettings,
     RuntimeKind,
+    RuntimeSettings,
     TensorRTOptions,
     TritonProtocol,
 )
@@ -224,20 +225,22 @@ def main() -> None:
     segmenter: PromptableSegmenter = PromptableSegmenterSettings(
         backend=arguments.backend,
         weights_path=arguments.weights,
-        device=arguments.device,
-        precision=arguments.precision,
-        runtime=arguments.runtime,
-        onnx_runtime=OnnxRuntimeOptions(
-            accelerator=arguments.onnx_accelerator,
-            tensorrt=TensorRTOptions(
-                is_fp16_enabled=arguments.tensorrt_fp16,
-                engine_cache_directory=None
-                if arguments.tensorrt_engine_cache is None
-                else str(arguments.tensorrt_engine_cache),
+        execution=RuntimeSettings(
+            device=arguments.device,
+            precision=arguments.precision,
+            runtime=arguments.runtime,
+            onnx_runtime=OnnxRuntimeOptions(
+                accelerator=arguments.onnx_accelerator,
+                tensorrt=TensorRTOptions(
+                    is_fp16_enabled=arguments.tensorrt_fp16,
+                    engine_cache_directory=None
+                    if arguments.tensorrt_engine_cache is None
+                    else str(arguments.tensorrt_engine_cache),
+                ),
             ),
+            triton_url=arguments.triton_url,
+            triton_protocol=arguments.triton_protocol,
         ),
-        triton_url=arguments.triton_url,
-        triton_protocol=arguments.triton_protocol,
     ).build()
     image: Image.Image = PILImageContainer.from_path(str(arguments.image), high_bit_depth=HighBitDepth.STRETCH).value
     encoding: EncodedImage = segmenter.encode(image)

@@ -27,10 +27,12 @@ TRITON_PREFIX: str = "tracker"
 
 
 def exported_settings(backend: TrackerBackend, directory: Path, runtime: RuntimeKind) -> ObjectTrackerSettings:
+    settings: ObjectTrackerSettings = settings_of(backend, directory)
     return dataclasses.replace(
-        settings_of(backend, directory),
-        runtime=runtime,
-        triton_url=URL if runtime is RuntimeKind.TRITON else "localhost:8000",
+        settings,
+        execution=dataclasses.replace(
+            settings.execution, runtime=runtime, triton_url=URL if runtime is RuntimeKind.TRITON else "localhost:8000"
+        ),
     )
 
 
@@ -114,8 +116,9 @@ def test_triton_tracking_matches_pytorch(
     protocol: TritonProtocol,
 ) -> None:
     server: InProcessTritonServer = serve(monkeypatch, triton_export, protocol)
+    exported: ObjectTrackerSettings = exported_settings(TrackerBackend.SAM2, triton_export, RuntimeKind.TRITON)
     settings: ObjectTrackerSettings = dataclasses.replace(
-        exported_settings(TrackerBackend.SAM2, triton_export, RuntimeKind.TRITON), triton_protocol=protocol
+        exported, execution=dataclasses.replace(exported.execution, triton_protocol=protocol)
     )
     frames = noise_frames(FRAME_COUNT)
     tracked: list[TrackedFrame] = track_offline(settings.build().start_session(frames), MASK_PROMPT)
@@ -173,7 +176,13 @@ def test_exports_load_with_their_own_runtime_only(
 def test_only_pytorch_checkpoints_are_exported(tracker_checkpoints: dict[TrackerBackend, Path], tmp_path: Path) -> None:
     settings: ObjectTrackerSettings = settings_of(TrackerBackend.SAM2, tracker_checkpoints[TrackerBackend.SAM2])
     with pytest.raises(ValueError, match="runtime pytorch"):
-        TrackerOnnxExporter().export(dataclasses.replace(settings, runtime=RuntimeKind.ONNX), tmp_path / "onnx")
+        TrackerOnnxExporter().export(
+            dataclasses.replace(settings, execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX)),
+            tmp_path / "onnx",
+        )
     assert not (tmp_path / "onnx").exists()
     with pytest.raises(ValueError, match="needs precision float32"):
-        dataclasses.replace(settings, runtime=RuntimeKind.ONNX, precision=Precision.FLOAT16)
+        dataclasses.replace(
+            settings,
+            execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX, precision=Precision.FLOAT16),
+        )

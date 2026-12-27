@@ -25,7 +25,7 @@ Box-prompted presets (`sam`, `sam2`, `edgetam`) carry a `box_detector` section i
 package. Every preset runs in `float32`; on a GPU, `bfloat16` is the precision SAM 2 and SAM 3 were trained in.
 Segmenter, promptable, generation and tracker presets load the checkpoint with PyTorch; to serve a SAM-family, SAM 3,
 video tracker or concept tracker checkpoint with ONNX Runtime or Triton, export it (box-prompted segmenters export their promptable
-segmenter), then set `runtime` and point `weights_path` at the export directory.
+segmenter), then set `execution.runtime` and point `weights_path` at the export directory.
 A preset is a starting point to copy into an application config.
 
 ## Examples
@@ -34,33 +34,34 @@ A preset is a starting point to copy into an application config.
 promptable_segmenter:
   backend: sam2
   weights_path: facebook/sam2.1-hiera-tiny
-  batch_size: 4
   decode_batch_size: 64
-  device: auto
-  precision: float32
-  runtime: pytorch
-  onnx_runtime:
-    accelerator: auto
-    tensorrt:
-      is_fp16_enabled: false
-      is_bf16_enabled: false
-      engine_cache_directory: null
-      timing_cache_directory: null
-      max_workspace_bytes: null
-      builder_optimization_level: 3
-    cuda:
-      memory_limit_bytes: null
-      arena_extend_strategy: next_power_of_two
-      convolution_algorithm_search: exhaustive
-      is_tf32_enabled: true
-    coreml:
-      compute_units: all
-      model_format: ml_program
-      specialization_strategy: default
-      is_low_precision_gpu_accumulation_allowed: false
-      model_cache_directory: null
-  triton_url: localhost:8000
-  triton_protocol: http
+  execution:
+    device: auto
+    precision: float32
+    batch_size: 4
+    runtime: pytorch
+    onnx_runtime:
+      accelerator: auto
+      tensorrt:
+        is_fp16_enabled: false
+        is_bf16_enabled: false
+        engine_cache_directory: null
+        timing_cache_directory: null
+        max_workspace_bytes: null
+        builder_optimization_level: 3
+      cuda:
+        memory_limit_bytes: null
+        arena_extend_strategy: next_power_of_two
+        convolution_algorithm_search: exhaustive
+        is_tf32_enabled: true
+      coreml:
+        compute_units: all
+        model_format: ml_program
+        specialization_strategy: default
+        is_low_precision_gpu_accumulation_allowed: false
+        model_cache_directory: null
+    triton_url: localhost:8000
+    triton_protocol: http
 ```
 
 ```python

@@ -51,13 +51,13 @@ class ConceptTrackerOnnxExporter:
         """
         Export the graphs of the checkpoint of ``settings``.
 
-        The settings then load the export with ``directory`` as ``weights_path`` and the exported ``runtime``.
+        The settings then load the export with ``directory`` as ``weights_path`` and the exported ``execution.runtime``.
         Exporting needs the ``onnx`` extra.
 
         Parameters
         ----------
         settings : ConceptTrackerSettings
-            SAM 3 video checkpoint to export; ``device`` and ``precision`` are ignored, the graphs are float32.
+            SAM 3 video checkpoint to export; ``execution`` is ignored, the graphs are float32.
         directory : Path
             Directory to write; created when missing, and files of an earlier export are overwritten. A Triton model
             repository goes into its ``ConceptTrackerExportManifest.TRITON_REPOSITORY_DIRECTORY``.
@@ -72,9 +72,9 @@ class ConceptTrackerOnnxExporter:
         Raises
         ------
         ValueError
-            If ``runtime`` is not ``PYTORCH`` or the Triton model names are not valid directory names.
+            If ``execution.runtime`` is not ``PYTORCH`` or the Triton model names are not valid directory names.
         """
-        settings.check_exportable()
+        settings.execution.check_exportable()
         model, processor = Sam3ConceptTracker.load_model(settings, self.ATTENTION_IMPLEMENTATION)
         runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
         runtime.prepare_model(model)

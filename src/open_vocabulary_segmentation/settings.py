@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from inference_engine import RuntimeKind, RuntimeSettings
@@ -12,15 +12,14 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, kw_only=True)
-class SegmenterSettings(RuntimeSettings):
+class SegmenterSettings:
     """
     Everything needed to load and run a segmenter, identical for every backend.
 
     The fields map one-to-one onto the ``segmenter`` section of the YAML presets in this package, so a preset can be
     turned into settings by any dataclass builder (enums are written by value). ``box_detector`` is a nested
-    ``open_vocabulary_detector`` section. ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url``
-    and ``triton_protocol`` are the fields of ``RuntimeSettings`` and apply to the segmentation model; the box
-    detector has its own. With ``ONNX`` and ``TRITON``, ``weights_path`` is an export directory written for that
+    ``open_vocabulary_detector`` section. ``execution`` applies to the segmentation model; the box detector has its
+    own. With ``execution.runtime`` ``ONNX`` and ``TRITON``, ``weights_path`` is an export directory written for that
     runtime by ``Sam3ConceptOnnxExporter`` of ``backends.sam3.concept_export``, or for box-prompted backends by
     ``PromptableSegmenterOnnxExporter`` of ``backends.mask_decoder.export`` from ``promptable_settings()``; Florence-2
     families are not exported.
@@ -37,35 +36,32 @@ class SegmenterSettings(RuntimeSettings):
     box_detector : DetectorSettings | None
         Open-vocabulary detector finding the boxes a box-prompted backend masks; ``None`` for the other backends.
         Its own thresholds select the boxes.
-    batch_size : int
-        Number of images per forward pass.
+    execution : RuntimeSettings
+        How the segmentation model runs, whatever the model: device, precision, images per forward pass, and PyTorch,
+        ONNX Runtime or Triton.
 
     Raises
     ------
     ValueError
-        If ``weights_path`` is blank, ``batch_size`` is not positive, ``box_detector`` is missing for a box-prompted
-        backend or given for another backend, ``runtime`` runs exported graphs of a family that is not exported, or
-        a field of ``RuntimeSettings`` is invalid.
+        If ``weights_path`` is blank, ``box_detector`` is missing for a box-prompted backend or given for another
+        backend, or ``execution.runtime`` runs exported graphs of a family that is not exported.
     """
 
     backend: SegmenterBackend
     weights_path: str
     thresholds: SegmentationThresholds
     box_detector: DetectorSettings | None = None
-    batch_size: int = 4
+    execution: RuntimeSettings = field(default_factory=RuntimeSettings)
 
     def __post_init__(self) -> None:
         if not self.weights_path.strip():
             raise ValueError("weights_path must not be blank.")
-        if self.batch_size <= 0:
-            raise ValueError(f"batch_size must be positive. got {self.batch_size}")
         if self.backend.is_box_prompted and self.box_detector is None:
             raise ValueError(f"{self.backend} masks detected boxes and needs box_detector settings.")
         if not self.backend.is_box_prompted and self.box_detector is not None:
             raise ValueError(f"{self.backend} finds instances itself and takes no box_detector settings.")
-        if self.runtime is not RuntimeKind.PYTORCH and not self.backend.is_exported:
+        if self.execution.runtime is not RuntimeKind.PYTORCH and not self.backend.is_exported:
             raise ValueError(f"{self.backend} is not exported and runs with {RuntimeKind.PYTORCH} only.")
-        super().__post_init__()
 
     def build(self) -> "OpenVocabularySegmenter":
         """
@@ -91,7 +87,7 @@ class SegmenterSettings(RuntimeSettings):
 
                 return BoxPromptedSegmenter(self)
             case SegmenterBackend.SAM3:
-                if self.runtime is not RuntimeKind.PYTORCH:
+                if self.execution.runtime is not RuntimeKind.PYTORCH:
                     from .backends.sam3.concept_export import ConceptExportLoader
 
                     return ConceptExportLoader.load(self)
@@ -114,7 +110,7 @@ class SegmenterSettings(RuntimeSettings):
         Returns
         -------
         PromptableSegmenterSettings
-            The checkpoint, batch size and every field of ``RuntimeSettings`` of these settings.
+            The checkpoint and ``execution`` of these settings.
 
         Raises
         ------
@@ -129,11 +125,5 @@ class SegmenterSettings(RuntimeSettings):
         return PromptableSegmenterSettings(
             backend=promptable_backend,
             weights_path=self.weights_path,
-            batch_size=self.batch_size,
-            device=self.device,
-            precision=self.precision,
-            runtime=self.runtime,
-            onnx_runtime=self.onnx_runtime,
-            triton_url=self.triton_url,
-            triton_protocol=self.triton_protocol,
+            execution=self.execution,
         )

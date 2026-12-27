@@ -52,13 +52,13 @@ class Sam3ConceptOnnxExporter:
         """
         Export the graphs of the checkpoint of ``settings``.
 
-        The settings then load the export with ``directory`` as ``weights_path`` and the exported ``runtime``.
+        The settings then load the export with ``directory`` as ``weights_path`` and the exported ``execution.runtime``.
         Exporting needs the ``onnx`` extra.
 
         Parameters
         ----------
         settings : SegmenterSettings
-            SAM 3 checkpoint to export; ``device`` and ``precision`` are ignored, the graphs are float32.
+            SAM 3 checkpoint to export; ``execution`` is ignored, the graphs are float32.
         directory : Path
             Directory to write; created when missing, and files of an earlier export are overwritten. A Triton model
             repository goes into its ``ConceptExportManifest.TRITON_REPOSITORY_DIRECTORY``.
@@ -73,10 +73,10 @@ class Sam3ConceptOnnxExporter:
         Raises
         ------
         ValueError
-            If ``runtime`` is not ``PYTORCH``, ``backend`` is not ``SAM3``, or the Triton model names are not valid
-            directory names.
+            If ``execution.runtime`` is not ``PYTORCH``, ``backend`` is not ``SAM3``, or the Triton model names are not
+            valid directory names.
         """
-        settings.check_exportable()
+        settings.execution.check_exportable()
         if settings.backend is not SegmenterBackend.SAM3:
             raise ValueError(
                 f"only {SegmenterBackend.SAM3} concept segmentation is exported; box-prompted backends export their "
