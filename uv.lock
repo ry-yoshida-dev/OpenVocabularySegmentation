@@ -1071,7 +1071,7 @@ wheels = [
 
 [[package]]
 name = "inference-engine"
-version = "0.3.0"
+version = "0.4.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-utility" },
@@ -1079,9 +1079,9 @@ dependencies = [
     { name = "numpy" },
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.3.0/inference_engine-0.3.0.tar.gz", hash = "sha256:254a677f8efd3c5b4d6bcbc0c5eac1ccbde16bec787892fd1041ae36b3b2d1c6" }
+sdist = { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.4.0/inference_engine-0.4.0.tar.gz", hash = "sha256:f083fca412fa739a417ecb5d3db2617d1ca3761b7cd1fdd84533c3924b9b8058" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.3.0/inference_engine-0.3.0-py3-none-any.whl", hash = "sha256:7450cde09e65275c2ccff59a94d28ab0d8240ef5269b82173ecac82a929133f0" },
+    { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.4.0/inference_engine-0.4.0-py3-none-any.whl", hash = "sha256:f757553ddc0928664153b5fbf55a9dc89482125750938462ab98ef74bfd5bcab" },
 ]
 
 [package.optional-dependencies]
