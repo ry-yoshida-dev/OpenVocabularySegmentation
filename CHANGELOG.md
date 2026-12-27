@@ -5,7 +5,7 @@ All notable changes are recorded here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0.0, a minor version may break
 the API.
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-27
 
 ### Added
 
