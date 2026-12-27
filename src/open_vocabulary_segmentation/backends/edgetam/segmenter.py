@@ -1,5 +1,6 @@
 from typing import ClassVar
 
+from model_loader.transformers import TransformersLoader
 from transformers import EdgeTamModel
 
 from ...options import PromptableBackend
@@ -18,18 +19,18 @@ class EdgeTamPromptableSegmenter(Sam2PromptableSegmenter):
     BACKEND: ClassVar[PromptableBackend] = PromptableBackend.EDGETAM
 
     @classmethod
-    def _load_model(cls, weights_path: str) -> Sam2FamilyModel:
+    def _load_model(cls, loader: TransformersLoader) -> Sam2FamilyModel:
         """
         Load the EdgeTAM image model of the checkpoint.
 
         Parameters
         ----------
-        weights_path : str
-            Hugging Face Hub model id or local checkpoint directory.
+        loader : TransformersLoader
+            Loader of the checkpoint.
 
         Returns
         -------
         Sam2FamilyModel
             EdgeTAM image model.
         """
-        return EdgeTamModel.from_pretrained(weights_path)
+        return loader.load_model(EdgeTamModel)

@@ -7,6 +7,8 @@ from ...options import TrackerBackend
 from .parameters import ObjectTrackingParameters
 
 if TYPE_CHECKING:
+    from model_loader.transformers import TransformersLoader
+
     from .tracker import ObjectTracker
 
 
@@ -63,6 +65,28 @@ class ObjectTrackerSettings:
                 f"stream_conditioning_frame_limit must be at least 2. got {self.stream_conditioning_frame_limit}"
             )
 
+    def checkpoint_loader(self) -> "TransformersLoader":
+        """
+        Create the loader of ``weights_path``, which reads weights only from safetensors.
+
+        The Hugging Face Hub is reached with the defaults of ``HubSettings``. The loader of an export directory gives
+        the configuration and the processor, but no model.
+
+        Returns
+        -------
+        TransformersLoader
+            Loader of the configuration, the processor and the model; nothing is loaded yet.
+
+        Raises
+        ------
+        ValueError
+            If ``weights_path`` is on the Hub and the token in the environment is malformed.
+        """
+        from hugging_face_account import HubSettings
+        from model_loader.transformers import TransformersLoader
+
+        return TransformersLoader(HubSettings().pretrained_keywords(self.weights_path))
+
     def build(self) -> "ObjectTracker":
         """
         Load the tracker of ``backend`` with these settings, on the graphs of an export directory with ``ONNX`` and
@@ -77,6 +101,8 @@ class ObjectTrackerSettings:
         ------
         ValueError
             If the checkpoint has an architecture of another backend, or the export was made for another runtime.
+        OSError
+            If the checkpoint or export cannot be found, or the checkpoint has no safetensors weights.
         """
         if self.execution.runtime is not RuntimeKind.PYTORCH:
             from ...backends.memory_tracker.export import TrackerExportLoader

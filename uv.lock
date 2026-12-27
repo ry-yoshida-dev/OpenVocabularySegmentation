@@ -12,20 +12,22 @@ exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for 
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
-handedness-rotation = false
 array-utility = false
-cartesian-axis-3d = false
 image-drawing = false
-inference-engine = false
 color = false
 image-container = false
 geometry = false
 image-size = false
-units = false
+model-loader = false
 open-vocabulary-detector = false
+hugging-face-account = false
 array-type = false
 dataclass-initializer = false
 rotation = false
+handedness-rotation = false
+inference-engine = false
+units = false
+cartesian-axis-3d = false
 
 [[package]]
 name = "aiohappyeyeballs"
@@ -997,6 +999,19 @@ wheels = [
 ]
 
 [[package]]
+name = "hugging-face-account"
+version = "0.3.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "httpx2" },
+    { name = "huggingface-hub" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/HuggingFaceAccount/releases/download/v0.3.0/hugging_face_account-0.3.0.tar.gz", hash = "sha256:33c6aba569d033766cfcf76ec7b84de76bac4fa64207b808aafd65e58a556827" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/HuggingFaceAccount/releases/download/v0.3.0/hugging_face_account-0.3.0-py3-none-any.whl", hash = "sha256:4d3e97d16ad0edb682955aa6d3a240a5305c7517367a0861e97faa17ed1a35e3" },
+]
+
+[[package]]
 name = "huggingface-hub"
 version = "2.6.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1449,6 +1464,25 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/79/2b/a826ba18d2179a56e144aef69e57fb2ab7c464ef0b2111940ee8a3a223a2/ml_dtypes-0.5.4-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:0d2ffd05a2575b1519dc928c0b93c06339eb67173ff53acb00724502cda231cf", size = 5366332, upload-time = "2025-11-17T22:32:21.193Z" },
     { url = "https://files.pythonhosted.org/packages/84/44/f4d18446eacb20ea11e82f133ea8f86e2bf2891785b67d9da8d0ab0ef525/ml_dtypes-0.5.4-cp314-cp314t-win_amd64.whl", hash = "sha256:4381fe2f2452a2d7589689693d3162e876b3ddb0a832cde7a414f8e1adf7eab1", size = 236612, upload-time = "2025-11-17T22:32:22.579Z" },
     { url = "https://files.pythonhosted.org/packages/ad/3f/3d42e9a78fe5edf792a83c074b13b9b770092a4fbf3462872f4303135f09/ml_dtypes-0.5.4-cp314-cp314t-win_arm64.whl", hash = "sha256:11942cbf2cf92157db91e5022633c0d9474d4dfd813a909383bd23ce828a4b7d", size = 168825, upload-time = "2025-11-17T22:32:23.766Z" },
+]
+
+[[package]]
+name = "model-loader"
+version = "0.1.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "torch" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.1.0/model_loader-0.1.0.tar.gz", hash = "sha256:a79b78a71305f0b3da32c8f2723fa160b8619409f54a37733bae41b5fba4c1d5" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.1.0/model_loader-0.1.0-py3-none-any.whl", hash = "sha256:5fbf592071cdc44ec4525d381e00edc0fa8b3f48175298d935b20b0d0953612d" },
+]
+
+[package.optional-dependencies]
+transformers = [
+    { name = "hugging-face-account" },
+    { name = "torchvision" },
+    { name = "transformers" },
 ]
 
 [[package]]
@@ -2043,10 +2077,12 @@ dependencies = [
     { name = "array-type" },
     { name = "color" },
     { name = "geometry" },
+    { name = "hugging-face-account" },
     { name = "image-container" },
     { name = "image-drawing" },
     { name = "image-size" },
     { name = "inference-engine" },
+    { name = "model-loader", extra = ["transformers"] },
     { name = "numpy" },
     { name = "open-vocabulary-detector" },
     { name = "opencv-contrib-python" },
@@ -2085,6 +2121,7 @@ requires-dist = [
     { name = "basedpyright", marker = "extra == 'dev'" },
     { name = "color", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "geometry", specifier = ">=0.3.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "hugging-face-account", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "image-container", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "image-drawing", specifier = ">=0.3.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "image-size", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
@@ -2092,6 +2129,7 @@ requires-dist = [
     { name = "inference-engine", extras = ["onnx"], marker = "extra == 'onnx'", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "inference-engine", extras = ["triton"], marker = "extra == 'triton'", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "kernels", marker = "extra == 'kernels'" },
+    { name = "model-loader", extras = ["transformers"], specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "mypy", marker = "extra == 'dev'" },
     { name = "numpy" },
     { name = "open-vocabulary-detector", git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?rev=auto-refactoring" },

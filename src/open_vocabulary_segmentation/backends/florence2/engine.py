@@ -5,6 +5,7 @@ import torch
 from array_type import BoolArray
 from image_size import ImageSize
 from inference_engine import HostUpload, TorchRuntime
+from model_loader.transformers import TransformersLoader
 from open_vocabulary_detector.backends.florence2 import LocationParser, TaskText, TokenGenerator
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Florence2ForConditionalGeneration, Florence2Processor
@@ -34,14 +35,14 @@ class Florence2Engine:
     BEAM_COUNT: ClassVar[int] = 3
     REGION_CHUNK_SIZE: ClassVar[int] = 8
 
-    def __init__(self, weights_path: str, runtime: TorchRuntime) -> None:
+    def __init__(self, loader: TransformersLoader, runtime: TorchRuntime) -> None:
         """
         Check the checkpoint, then load the processor and model.
 
         Parameters
         ----------
-        weights_path : str
-            Hugging Face Hub model id or local checkpoint directory.
+        loader : TransformersLoader
+            Loader of the checkpoint.
         runtime : TorchRuntime
             Device and dtype to run the model with.
 
@@ -50,10 +51,10 @@ class Florence2Engine:
         ValueError
             If the checkpoint is not one of ``MODEL_TYPES``.
         """
-        CheckpointConfig.require_model_type(weights_path, self.MODEL_TYPES)
+        CheckpointConfig.require_model_type(loader, self.MODEL_TYPES)
         self._runtime: TorchRuntime = runtime
-        self._processor: Florence2Processor = Florence2Processor.from_pretrained(weights_path)
-        self._model: Florence2ForConditionalGeneration = Florence2ForConditionalGeneration.from_pretrained(weights_path)
+        self._processor: Florence2Processor = Florence2Processor.from_pretrained(**loader.keywords)
+        self._model: Florence2ForConditionalGeneration = loader.load_model(Florence2ForConditionalGeneration)
         self._runtime.prepare_model(self._model)
         self._task_text: TaskText = TaskText(self._processor)
 

@@ -125,7 +125,7 @@ def assert_same_detections(
 @pytest.fixture(scope="module")
 def expected(sam3_concept_checkpoint: Path) -> tuple[list[SemanticSegmentationResult], RecordingGraph]:
     settings: SegmenterSettings = torch_settings(sam3_concept_checkpoint)
-    towers: Sam3ConceptTowers = Sam3Segmenter.load_modules(settings.weights_path).to_towers(
+    towers: Sam3ConceptTowers = Sam3Segmenter.load_modules(settings.checkpoint_loader()).to_towers(
         TorchRuntime(Device.CPU, Precision.FLOAT32)
     )
     segmenter, detector = recorded_segmenter(settings, towers)

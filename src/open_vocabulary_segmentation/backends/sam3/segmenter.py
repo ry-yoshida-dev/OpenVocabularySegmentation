@@ -6,6 +6,7 @@ import torch
 from array_type import BoolArray, Float32Array, Float64Array, Int64Array
 from image_size import ImageSize
 from inference_engine import HostUpload, ModelRuntime, TorchRuntime
+from model_loader.transformers import TransformersLoader
 from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 from transformers import Sam3LiteTextModel, Sam3Model, Sam3Processor
@@ -72,11 +73,10 @@ class Sam3Segmenter(OpenVocabularySegmenter):
             If the graphs are loaded and the checkpoint is not one of ``MODEL_TYPES``.
         """
         super().__init__(settings)
-        self._processor: Sam3Processor = Sam3Processor.from_pretrained(settings.weights_path)
+        loader: TransformersLoader = settings.checkpoint_loader()
+        self._processor: Sam3Processor = Sam3Processor.from_pretrained(**loader.keywords)
         self._towers: Sam3ConceptTowers = (
-            self.load_modules(settings.weights_path).to_towers(
-                TorchRuntime(settings.execution.device, settings.execution.precision)
-            )
+            self.load_modules(loader).to_towers(TorchRuntime(settings.execution.device, settings.execution.precision))
             if towers is None
             else towers
         )
@@ -86,14 +86,16 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         self._visual_only_encoding: PromptEncoding | None = None
 
     @classmethod
-    def load_modules(cls, weights_path: str, attention_implementation: str | None = None) -> Sam3ConceptModules:
+    def load_modules(
+        cls, loader: TransformersLoader, attention_implementation: str | None = None
+    ) -> Sam3ConceptModules:
         """
         Load the detector of a checkpoint in float32 on the CPU and wrap its graphs.
 
         Parameters
         ----------
-        weights_path : str
-            Hugging Face Hub model id or local checkpoint directory.
+        loader : TransformersLoader
+            Loader of the checkpoint.
         attention_implementation : str | None, optional
             ``attn_implementation`` of ``transformers``; None keeps the default. ONNX export takes ``"eager"``,
             since the decomposition of scaled dot-product attention fails to trace the detector.
@@ -108,13 +110,11 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         ValueError
             If the checkpoint is not one of ``MODEL_TYPES``.
         """
-        model_type: str = CheckpointConfig.require_model_type(weights_path, cls.MODEL_TYPES)
+        model_type: str = CheckpointConfig.require_model_type(loader, cls.MODEL_TYPES)
         model_class: type[Sam3Model | Sam3LiteTextModel] = (
             Sam3LiteTextModel if model_type in cls.LITE_TEXT_MODEL_TYPES else Sam3Model
         )
-        model: Sam3ConceptModel = model_class.from_pretrained(
-            weights_path, attn_implementation=attention_implementation
-        )
+        model: Sam3ConceptModel = loader.load_model(model_class, attn_implementation=attention_implementation)
         return Sam3ConceptModules.of(model)
 
     @property

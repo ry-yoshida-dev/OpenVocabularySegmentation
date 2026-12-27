@@ -1,5 +1,6 @@
 from typing import ClassVar
 
+from model_loader.transformers import TransformersLoader
 from transformers import Sam3TrackerModel, Sam3TrackerProcessor
 
 from ...options import PromptableBackend
@@ -18,22 +19,22 @@ class Sam3PromptableSegmenter(Sam2PromptableSegmenter):
     BACKEND: ClassVar[PromptableBackend] = PromptableBackend.SAM3
 
     @classmethod
-    def load_processor(cls, weights_path: str) -> Sam2FamilyProcessor:
-        return Sam3TrackerProcessor.from_pretrained(weights_path)
+    def load_processor(cls, loader: TransformersLoader) -> Sam2FamilyProcessor:
+        return Sam3TrackerProcessor.from_pretrained(**loader.keywords)
 
     @classmethod
-    def _load_model(cls, weights_path: str) -> Sam2FamilyModel:
+    def _load_model(cls, loader: TransformersLoader) -> Sam2FamilyModel:
         """
         Load the SAM 3 tracker of the checkpoint.
 
         Parameters
         ----------
-        weights_path : str
-            Hugging Face Hub model id or local checkpoint directory.
+        loader : TransformersLoader
+            Loader of the checkpoint.
 
         Returns
         -------
         Sam2FamilyModel
             SAM 3 tracker model.
         """
-        return Sam3TrackerModel.from_pretrained(weights_path)
+        return loader.load_model(Sam3TrackerModel)

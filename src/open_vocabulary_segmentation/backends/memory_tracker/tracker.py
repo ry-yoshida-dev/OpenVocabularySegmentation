@@ -5,6 +5,7 @@ from typing import ClassVar
 import torch
 from image_size import ImageSize
 from inference_engine import Device, RuntimeKind, TorchRuntime
+from model_loader.transformers import TransformersLoader
 from PIL import Image
 from transformers import (
     EdgeTamVideoConfig,
@@ -107,22 +108,23 @@ class MemoryObjectTracker(ObjectTracker):
         ValueError
             If the checkpoint is not one of the backend's model types.
         """
-        CheckpointConfig.require_model_type(settings.weights_path, settings.backend.model_types)
+        loader: TransformersLoader = settings.checkpoint_loader()
+        CheckpointConfig.require_model_type(loader, settings.backend.model_types)
         match settings.backend:
             case TrackerBackend.SAM2:
                 return (
-                    Sam2VideoModel.from_pretrained(settings.weights_path),
-                    Sam2VideoProcessor.from_pretrained(settings.weights_path),
+                    loader.load_model(Sam2VideoModel),
+                    Sam2VideoProcessor.from_pretrained(**loader.keywords),
                 )
             case TrackerBackend.SAM3:
                 return (
-                    Sam3TrackerVideoModel.from_pretrained(settings.weights_path),
-                    Sam3TrackerVideoProcessor.from_pretrained(settings.weights_path),
+                    loader.load_model(Sam3TrackerVideoModel),
+                    Sam3TrackerVideoProcessor.from_pretrained(**loader.keywords),
                 )
             case TrackerBackend.EDGETAM:
                 return (
-                    EdgeTamVideoModel.from_pretrained(settings.weights_path),
-                    Sam2VideoProcessor.from_pretrained(settings.weights_path),
+                    loader.load_model(EdgeTamVideoModel),
+                    Sam2VideoProcessor.from_pretrained(**loader.keywords),
                 )
 
     @classmethod
@@ -145,7 +147,8 @@ class MemoryObjectTracker(ObjectTracker):
     def _load_exported(
         cls, settings: ObjectTrackerSettings, towers: MemoryTrackerTowers
     ) -> tuple[MemoryTrackerModel, MemoryTrackerProcessor]:
-        CheckpointConfig.require_model_type(settings.weights_path, settings.backend.model_types)
+        loader: TransformersLoader = settings.checkpoint_loader()
+        CheckpointConfig.require_model_type(loader, settings.backend.model_types)
         directory: Path = Path(settings.weights_path)
         model: MemoryTrackerModel
         processor: MemoryTrackerProcessor
@@ -153,20 +156,20 @@ class MemoryObjectTracker(ObjectTracker):
         # modules the graphs replace are never materialized.
         match settings.backend:
             case TrackerBackend.SAM2:
-                sam2_config: Sam2VideoConfig = Sam2VideoConfig.from_pretrained(directory)
+                sam2_config: Sam2VideoConfig = Sam2VideoConfig.from_pretrained(**loader.keywords)
                 with torch.device("meta"):
                     model = Sam2VideoModel(sam2_config)
-                processor = Sam2VideoProcessor.from_pretrained(directory)
+                processor = Sam2VideoProcessor.from_pretrained(**loader.keywords)
             case TrackerBackend.SAM3:
-                sam3_config: Sam3TrackerVideoConfig = Sam3TrackerVideoConfig.from_pretrained(directory)
+                sam3_config: Sam3TrackerVideoConfig = Sam3TrackerVideoConfig.from_pretrained(**loader.keywords)
                 with torch.device("meta"):
                     model = Sam3TrackerVideoModel(sam3_config)
-                processor = Sam3TrackerVideoProcessor.from_pretrained(directory)
+                processor = Sam3TrackerVideoProcessor.from_pretrained(**loader.keywords)
             case TrackerBackend.EDGETAM:
-                edgetam_config: EdgeTamVideoConfig = EdgeTamVideoConfig.from_pretrained(directory)
+                edgetam_config: EdgeTamVideoConfig = EdgeTamVideoConfig.from_pretrained(**loader.keywords)
                 with torch.device("meta"):
                     model = EdgeTamVideoModel(edgetam_config)
-                processor = Sam2VideoProcessor.from_pretrained(directory)
+                processor = Sam2VideoProcessor.from_pretrained(**loader.keywords)
         towers.install(model)
         ExportedModelWeights.load(model, directory, (cls.VISION_ENCODER_NAME,))
         return model, processor

@@ -6,6 +6,7 @@ import torch
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
 from inference_engine import Device, OnnxCheckpointExporter, OnnxExportSettings, Precision, TorchRuntime
+from model_loader.transformers import TransformersLoader
 from open_vocabulary_detector import ImageSize, Prompt
 from PIL import Image
 from transformers import BatchEncoding, Sam3Processor
@@ -82,8 +83,9 @@ class Sam3ConceptOnnxExporter:
                 f"only {SegmenterBackend.SAM3} concept segmentation is exported; box-prompted backends export their "
                 + f"promptable_settings() with PromptableSegmenterOnnxExporter. got {settings.backend}"
             )
-        modules: Sam3ConceptModules = Sam3Segmenter.load_modules(settings.weights_path, self.ATTENTION_IMPLEMENTATION)
-        processor: Sam3Processor = Sam3Processor.from_pretrained(settings.weights_path)
+        loader: TransformersLoader = settings.checkpoint_loader()
+        modules: Sam3ConceptModules = Sam3Segmenter.load_modules(loader, self.ATTENTION_IMPLEMENTATION)
+        processor: Sam3Processor = Sam3Processor.from_pretrained(**loader.keywords)
         encoder: PromptEncoder = PromptEncoder(
             modules.to_towers(TorchRuntime(Device.CPU, Precision.FLOAT32)), processor
         )

@@ -6,6 +6,8 @@ from inference_engine import RuntimeKind, RuntimeSettings
 from .parameters import ConceptTrackingParameters
 
 if TYPE_CHECKING:
+    from model_loader.transformers import TransformersLoader
+
     from .tracker import ConceptTracker
 
 
@@ -78,6 +80,28 @@ class ConceptTrackerSettings:
                 f"stream_lost_track_frame_count must be positive. got {self.stream_lost_track_frame_count}"
             )
 
+    def checkpoint_loader(self) -> "TransformersLoader":
+        """
+        Create the loader of ``weights_path``, which reads weights only from safetensors.
+
+        The Hugging Face Hub is reached with the defaults of ``HubSettings``. The loader of an export directory gives
+        the configuration and the processor, but no model.
+
+        Returns
+        -------
+        TransformersLoader
+            Loader of the configuration, the processor and the model; nothing is loaded yet.
+
+        Raises
+        ------
+        ValueError
+            If ``weights_path`` is on the Hub and the token in the environment is malformed.
+        """
+        from hugging_face_account import HubSettings
+        from model_loader.transformers import TransformersLoader
+
+        return TransformersLoader(HubSettings().pretrained_keywords(self.weights_path))
+
     def build(self) -> "ConceptTracker":
         """
         Load the concept tracker with these settings, on the graphs of an export directory with ``ONNX`` and
@@ -92,6 +116,8 @@ class ConceptTrackerSettings:
         ------
         ValueError
             If the checkpoint is not a SAM 3 video checkpoint, or the export was made for another runtime.
+        OSError
+            If the checkpoint or export cannot be found, or the checkpoint has no safetensors weights.
         """
         if self.execution.runtime is not RuntimeKind.PYTORCH:
             from ...backends.sam3.concept_tracker_export import ConceptTrackerExportLoader

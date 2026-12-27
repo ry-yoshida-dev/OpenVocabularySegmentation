@@ -54,15 +54,19 @@ def processor(sam3_concept_checkpoint: Path) -> Sam3Processor:
     return Sam3Processor.from_pretrained(sam3_concept_checkpoint)
 
 
-@pytest.fixture
-def recorded(sam3_concept_checkpoint: Path) -> tuple[Sam3Segmenter, RecordingGraph]:
-    settings: SegmenterSettings = SegmenterSettings(
+def concept_settings(checkpoint: Path) -> SegmenterSettings:
+    return SegmenterSettings(
         backend=SegmenterBackend.SAM3,
-        weights_path=str(sam3_concept_checkpoint),
+        weights_path=str(checkpoint),
         thresholds=SegmentationThresholds(confidence_threshold=0.0, nms_iou_threshold=None),
         execution=RuntimeSettings(device=Device.CPU),
     )
-    towers: Sam3ConceptTowers = Sam3Segmenter.load_modules(settings.weights_path).to_towers(
+
+
+@pytest.fixture
+def recorded(sam3_concept_checkpoint: Path) -> tuple[Sam3Segmenter, RecordingGraph]:
+    settings: SegmenterSettings = concept_settings(sam3_concept_checkpoint)
+    towers: Sam3ConceptTowers = Sam3Segmenter.load_modules(settings.checkpoint_loader()).to_towers(
         TorchRuntime(Device.CPU, Precision.FLOAT32)
     )
     detector: RecordingGraph = RecordingGraph(towers.detector)
@@ -150,9 +154,9 @@ def test_visual_queries_read_the_geometry_of_their_reference_images(
 ) -> None:
     reference_image: Image.Image = noise_image((48, 40), seed=7)
     reference: VisualReference = VisualReference(image=reference_image, boxes=xyxy([[4.0, 6.0, 30.0, 34.0]]))
-    towers: Sam3ConceptTowers = Sam3Segmenter.load_modules(str(sam3_concept_checkpoint)).to_towers(
-        TorchRuntime(Device.CPU, Precision.FLOAT32)
-    )
+    towers: Sam3ConceptTowers = Sam3Segmenter.load_modules(
+        concept_settings(sam3_concept_checkpoint).checkpoint_loader()
+    ).to_towers(TorchRuntime(Device.CPU, Precision.FLOAT32))
     encoding: PromptEncoding = PromptEncoder(towers, processor).encode(
         Prompt({"car": (TextQuery("car"), VisualQuery((reference,)))})
     )

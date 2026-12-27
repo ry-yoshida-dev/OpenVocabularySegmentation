@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 import torch
+from model_loader.transformers import TransformersLoader
 from PIL import Image
 from transformers import BatchEncoding, Sam2Model, Sam2Processor
 
@@ -27,12 +28,12 @@ class Sam2PromptableSegmenter(MaskDecoderSegmenter[Sam2FamilyProcessor]):
     IS_BOX_PADDED: ClassVar[bool] = True
 
     @classmethod
-    def load_processor(cls, weights_path: str) -> Sam2FamilyProcessor:
-        return Sam2Processor.from_pretrained(weights_path)
+    def load_processor(cls, loader: TransformersLoader) -> Sam2FamilyProcessor:
+        return Sam2Processor.from_pretrained(**loader.keywords)
 
     @classmethod
-    def load_modules(cls, weights_path: str) -> MaskDecoderModules:
-        model: Sam2FamilyModel = cls._load_model(weights_path)
+    def load_modules(cls, loader: TransformersLoader) -> MaskDecoderModules:
+        model: Sam2FamilyModel = cls._load_model(loader)
         return MaskDecoderModules(
             image_encoder=Sam2ImageEncoder(model),
             single_mask_decoder=Sam2MaskDecoderGraph(model, is_multimask=False),
@@ -40,21 +41,21 @@ class Sam2PromptableSegmenter(MaskDecoderSegmenter[Sam2FamilyProcessor]):
         )
 
     @classmethod
-    def _load_model(cls, weights_path: str) -> Sam2FamilyModel:
+    def _load_model(cls, loader: TransformersLoader) -> Sam2FamilyModel:
         """
         Load the image model of the checkpoint.
 
         Parameters
         ----------
-        weights_path : str
-            Hugging Face Hub model id or local checkpoint directory.
+        loader : TransformersLoader
+            Loader of the checkpoint.
 
         Returns
         -------
         Sam2FamilyModel
             Model with SAM 2's image embedding and mask decoder interface.
         """
-        return Sam2Model.from_pretrained(weights_path)
+        return loader.load_model(Sam2Model)
 
     def _preprocess(self, images: Sequence[Image.Image]) -> PreprocessedImages:
         inputs: BatchEncoding = self._processor(images=list(images), return_tensors="pt")

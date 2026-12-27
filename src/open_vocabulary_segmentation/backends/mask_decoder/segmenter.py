@@ -8,6 +8,7 @@ from array_type import BoolArray, Float32Array, Float64Array, Int64Array
 from geometry import Points2D
 from image_size import ImageSize
 from inference_engine import ModelRuntime, RuntimeKind, TorchRuntime
+from model_loader.transformers import TransformersLoader
 from PIL import Image
 from torch.nn import functional
 
@@ -83,16 +84,15 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
             If the checkpoint is not one of the backend's model types.
         """
         super().__init__(settings, source_weights_path)
+        loader: TransformersLoader = settings.checkpoint_loader()
         if settings.execution.runtime is RuntimeKind.PYTORCH:
-            CheckpointConfig.require_model_type(settings.weights_path, self.BACKEND.model_types)
+            CheckpointConfig.require_model_type(loader, self.BACKEND.model_types)
         self._towers: MaskDecoderTowers = (
-            self.load_modules(settings.weights_path).to_towers(
-                TorchRuntime(settings.execution.device, settings.execution.precision)
-            )
+            self.load_modules(loader).to_towers(TorchRuntime(settings.execution.device, settings.execution.precision))
             if towers is None
             else towers
         )
-        self._processor: Final[ProcessorT] = self.load_processor(settings.weights_path)
+        self._processor: Final[ProcessorT] = self.load_processor(loader)
 
     @staticmethod
     def is_class_of(
@@ -115,14 +115,14 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
 
     @classmethod
     @abstractmethod
-    def load_processor(cls, weights_path: str) -> ProcessorT:
+    def load_processor(cls, loader: TransformersLoader) -> ProcessorT:
         """
         Load the processor of a checkpoint of this backend, or of an export directory.
 
         Parameters
         ----------
-        weights_path : str
-            Hugging Face Hub model id, local checkpoint directory or export directory.
+        loader : TransformersLoader
+            Loader of the checkpoint or of the export directory.
 
         Returns
         -------
@@ -132,14 +132,14 @@ class MaskDecoderSegmenter[ProcessorT: PretrainedProcessor](PromptableSegmenter)
 
     @classmethod
     @abstractmethod
-    def load_modules(cls, weights_path: str) -> MaskDecoderModules:
+    def load_modules(cls, loader: TransformersLoader) -> MaskDecoderModules:
         """
         Load the PyTorch modules of the graphs of a checkpoint of this backend.
 
         Parameters
         ----------
-        weights_path : str
-            Hugging Face Hub model id or local checkpoint directory.
+        loader : TransformersLoader
+            Loader of the checkpoint.
 
         Returns
         -------

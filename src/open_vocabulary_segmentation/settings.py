@@ -7,6 +7,8 @@ from open_vocabulary_detector import DetectorSettings
 from .options import SegmentationThresholds, SegmenterBackend
 
 if TYPE_CHECKING:
+    from model_loader.transformers import TransformersLoader
+
     from .promptable import PromptableSegmenterSettings
     from .segmenter import OpenVocabularySegmenter
 
@@ -63,6 +65,28 @@ class SegmenterSettings:
         if self.execution.runtime is not RuntimeKind.PYTORCH and not self.backend.is_exported:
             raise ValueError(f"{self.backend} is not exported and runs with {RuntimeKind.PYTORCH} only.")
 
+    def checkpoint_loader(self) -> "TransformersLoader":
+        """
+        Create the loader of ``weights_path``, which reads weights only from safetensors.
+
+        The Hugging Face Hub is reached with the defaults of ``HubSettings``. The loader of an export directory gives
+        the configuration and the processor, but no model.
+
+        Returns
+        -------
+        TransformersLoader
+            Loader of the configuration, the processor and the model; nothing is loaded yet.
+
+        Raises
+        ------
+        ValueError
+            If ``weights_path`` is on the Hub and the token in the environment is malformed.
+        """
+        from hugging_face_account import HubSettings
+        from model_loader.transformers import TransformersLoader
+
+        return TransformersLoader(HubSettings().pretrained_keywords(self.weights_path))
+
     def build(self) -> "OpenVocabularySegmenter":
         """
         Load the segmenter of ``backend`` with these settings.
@@ -80,6 +104,8 @@ class SegmenterSettings:
         ------
         ValueError
             If the checkpoint has an architecture of another backend, or an export was made for another runtime.
+        OSError
+            If the checkpoint or export cannot be found, or the checkpoint has no safetensors weights.
         """
         match self.backend:
             case SegmenterBackend.SAM | SegmenterBackend.SAM2 | SegmenterBackend.EDGETAM:

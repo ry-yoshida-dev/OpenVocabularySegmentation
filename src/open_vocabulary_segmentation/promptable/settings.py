@@ -6,6 +6,8 @@ from inference_engine import RuntimeKind, RuntimeSettings
 from ..options import PromptableBackend
 
 if TYPE_CHECKING:
+    from model_loader.transformers import TransformersLoader
+
     from .segmenter import PromptableSegmenter
 
 
@@ -50,6 +52,28 @@ class PromptableSegmenterSettings:
         if self.decode_batch_size <= 0:
             raise ValueError(f"decode_batch_size must be positive. got {self.decode_batch_size}")
 
+    def checkpoint_loader(self) -> "TransformersLoader":
+        """
+        Create the loader of ``weights_path``, which reads weights only from safetensors.
+
+        The Hugging Face Hub is reached with the defaults of ``HubSettings``. The loader of an export directory gives
+        the configuration and the processor, but no model.
+
+        Returns
+        -------
+        TransformersLoader
+            Loader of the configuration, the processor and the model; nothing is loaded yet.
+
+        Raises
+        ------
+        ValueError
+            If ``weights_path`` is on the Hub and the token in the environment is malformed.
+        """
+        from hugging_face_account import HubSettings
+        from model_loader.transformers import TransformersLoader
+
+        return TransformersLoader(HubSettings().pretrained_keywords(self.weights_path))
+
     def build(self) -> "PromptableSegmenter":
         """
         Load the promptable segmenter of ``backend`` with these settings.
@@ -67,6 +91,8 @@ class PromptableSegmenterSettings:
         ValueError
             If the checkpoint has an architecture of another backend, or an export was made for another backend or
             runtime.
+        OSError
+            If the checkpoint or export cannot be found, or the checkpoint has no safetensors weights.
         """
         if self.execution.runtime is not RuntimeKind.PYTORCH:
             from ..backends.mask_decoder.export import PromptableExportLoader

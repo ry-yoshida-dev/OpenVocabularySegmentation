@@ -32,7 +32,7 @@ so that settings can be read and checkpoints run without what an export needs:
 
 | Component | Description |
 | --------- | ----------- |
-| [checkpoint_config.py](./checkpoint_config.py) | `CheckpointConfig`: that of OpenVocabularyDetector, which reads the `model_type` of a checkpoint, with a check that it is an expected one. |
+| [checkpoint_config.py](./checkpoint_config.py) | `CheckpointConfig`: checks that the `model_type` of a checkpoint is an expected one before its weights are loaded. |
 | [exported_model_weights.py](./exported_model_weights.py) | `ExportedModelWeights`: saves the configuration and the weights a model running exported graphs keeps, and assigns them to a model rebuilt on the meta device. |
 | [tracker_export/](./tracker_export/README.md) | `RecordedGraphs`: what the exporters of the object and concept trackers share, recording an example run to trace the graphs on. |
 | [mask_decoder/](./mask_decoder/README.md) | `MaskDecoderSegmenter`: shared prompt grouping, decoding and scoring of SAM-family promptable segmenters. |

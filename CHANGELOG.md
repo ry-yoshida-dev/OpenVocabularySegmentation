@@ -11,9 +11,24 @@ the API.
 
 - `PromptableSegmenter.encode_images(images, batch_size=...)`: the most images per forward pass, instead of
   `settings.execution.batch_size`.
+- `checkpoint_loader()` of `SegmenterSettings`, `PromptableSegmenterSettings`, `ObjectTrackerSettings` and
+  `ConceptTrackerSettings`, the `TransformersLoader` of [ModelLoader](https://github.com/ry-yoshida-dev/ModelLoader)
+  that reads the configuration, processor and safetensors weights of `weights_path`.
 
 ### Changed
 
+- **Breaking:** weights are read only from safetensors, which every preset has. A `box_detector` whose checkpoint holds
+  only a pickle needs `is_pickle_allowed: true` in its section.
+- The Hugging Face Hub is reached with the defaults of `HubSettings` of
+  [HuggingFaceAccount](https://github.com/ry-yoshida-dev/HuggingFaceAccount). `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN`, the
+  stored login, `HF_ENDPOINT`, `HF_HUB_CACHE` and `HF_HUB_OFFLINE` work as before, but:
+  - `HF_HUB_DISABLE_IMPLICIT_TOKEN` no longer keeps the token from being sent, and tokens of `HF_OIDC_RESOURCE` and
+    Google Colab secrets are no longer used;
+  - a token variable with whitespace inside the token raises `ValueError`;
+  - `~` in the `weights_path` of a local checkpoint is expanded.
+- **Breaking:** `load_modules` and `load_processor` of the segmenters, `Florence2Engine` and
+  `CheckpointConfig.require_model_type` take a `TransformersLoader`, such as that of `checkpoint_loader()`, instead of
+  the weights path.
 - **Breaking:** how a segmenter or tracker runs is in a section of its own, `execution`, which is the `RuntimeSettings`
   of [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) 0.4.0, also importable from the package:
   `device`, `precision`, `batch_size`, `runtime`, `onnx_runtime`, `triton_url` and `triton_protocol` move there, in YAML
@@ -25,6 +40,10 @@ the API.
   [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) 0.3.0, the new name of `GraphExportSettings`,
   which is also importable from `open_vocabulary_segmentation` under the new name only. Exports made before still load.
 - **Breaking:** towers built by hand take a `ModelRuntime`, the new name of `GraphRuntime`.
+
+### Removed
+
+- **Breaking:** `CheckpointConfig.read_model_type`; use `checkpoint_loader().load_model_type()`.
 
 ### Fixed
 

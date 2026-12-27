@@ -3,6 +3,7 @@ from typing import ClassVar
 
 import torch
 from image_size import ImageSize
+from model_loader.transformers import TransformersLoader
 from PIL import Image
 from transformers import BatchEncoding, SamModel, SamProcessor
 
@@ -25,12 +26,12 @@ class SamPromptableSegmenter(MaskDecoderSegmenter[SamProcessor]):
     IS_BOX_PADDED: ClassVar[bool] = False
 
     @classmethod
-    def load_processor(cls, weights_path: str) -> SamProcessor:
-        return SamProcessor.from_pretrained(weights_path)
+    def load_processor(cls, loader: TransformersLoader) -> SamProcessor:
+        return SamProcessor.from_pretrained(**loader.keywords)
 
     @classmethod
-    def load_modules(cls, weights_path: str) -> MaskDecoderModules:
-        model: SamModel = SamModel.from_pretrained(weights_path)
+    def load_modules(cls, loader: TransformersLoader) -> MaskDecoderModules:
+        model: SamModel = loader.load_model(SamModel)
         return MaskDecoderModules(
             image_encoder=SamImageEncoder(model),
             single_mask_decoder=SamMaskDecoderGraph(model, is_multimask=False),

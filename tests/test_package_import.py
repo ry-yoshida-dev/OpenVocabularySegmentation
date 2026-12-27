@@ -3,6 +3,8 @@ import sys
 
 BACKEND_MODULES: tuple[str, ...] = (
     "transformers",
+    "model_loader",
+    "hugging_face_account",
     "open_vocabulary_detector.backends.grounding_dino",
     "open_vocabulary_segmentation.backends.sam",
     "open_vocabulary_segmentation.backends.sam2",

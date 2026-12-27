@@ -5,11 +5,11 @@ import numpy as np
 import pytest
 import torch
 from inference_engine import Array, Device, ModelRuntime, RuntimeSettings
+from model_loader.transformers import TransformersLoader
 from PIL import Image
 from torch.nn import functional
 
 from open_vocabulary_segmentation import PromptableBackend, PromptableSegmenterSettings
-from open_vocabulary_segmentation.backends.checkpoint_config import CheckpointConfig
 from open_vocabulary_segmentation.backends.mask_decoder import (
     MaskDecoderModules,
     MaskDecoderSegmenter,
@@ -28,10 +28,10 @@ SINGLE_SCORE: float = 0.8
 
 
 def patch_checkpoint(monkeypatch: pytest.MonkeyPatch, model_type: str) -> None:
-    def read_model_type(weights_path: str) -> str:
+    def load_model_type(loader: TransformersLoader) -> str:
         return model_type
 
-    monkeypatch.setattr(CheckpointConfig, "read_model_type", staticmethod(read_model_type))
+    monkeypatch.setattr(TransformersLoader, "load_model_type", load_model_type)
 
 
 def build_promptable_settings(
@@ -175,11 +175,11 @@ class StubPromptableSegmenter(MaskDecoderSegmenter[StubProcessor]):
         return self.calls.decoded_inputs
 
     @classmethod
-    def load_processor(cls, weights_path: str) -> StubProcessor:
+    def load_processor(cls, loader: TransformersLoader) -> StubProcessor:
         return StubProcessor()
 
     @classmethod
-    def load_modules(cls, weights_path: str) -> MaskDecoderModules:
+    def load_modules(cls, loader: TransformersLoader) -> MaskDecoderModules:
         raise NotImplementedError("the stub has no modules.")
 
     def _preprocess(self, images: Sequence[Image.Image]) -> PreprocessedImages:

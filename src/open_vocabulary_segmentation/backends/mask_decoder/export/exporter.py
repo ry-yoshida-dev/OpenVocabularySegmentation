@@ -4,6 +4,7 @@ from typing import ClassVar
 
 import torch
 from inference_engine import Device, OnnxCheckpointExporter, OnnxExportSettings, Precision, TorchRuntime
+from model_loader.transformers import TransformersLoader
 from PIL import Image
 
 from ....object_prompt import ObjectPrompt
@@ -68,7 +69,8 @@ class PromptableSegmenterOnnxExporter:
         """
         settings.execution.check_exportable()
         segmenter_class: type[MaskDecoderSegmenter[PretrainedProcessor]] = self._segmenter_class(settings)
-        modules: MaskDecoderModules = segmenter_class.load_modules(settings.weights_path)
+        loader: TransformersLoader = settings.checkpoint_loader()
+        modules: MaskDecoderModules = segmenter_class.load_modules(loader)
         cpu_settings: PromptableSegmenterSettings = dataclasses.replace(
             settings, execution=dataclasses.replace(settings.execution, device=Device.CPU, precision=Precision.FLOAT32)
         )
@@ -88,7 +90,7 @@ class PromptableSegmenterOnnxExporter:
             PromptableExportSource(
                 settings=settings,
                 modules=modules,
-                processor=segmenter_class.load_processor(settings.weights_path),
+                processor=segmenter_class.load_processor(loader),
                 pixel_values=pixel_values,
                 decoder_inputs=decoder_inputs,
             )

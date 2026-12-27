@@ -5,6 +5,7 @@ from typing import ClassVar
 import torch
 from image_size import ImageSize
 from inference_engine import Device, RuntimeKind, TorchRuntime
+from model_loader.transformers import TransformersLoader
 from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 from transformers import Sam3VideoConfig, Sam3VideoModel, Sam3VideoProcessor
@@ -109,10 +110,11 @@ class Sam3ConceptTracker(ConceptTracker):
         ValueError
             If the checkpoint is not a ``sam3_video`` checkpoint.
         """
-        CheckpointConfig.require_model_type(settings.weights_path, cls.MODEL_TYPES)
+        loader: TransformersLoader = settings.checkpoint_loader()
+        CheckpointConfig.require_model_type(loader, cls.MODEL_TYPES)
         return (
-            Sam3VideoModel.from_pretrained(settings.weights_path, attn_implementation=attention_implementation),
-            Sam3VideoProcessor.from_pretrained(settings.weights_path),
+            loader.load_model(Sam3VideoModel, attn_implementation=attention_implementation),
+            Sam3VideoProcessor.from_pretrained(**loader.keywords),
         )
 
     @classmethod
@@ -135,14 +137,15 @@ class Sam3ConceptTracker(ConceptTracker):
     def _load_exported(
         cls, settings: ConceptTrackerSettings, towers: Sam3VideoTowers
     ) -> tuple[Sam3VideoModel, Sam3VideoProcessor]:
-        CheckpointConfig.require_model_type(settings.weights_path, cls.MODEL_TYPES)
+        loader: TransformersLoader = settings.checkpoint_loader()
+        CheckpointConfig.require_model_type(loader, cls.MODEL_TYPES)
         directory: Path = Path(settings.weights_path)
-        config: Sam3VideoConfig = Sam3VideoConfig.from_pretrained(directory)
+        config: Sam3VideoConfig = Sam3VideoConfig.from_pretrained(**loader.keywords)
         # The model is built without memory on the meta device; the weights it keeps are assigned below and the
         # modules the graphs replace are never materialized.
         with torch.device("meta"):
             model: Sam3VideoModel = Sam3VideoModel(config)
-        processor: Sam3VideoProcessor = Sam3VideoProcessor.from_pretrained(directory)
+        processor: Sam3VideoProcessor = Sam3VideoProcessor.from_pretrained(**loader.keywords)
         towers.install(model)
         ExportedModelWeights.load(model, directory, (cls.TRACKER_NECK_NAME,))
         return model, processor
