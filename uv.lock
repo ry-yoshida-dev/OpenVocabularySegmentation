@@ -1934,7 +1934,7 @@ wheels = [
 [[package]]
 name = "open-vocabulary-detector"
 version = "0.0.1"
-source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?branch=auto-refactoring#4f7a4f3348c15def708dafb9c70b78074c5a15b0" }
 dependencies = [
     { name = "array-type" },
     { name = "geometry" },
@@ -1944,10 +1944,6 @@ dependencies = [
     { name = "torch" },
     { name = "torchvision" },
     { name = "transformers" },
-]
-sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.0.1/open_vocabulary_detector-0.0.1.tar.gz", hash = "sha256:bdfdbc81814c79b883a2dea6e6a000d7b1cfc7b9eee5e3f752db966c848ad877" }
-wheels = [
-    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.0.1/open_vocabulary_detector-0.0.1-py3-none-any.whl", hash = "sha256:c8ff6f81296f3f6e0ea00607b6674b66103541520a54992312cbd5f11ec549af" },
 ]
 
 [[package]]
@@ -2003,7 +1999,7 @@ requires-dist = [
     { name = "kernels", marker = "extra == 'kernels'" },
     { name = "mypy", marker = "extra == 'dev'" },
     { name = "numpy" },
-    { name = "open-vocabulary-detector", specifier = ">=0.0.1", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "open-vocabulary-detector", git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?branch=auto-refactoring" },
     { name = "open-vocabulary-segmentation", extras = ["onnx", "triton"], marker = "extra == 'dev'" },
     { name = "opencv-contrib-python" },
     { name = "pillow" },
