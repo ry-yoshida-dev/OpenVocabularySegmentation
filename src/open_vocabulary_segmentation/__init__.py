@@ -1,7 +1,9 @@
+from image_size import ImageSize
 from inference_engine import (
     CoreMLOptions,
     CudaOptions,
     Device,
+    GraphExportSettings,
     OnnxAccelerator,
     OnnxExecutionProvider,
     OnnxRuntimeOptions,
@@ -15,7 +17,6 @@ from open_vocabulary_detector import (
     DetectionThresholds,
     DetectorBackend,
     DetectorSettings,
-    ImageSize,
     Prompt,
     PromptKind,
     PromptQuery,
@@ -81,6 +82,7 @@ __all__ = [
     "Device",
     "EncodedImage",
     "GeneratedMask",
+    "GraphExportSettings",
     "ImageExemplars",
     "ImageInput",
     "ImageSize",

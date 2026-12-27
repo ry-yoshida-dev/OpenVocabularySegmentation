@@ -3,7 +3,7 @@ from collections.abc import Sequence
 import numpy as np
 import torch
 from array_type import BoolArray, Float64Array, Int64Array
-from open_vocabulary_detector import ImageSize
+from image_size import ImageSize
 from PIL import Image
 from torchvision.ops import batched_nms
 

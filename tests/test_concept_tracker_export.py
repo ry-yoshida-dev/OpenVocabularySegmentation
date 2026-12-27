@@ -6,7 +6,7 @@ import pytest
 import torch
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import Precision, RuntimeKind, TritonModelConfig, TritonProtocol
+from inference_engine import GraphExportSettings, Precision, RuntimeKind, TritonModelConfig, TritonProtocol
 from inference_engine.testing import InProcessTritonServer
 from PIL import Image
 from tracking_scenarios import FRAME_COUNT, assert_same_concept_frames, concept_settings_of, noise_frames
@@ -22,7 +22,10 @@ from open_vocabulary_segmentation import (
 )
 from open_vocabulary_segmentation.backends.exported_model_weights import ExportedModelWeights
 from open_vocabulary_segmentation.backends.sam3 import Sam3ConceptTracker
-from open_vocabulary_segmentation.exports import ConceptTrackerExportManifest
+from open_vocabulary_segmentation.backends.sam3.concept_tracker_export import (
+    ConceptTrackerExportManifest,
+    ConceptTrackerOnnxExporter,
+)
 
 # ONNX Runtime and PyTorch sum in another order: masks agree exactly here, scores to float32 rounding that the memory
 # of a track carries over its frames.
@@ -64,14 +67,18 @@ def track_offline(settings: ConceptTrackerSettings, frames: list[Image.Image]) -
 @pytest.fixture(scope="module")
 def onnx_export(sam3_video_checkpoint: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
     directory: Path = tmp_path_factory.mktemp("sam3_video_onnx")
-    concept_settings_of(sam3_video_checkpoint).export_onnx(directory)
+    ConceptTrackerOnnxExporter().export(concept_settings_of(sam3_video_checkpoint), directory)
     return directory
 
 
 @pytest.fixture(scope="module")
 def triton_export(sam3_video_checkpoint: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
     directory: Path = tmp_path_factory.mktemp("sam3_video_triton")
-    concept_settings_of(sam3_video_checkpoint).export_triton(directory, TRITON_PREFIX)
+    ConceptTrackerOnnxExporter().export(
+        concept_settings_of(sam3_video_checkpoint),
+        directory,
+        GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix=TRITON_PREFIX),
+    )
     return directory
 
 
@@ -134,8 +141,13 @@ def test_triton_concept_tracking_matches_pytorch(
 
 
 def test_triton_export_serves_every_graph_without_server_batching(sam3_video_checkpoint: Path, tmp_path: Path) -> None:
-    concept_settings_of(sam3_video_checkpoint).export_triton(
-        tmp_path, config=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16)
+    ConceptTrackerOnnxExporter().export(
+        concept_settings_of(sam3_video_checkpoint),
+        tmp_path,
+        GraphExportSettings(
+            runtime=RuntimeKind.TRITON,
+            triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
+        ),
     )
     manifest: ConceptTrackerExportManifest = ConceptTrackerExportManifest.read(tmp_path)
     assert manifest.runtime is RuntimeKind.TRITON
@@ -159,7 +171,7 @@ def test_concept_exports_load_with_their_own_runtime_only(onnx_export: Path, tri
 def test_only_pytorch_concept_checkpoints_are_exported(sam3_video_checkpoint: Path, tmp_path: Path) -> None:
     settings: ConceptTrackerSettings = concept_settings_of(sam3_video_checkpoint)
     with pytest.raises(ValueError, match="runtime pytorch"):
-        dataclasses.replace(settings, runtime=RuntimeKind.ONNX).export_onnx(tmp_path / "onnx")
+        ConceptTrackerOnnxExporter().export(dataclasses.replace(settings, runtime=RuntimeKind.ONNX), tmp_path / "onnx")
     assert not (tmp_path / "onnx").exists()
     with pytest.raises(ValueError, match="needs precision float32"):
         dataclasses.replace(settings, runtime=RuntimeKind.ONNX, precision=Precision.FLOAT16)

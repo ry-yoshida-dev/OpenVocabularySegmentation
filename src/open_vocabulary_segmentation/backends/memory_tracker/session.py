@@ -5,8 +5,8 @@ import numpy as np
 import torch
 from array_type import BoolArray, Float64Array, Int64Array
 from image_container import BinaryImage
+from image_size import ImageSize
 from inference_engine import TorchRuntime
-from open_vocabulary_detector import ImageSize
 from PIL import Image
 from torch.nn import functional
 from transformers import (

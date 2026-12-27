@@ -1,7 +1,7 @@
 import torch
 from inference_engine import GraphRuntime
 
-from .graph_adapter import GraphAdapter
+from .adapter import GraphAdapter
 
 
 class MaskDecoderAdapter(GraphAdapter):

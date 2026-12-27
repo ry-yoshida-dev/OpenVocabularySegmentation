@@ -1,8 +1,7 @@
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-from inference_engine import GraphExportSettings, RuntimeKind, RuntimeSettings, TritonModelConfig
+from inference_engine import RuntimeKind, RuntimeSettings
 
 from .parameters import ConceptTrackingParameters
 
@@ -18,8 +17,8 @@ class ConceptTrackerSettings(RuntimeSettings):
     The fields map one-to-one onto the ``concept_tracker`` section of the YAML presets under
     ``config/concept_tracker``. ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url`` and
     ``triton_protocol`` are the fields of ``RuntimeSettings``; ``precision`` also applies to the frames and tracking
-    state. With ``ONNX`` and ``TRITON``, ``weights_path`` is an export directory written by ``export_onnx`` or
-    ``export_triton``.
+    state. With ``ONNX`` and ``TRITON``, ``weights_path`` is an export directory written for that runtime
+    by ``ConceptTrackerOnnxExporter`` of ``backends.sam3.concept_tracker_export``.
 
     Attributes
     ----------
@@ -94,67 +93,9 @@ class ConceptTrackerSettings(RuntimeSettings):
             If the checkpoint is not a SAM 3 video checkpoint, or the export was made for another runtime.
         """
         if self.runtime is not RuntimeKind.PYTORCH:
-            from ...exports import ConceptTrackerExportLoader
+            from ...backends.sam3.concept_tracker_export import ConceptTrackerExportLoader
 
             return ConceptTrackerExportLoader.load(self)
         from ...backends.sam3 import Sam3ConceptTracker
 
         return Sam3ConceptTracker(self)
-
-    def export_onnx(self, directory: Path) -> None:
-        """
-        Export the graphs of the checkpoint to ONNX files that settings with ``runtime`` ``ONNX`` load.
-
-        The vision encoder (with the tracker neck), the text and geometry encoders, the detector, the two mask decoder
-        heads, the memory attention and the memory encoder are exported in float32 from the CPU, whatever ``device``
-        and ``precision`` say; the processor and the configuration and remaining weights of the model are saved next
-        to them. Exporting needs the ``onnx`` extra.
-
-        Parameters
-        ----------
-        directory : Path
-            Directory to write; created when missing, and files of an earlier export are overwritten.
-
-        Raises
-        ------
-        ValueError
-            If ``runtime`` is not ``PYTORCH``.
-        """
-        from ...exports import ConceptTrackerOnnxExporter
-
-        ConceptTrackerOnnxExporter().export(self, directory, GraphExportSettings())
-
-    def export_triton(
-        self, directory: Path, model_name_prefix: str | None = None, config: TritonModelConfig | None = None
-    ) -> None:
-        """
-        Export the graphs of the checkpoint as models of a Triton model repository.
-
-        The graphs are exported as by ``export_onnx`` into ``directory/model_repository``, which a Triton server
-        serves. ``directory`` keeps the processor, the remaining weights and the manifest that settings with
-        ``runtime`` ``TRITON`` load, the server being reached at ``triton_url``.
-
-        Parameters
-        ----------
-        directory : Path
-            Directory to write; created when missing, and files of an earlier export are overwritten.
-        model_name_prefix : str | None
-            Prefix of the model names (``<prefix>_<graph>``); None takes the last component of ``weights_path``,
-            without the suffix of a local file.
-        config : TritonModelConfig | None
-            Serving options of the graphs, each with ``max_batch_size`` 0. None runs every request as sent with ONNX
-            Runtime.
-
-        Raises
-        ------
-        ValueError
-            If ``runtime`` is not ``PYTORCH`` or the model names are not valid directory names.
-        """
-        from ...exports import ConceptTrackerOnnxExporter
-
-        export_settings: GraphExportSettings = GraphExportSettings(
-            runtime=RuntimeKind.TRITON,
-            triton_model_name_prefix=model_name_prefix,
-            triton_model=TritonModelConfig() if config is None else config,
-        )
-        ConceptTrackerOnnxExporter().export(self, directory, export_settings)

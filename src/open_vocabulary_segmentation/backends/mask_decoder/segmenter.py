@@ -6,8 +6,8 @@ import numpy as np
 import torch
 from array_type import BoolArray, Float32Array, Float64Array, Int64Array
 from geometry import Points2D
+from image_size import ImageSize
 from inference_engine import GraphRuntime, RuntimeKind, TorchRuntime
-from open_vocabulary_detector import ImageSize
 from PIL import Image
 from torch.nn import functional
 
@@ -19,10 +19,10 @@ from ..checkpoint_config import CheckpointConfig
 from .appearance_guidance import AppearanceGuidance
 from .decoded_masks import DecodedMasks
 from .modules import MaskDecoderModules
+from .prediction import PromptMask
 from .preprocessed_images import PreprocessedImages
 from .pretrained_processor import PretrainedProcessor
 from .prompt_arrays import PromptArrays
-from .prompt_mask import PromptMask
 from .prompt_signature import PromptSignature
 from .towers import MaskDecoderTowers
 

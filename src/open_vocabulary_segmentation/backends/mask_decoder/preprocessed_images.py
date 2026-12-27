@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 import torch
-from open_vocabulary_detector import ImageSize
+from image_size import ImageSize
 
 from ...promptable import ModelFrame
 

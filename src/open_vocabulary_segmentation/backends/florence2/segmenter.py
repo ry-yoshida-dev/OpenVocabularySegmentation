@@ -4,8 +4,9 @@ from typing import ClassVar
 import numpy as np
 import torch
 from array_type import BoolArray
+from image_size import ImageSize
 from inference_engine import TorchRuntime
-from open_vocabulary_detector import ImageSize, Prompt, PromptKind
+from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 
 from ...exemplars import ImageExemplars

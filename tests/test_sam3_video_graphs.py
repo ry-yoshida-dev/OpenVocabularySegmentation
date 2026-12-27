@@ -1,8 +1,9 @@
 from dataclasses import fields
 from pathlib import Path
 
+from image_size import ImageSize
 from inference_engine import Device, Precision, TorchRuntime
-from open_vocabulary_detector import ImageSize, Prompt
+from open_vocabulary_detector import Prompt
 from PIL import Image
 from recording_graph import RecordingGraph
 from tracking_scenarios import FRAME_COUNT, assert_same_concept_frames, concept_settings_of, noise_frames

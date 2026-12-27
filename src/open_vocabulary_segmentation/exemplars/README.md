@@ -12,8 +12,8 @@ looks like this"). They belong to one image, so `OpenVocabularySegmenter.segment
 
 | Component | Description |
 | --------- | ----------- |
-| [box_exemplars.py](./box_exemplars.py) | `BoxExemplars`: positive and negative `Boxes2D` of one class, optionally replacing its text. |
-| [image_exemplars.py](./image_exemplars.py) | `ImageExemplars`: box exemplars of one image keyed by class name, validated against the prompt and image. |
+| [boxes.py](./boxes.py) | `BoxExemplars`: positive and negative `Boxes2D` of one class, optionally replacing its text. |
+| [per_image.py](./per_image.py) | `ImageExemplars`: box exemplars of one image keyed by class name, validated against the prompt and image. |
 
 ## Examples
 

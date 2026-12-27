@@ -2,8 +2,8 @@ from dataclasses import fields
 from pathlib import Path
 
 import pytest
+from image_size import ImageSize
 from inference_engine import Device, GraphRuntime, Precision, TorchRuntime
-from open_vocabulary_detector import ImageSize
 from PIL import Image
 from recording_graph import RecordingGraph
 from tracking_scenarios import (

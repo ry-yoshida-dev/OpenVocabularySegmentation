@@ -2,8 +2,9 @@ from collections.abc import Mapping, Sequence
 from typing import ClassVar
 
 import torch
+from image_size import ImageSize
 from inference_engine import GraphRuntime
-from open_vocabulary_detector import ImageSize, Prompt, TextQuery, VisualQuery, VisualReference
+from open_vocabulary_detector import Prompt, TextQuery, VisualQuery, VisualReference
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Sam3Processor, Sam3VideoProcessor
 

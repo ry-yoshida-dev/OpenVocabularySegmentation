@@ -125,3 +125,41 @@ def test_render_tracked_concepts_and_generated() -> None:
         renderer.render_masks(build_canvas(), IMAGE_SIZE, masks, np.array([0, 1]), np.array([0]))
     with pytest.raises(ValueError, match="point_radius"):
         MaskOverlayRenderer(point_radius=0)
+
+
+def test_overlapping_masks_are_blended_in_drawing_order() -> None:
+    renderer: MaskOverlayRenderer = MaskOverlayRenderer(opacity=0.3, contour_thickness=0)
+    masks: BoolArray = np.random.default_rng(0).random((4, 10, 20)) < 0.6
+    pixels = np.random.default_rng(1).integers(0, 256, (10, 20, 3), dtype=np.uint8)
+    color_ids = np.array([3, 12, 0, 7])
+    drawing_order = np.array([2, 0, 3, 1])
+    expected = pixels.astype(np.float64)
+    for index in drawing_order:
+        color = np.array(renderer.color_of(int(color_ids[index])), dtype=np.float64)
+        expected[masks[index]] = 0.7 * expected[masks[index]] + 0.3 * color
+    image: ArrayImageContainer = ArrayImageContainer(value=pixels, channel_order=ChannelOrder.RGB)
+    rendered: ArrayImageContainer = renderer.render_masks(image, IMAGE_SIZE, masks, color_ids, drawing_order)
+    np.testing.assert_array_equal(rendered.value, expected.round())
+
+
+def test_outlines_cover_the_boundary_but_not_holes() -> None:
+    renderer: MaskOverlayRenderer = MaskOverlayRenderer(opacity=0.0, contour_thickness=1, palette=((200, 0, 0),))
+    mask: BoolArray = np.zeros((1, 10, 20), dtype=np.bool_)
+    mask[0, 1:9, 2:18] = True
+    mask[0, 4:6, 8:12] = False
+    expected: BoolArray = np.zeros((10, 20), dtype=np.bool_)
+    expected[1:9, 2:18] = True
+    expected[2:8, 3:17] = False
+    rendered = renderer.render_masks(build_canvas(), IMAGE_SIZE, mask, np.array([0]), np.array([0]))
+    np.testing.assert_array_equal(rendered.value[:, :, 0], np.where(expected, 200, 0))
+
+
+def test_render_without_masks_returns_the_image() -> None:
+    pixels = np.random.default_rng(2).integers(0, 256, (10, 20, 3), dtype=np.uint8)
+    image: ArrayImageContainer = ArrayImageContainer(value=pixels, channel_order=ChannelOrder.RGB)
+    empty = np.zeros(0, dtype=np.int64)
+    rendered = MaskOverlayRenderer().render_masks(
+        image, IMAGE_SIZE, np.zeros((0, 10, 20), dtype=np.bool_), empty, empty
+    )
+    np.testing.assert_array_equal(rendered.value, pixels)
+    assert not np.shares_memory(rendered.value, pixels)

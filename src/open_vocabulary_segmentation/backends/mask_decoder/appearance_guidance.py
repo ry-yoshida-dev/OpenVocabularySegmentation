@@ -4,6 +4,7 @@ from typing import ClassVar
 
 import numpy as np
 import torch
+from inference_engine import HostUpload
 from torch.nn import functional
 
 from ...object_prompt import ObjectAppearance
@@ -61,8 +62,8 @@ class AppearanceGuidance:
         features: torch.Tensor = image_embedding[0].float()
         height: int = int(features.shape[1])
         width: int = int(features.shape[2])
-        embeddings: torch.Tensor = torch.from_numpy(np.stack([appearance.embedding for appearance in appearances])).to(
-            features.device
+        embeddings: torch.Tensor = HostUpload.move(
+            torch.from_numpy(np.stack([appearance.embedding for appearance in appearances])), features.device
         )
         similarity: torch.Tensor = functional.normalize(embeddings, dim=1) @ functional.normalize(
             features.flatten(1), dim=0

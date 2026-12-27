@@ -3,9 +3,9 @@ from typing import ClassVar, cast
 
 import torch
 from array_type import BoolArray
-from inference_engine import TorchRuntime
-from open_vocabulary_detector import ImageSize
-from open_vocabulary_detector.backends.florence2 import LocationParser, TokenGenerator
+from image_size import ImageSize
+from inference_engine import HostUpload, TorchRuntime
+from open_vocabulary_detector.backends.florence2 import LocationParser, TaskText, TokenGenerator
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Florence2ForConditionalGeneration, Florence2Processor
 
@@ -55,7 +55,7 @@ class Florence2Engine:
         self._processor: Florence2Processor = Florence2Processor.from_pretrained(weights_path)
         self._model: Florence2ForConditionalGeneration = Florence2ForConditionalGeneration.from_pretrained(weights_path)
         self._runtime.prepare_model(self._model)
-        self._image_placeholder: str = self._read_image_placeholder()
+        self._task_text: TaskText = TaskText(self._processor)
 
     def preprocess(self, images: Sequence[Image.Image]) -> torch.Tensor:
         """
@@ -94,7 +94,7 @@ class Florence2Engine:
         image_count: int = int(pixel_values.shape[0])
         for query_id, query_text in enumerate(query_texts):
             generated_texts: list[str] = self._generate(
-                pixel_values, [self._task_prompt(self.DETECTION_TASK_TOKEN, query_text.strip())] * image_count
+                pixel_values, [self._task_text.write(self.DETECTION_TASK_TOKEN, query_text.strip())] * image_count
             )
             for image_index, generated_text in enumerate(generated_texts):
                 regions.extend(
@@ -133,13 +133,13 @@ class Florence2Engine:
         masks: list[BoolArray] = []
         for start in range(0, len(regions), regions_per_chunk):
             chunk: Sequence[DetectedRegion] = regions[start : start + regions_per_chunk]
-            image_indices: torch.Tensor = torch.tensor(
-                [region.image_index for region in chunk], dtype=torch.long, device=pixel_values.device
+            image_indices: torch.Tensor = HostUpload.tensor(
+                [region.image_index for region in chunk], torch.int64, pixel_values.device
             )
             generated_texts: list[str] = self._generate(
                 pixel_values.index_select(0, image_indices),
                 [
-                    self._task_prompt(
+                    self._task_text.write(
                         self.REGION_SEGMENTATION_TASK_TOKEN, LocationTokens.encode_box(region.normalized_xyxy)
                     )
                     for region in chunk
@@ -177,7 +177,7 @@ class Florence2Engine:
         for query_text in query_texts:
             generated_texts: list[str] = self._generate(
                 pixel_values,
-                [self._task_prompt(self.REFERRING_SEGMENTATION_TASK_TOKEN, query_text.strip())] * image_count,
+                [self._task_text.write(self.REFERRING_SEGMENTATION_TASK_TOKEN, query_text.strip())] * image_count,
             )
             for image_index, generated_text in enumerate(generated_texts):
                 masks[image_index].append(
@@ -185,29 +185,9 @@ class Florence2Engine:
                 )
         return masks
 
-    def _read_image_placeholder(self) -> str:
-        image_token: object = cast(object, self._processor.image_token)
-        image_token_count: object = cast(object, self._processor.num_image_tokens)
-        if not isinstance(image_token, str) or not isinstance(image_token_count, int):
-            raise TypeError(
-                f"expected a str image token and an int token count. got {type(image_token)} "
-                + f"and {type(image_token_count)}"
-            )
-        return image_token * image_token_count
-
-    def _task_prompt(self, task_token: str, task_input: str) -> str:
-        return self._processor.task_prompts_with_input[task_token].format(input=task_input)
-
-    def _generate(self, pixel_values: torch.Tensor, task_prompts: Sequence[str]) -> list[str]:
-        prompt_texts: list[str] = [
-            self._image_placeholder
-            + self._processor.tokenizer.bos_token
-            + task_prompt
-            + self._processor.tokenizer.eos_token
-            for task_prompt in task_prompts
-        ]
+    def _generate(self, pixel_values: torch.Tensor, task_texts: Sequence[str]) -> list[str]:
         encoding: BatchEncoding = self._processor.tokenizer(
-            prompt_texts, add_special_tokens=False, padding=True, return_tensors="pt"
+            list(task_texts), add_special_tokens=False, padding=True, return_tensors="pt"
         )
         with torch.inference_mode():
             generated_ids: torch.Tensor = cast(TokenGenerator, self._model).generate(

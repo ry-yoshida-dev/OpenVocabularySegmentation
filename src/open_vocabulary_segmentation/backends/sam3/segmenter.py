@@ -4,8 +4,9 @@ from typing import ClassVar
 import numpy as np
 import torch
 from array_type import BoolArray, Float32Array, Float64Array, Int64Array
-from inference_engine import GraphRuntime, TorchRuntime
-from open_vocabulary_detector import ImageSize, Prompt, PromptKind
+from image_size import ImageSize
+from inference_engine import GraphRuntime, HostUpload, TorchRuntime
+from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 from transformers import Sam3LiteTextModel, Sam3Model, Sam3Processor
 from transformers.models.sam3.modeling_sam3 import Sam3ImageSegmentationOutput
@@ -193,7 +194,7 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         """
         if not images:
             raise ValueError("images must contain at least one image.")
-        self._validate_prompt(prompt)
+        prompt.check_kinds(self.supported_prompt_kinds, type(self).__name__)
         image_exemplars: list[ImageExemplars | None] = self._exemplars_per_image(images, exemplars)
         results: list[SemanticSegmentationResult] = []
         for start in range(0, len(images), self.batch_size):
@@ -361,7 +362,7 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         if list(indices) == list(range(image_count)):
             return dict(features)
         return {
-            name: values.index_select(0, torch.tensor(list(indices), dtype=torch.long, device=values.device))
+            name: values.index_select(0, HostUpload.tensor(indices, torch.int64, values.device))
             for name, values in features.items()
         }
 

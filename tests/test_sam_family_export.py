@@ -11,6 +11,7 @@ from triton_serving import URL, serve
 
 from open_vocabulary_segmentation import (
     Device,
+    GraphExportSettings,
     MaskOutput,
     ObjectAppearance,
     ObjectPrompt,
@@ -25,7 +26,10 @@ from open_vocabulary_segmentation import (
     TritonModelConfig,
     TritonProtocol,
 )
-from open_vocabulary_segmentation.exports import PromptableExportManifest, PromptableSegmenterOnnxExporter
+from open_vocabulary_segmentation.backends.mask_decoder.export import (
+    PromptableExportManifest,
+    PromptableSegmenterOnnxExporter,
+)
 from open_vocabulary_segmentation.object_prompt import MaskLogits
 
 BACKENDS: list[PromptableBackend] = [
@@ -155,7 +159,7 @@ def onnx_export(
     sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend, tmp_path_factory: pytest.TempPathFactory
 ) -> Path:
     directory: Path = tmp_path_factory.mktemp(f"{backend.value}_onnx")
-    torch_settings(sam_checkpoints[backend], backend).export_onnx(directory)
+    PromptableSegmenterOnnxExporter().export(torch_settings(sam_checkpoints[backend], backend), directory)
     return directory
 
 
@@ -164,7 +168,11 @@ def triton_export(
     sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend, tmp_path_factory: pytest.TempPathFactory
 ) -> Path:
     directory: Path = tmp_path_factory.mktemp(f"{backend.value}_triton")
-    torch_settings(sam_checkpoints[backend], backend).export_triton(directory, "segmenter")
+    PromptableSegmenterOnnxExporter().export(
+        torch_settings(sam_checkpoints[backend], backend),
+        directory,
+        GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="segmenter"),
+    )
     return directory
 
 
@@ -231,8 +239,13 @@ def test_triton_segmenter_matches_the_pytorch_segmenter(
 def test_triton_export_serves_the_decoders_without_server_batching(
     sam_checkpoints: dict[PromptableBackend, Path], tmp_path: Path
 ) -> None:
-    torch_settings(sam_checkpoints[PromptableBackend.SAM2], PromptableBackend.SAM2).export_triton(
-        tmp_path, config=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16)
+    PromptableSegmenterOnnxExporter().export(
+        torch_settings(sam_checkpoints[PromptableBackend.SAM2], PromptableBackend.SAM2),
+        tmp_path,
+        GraphExportSettings(
+            runtime=RuntimeKind.TRITON,
+            triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
+        ),
     )
     manifest: PromptableExportManifest = PromptableExportManifest.read(tmp_path)
     prefix: str = sam_checkpoints[PromptableBackend.SAM2].name
@@ -260,8 +273,10 @@ def test_exports_load_with_their_own_runtime_and_backend_only(
     settings: PromptableSegmenterSettings = torch_settings(
         sam_checkpoints[PromptableBackend.SAM2], PromptableBackend.SAM2
     )
-    settings.export_onnx(tmp_path / "onnx")
-    settings.export_triton(tmp_path / "triton")
+    PromptableSegmenterOnnxExporter().export(settings, tmp_path / "onnx")
+    PromptableSegmenterOnnxExporter().export(
+        settings, tmp_path / "triton", GraphExportSettings(runtime=RuntimeKind.TRITON)
+    )
     with pytest.raises(ValueError, match="exported for runtime triton, not onnx"):
         exported_settings(settings, tmp_path / "triton", RuntimeKind.ONNX).build()
     serve(monkeypatch, tmp_path / "onnx", TritonProtocol.HTTP)
@@ -281,11 +296,15 @@ def test_only_sam_family_checkpoints_loaded_with_pytorch_are_exported(
         sam_checkpoints[PromptableBackend.SAM], PromptableBackend.SAM
     )
     with pytest.raises(ValueError, match="cannot be exported"):
-        dataclasses.replace(settings, backend=PromptableBackend.FLORENCE2).export_onnx(tmp_path / "onnx")
+        PromptableSegmenterOnnxExporter().export(
+            dataclasses.replace(settings, backend=PromptableBackend.FLORENCE2), tmp_path / "unsupported"
+        )
     with pytest.raises(ValueError, match="with runtime pytorch"):
-        dataclasses.replace(settings, runtime=RuntimeKind.ONNX).export_triton(tmp_path / "triton")
-    assert not (tmp_path / "onnx").exists()
-    assert not (tmp_path / "triton").exists()
+        PromptableSegmenterOnnxExporter().export(
+            dataclasses.replace(settings, runtime=RuntimeKind.ONNX), tmp_path / "exported"
+        )
+    assert not (tmp_path / "unsupported").exists()
+    assert not (tmp_path / "exported").exists()
 
 
 def test_settings_check_the_exported_graph_options(sam_checkpoints: dict[PromptableBackend, Path]) -> None:

@@ -1,40 +1,12 @@
-from typing import cast
-
-from transformers import AutoConfig, PretrainedConfig
+from open_vocabulary_detector.backends.checkpoint_config import CheckpointConfig as DetectorCheckpointConfig
 
 
-class CheckpointConfig:
+class CheckpointConfig(DetectorCheckpointConfig):
     """
-    Reads the configuration of a ``transformers`` checkpoint without loading its weights.
+    Checks the ``model_type`` stored in a checkpoint's ``config.json`` before its weights are loaded.
 
-    Segmenters check the ``model_type`` stored in the checkpoint's ``config.json`` before loading, so weights of
-    another architecture fail with a clear error instead of loading partially.
+    Weights of another architecture fail with a clear error instead of loading partially.
     """
-
-    @staticmethod
-    def read_model_type(weights_path: str) -> str:
-        """
-        Read the architecture identifier of a checkpoint.
-
-        Parameters
-        ----------
-        weights_path : str
-            Hugging Face Hub model id or local checkpoint directory.
-
-        Raises
-        ------
-        TypeError
-            If ``transformers`` does not return a model configuration.
-
-        Returns
-        -------
-        str
-            ``model_type`` of the checkpoint, e.g. ``"sam"`` or ``"sam2_video"``.
-        """
-        config: object = cast(object, AutoConfig.from_pretrained(weights_path))
-        if not isinstance(config, PretrainedConfig):
-            raise TypeError(f"expected a model configuration for {weights_path}. got {type(config)}")
-        return config.model_type
 
     @classmethod
     def require_model_type(cls, weights_path: str, model_types: frozenset[str]) -> str:

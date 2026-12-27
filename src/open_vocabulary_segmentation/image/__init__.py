@@ -1,6 +1,6 @@
 from image_container import ImageInput
 
-from .rgb_image import RgbImage
+from .rgb import RgbImage
 
 __all__ = [
     "ImageInput",

@@ -62,7 +62,7 @@ class ConceptTracker(ABC):
         ConceptTrackingSession
             Session over the video.
         """
-        self._validate_prompt(prompt)
+        prompt.check_kinds(self.supported_prompt_kinds, type(self).__name__)
         if not frames:
             raise ValueError("a video needs at least one frame.")
         rgb_frames: list[Image.Image] = [RgbImage.from_input(frame) for frame in frames]
@@ -90,15 +90,8 @@ class ConceptTracker(ABC):
         ConceptTrackingSession
             Streaming session; feed it with ``ConceptTrackingSession.track_next``.
         """
-        self._validate_prompt(prompt)
+        prompt.check_kinds(self.supported_prompt_kinds, type(self).__name__)
         return self._start_streaming(prompt)
-
-    def _validate_prompt(self, prompt: Prompt) -> None:
-        unsupported_kinds: frozenset[PromptKind] = prompt.kinds - self.supported_prompt_kinds
-        if unsupported_kinds:
-            raise ValueError(
-                f"{type(self).__name__} does not support {sorted(kind.value for kind in unsupported_kinds)} queries."
-            )
 
     @abstractmethod
     def _start_offline(self, frames: Sequence[Image.Image], prompt: Prompt) -> ConceptTrackingSession:

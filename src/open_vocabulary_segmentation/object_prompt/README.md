@@ -17,10 +17,10 @@ against the model (elements it accepts, logits of the same checkpoint and image,
 
 | Component | Description |
 | --------- | ----------- |
-| [object_prompt.py](./object_prompt.py) | `ObjectPrompt`: points, box, mask and appearance of one object; plain-coordinate constructor, added clicks, validation. |
+| [target.py](./target.py) | `ObjectPrompt`: points, box, mask and appearance of one object; plain-coordinate constructor, added clicks, validation. |
 | [mask_logits.py](./mask_logits.py) | `MaskLogits`: low-resolution logits of a prediction, tied to its checkpoint and image size. |
-| [mask_prompt.py](./mask_prompt.py) | `MaskPrompt`: type alias of `MaskLogits` and `BinaryImage`. |
-| [object_appearance.py](./object_appearance.py) | `ObjectAppearance`: mean image embedding of an object on a reference image, tied to its checkpoint. |
+| [mask.py](./mask.py) | `MaskPrompt`: type alias of `MaskLogits` and `BinaryImage`. |
+| [appearance.py](./appearance.py) | `ObjectAppearance`: mean image embedding of an object on a reference image, tied to its checkpoint. |
 
 ## Examples
 

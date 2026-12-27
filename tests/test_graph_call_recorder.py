@@ -3,7 +3,7 @@ import torch
 from inference_engine import Array, GraphRuntime
 from recording_graph import RecordingGraph
 
-from open_vocabulary_segmentation.exports import GraphCallRecorder
+from open_vocabulary_segmentation.backends.tracker_export import GraphCallRecorder
 
 
 class MetaGraph(GraphRuntime):

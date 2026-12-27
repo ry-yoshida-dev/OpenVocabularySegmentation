@@ -5,7 +5,8 @@ from array_type import BoolArray, Float64Array
 from geometry import Box2D
 from image_container import ArrayImageContainer, BinaryImage, ChannelOrder, ImageContainerType
 from image_container.types import UInt8Image
-from open_vocabulary_detector import ImageSize, PromptQuery
+from image_size import ImageSize
+from open_vocabulary_detector import PromptQuery
 
 from .mask_contour import MaskContour
 from .source_image import SourceImage

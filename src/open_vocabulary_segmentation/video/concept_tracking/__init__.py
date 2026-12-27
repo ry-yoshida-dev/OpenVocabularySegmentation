@@ -1,8 +1,8 @@
-from .concept_frame import ConceptFrame
+from .frame import ConceptFrame
+from .instance import TrackedSegmentation
 from .parameters import ConceptTrackingParameters
 from .session import ConceptTrackingSession
 from .settings import ConceptTrackerSettings
-from .tracked_segmentation import TrackedSegmentation
 from .tracker import ConceptTracker
 
 __all__ = [

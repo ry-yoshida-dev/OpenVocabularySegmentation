@@ -31,9 +31,10 @@ Points, boxes and binary masks are mapped into the model input frame by `ModelFr
 | [towers.py](./towers.py) | `MaskDecoderTowers`: the image encoder and the one-mask and three-mask decoder graphs, run by any `GraphRuntime`. |
 | [pretrained_processor.py](./pretrained_processor.py) | `PretrainedProcessor`: what the segmenters need of every processor, saving it next to exported graphs. |
 | [modules.py](./modules.py) | `MaskDecoderModules`: the PyTorch modules of those graphs, run with PyTorch or exported. |
+| [export/](./export/README.md) | Export of SAM-family promptable segmenters to ONNX Runtime and Triton, and loading of the exports. |
 | [graph_module.py](./graph_module.py) | `SegmenterGraphModule`: base of the graph modules (also of SAM 3 concept segmentation), naming their inputs, outputs and dynamic axes, and run with PyTorch by `to_graph`. |
 | [image_encoder_graph.py](./image_encoder_graph.py) | `ImageEncoderGraph`: base of the image encoder graphs, `pixel_values` in and the image features out. |
-| [mask_decoder_graph.py](./mask_decoder_graph.py) | `MaskDecoderGraph`: base of the decoder graphs, image features and `PromptArrays` in, `masks` and `iou_scores` out, with dynamic prompt and token counts. |
+| [prompt_graph.py](./prompt_graph.py) | `MaskDecoderGraph`: base of the decoder graphs, image features and `PromptArrays` in, `masks` and `iou_scores` out, with dynamic prompt and token counts. |
 | [prompt_embedding.py](./prompt_embedding.py) | `PromptEmbedding`: sparse and dense embeddings of a `transformers` prompt encoder computed from `PromptArrays`, identical to the encoder's own for every signature. |
 | [prompt_signature.py](./prompt_signature.py) | `PromptSignature`: shape of a prompt, whether it is ambiguous and batchable. |
 | [prompt_arrays.py](./prompt_arrays.py) | `PromptArrays`: prompts of one signature in the model frame as the decoder inputs, every input present: one token sequence of points, box corners and padding, a mask with a presence flag, and appearance guidance or zeros. |
@@ -41,4 +42,4 @@ Points, boxes and binary masks are mapped into the model input frame by `ModelFr
 | [point_label.py](./point_label.py) | `PointLabel`: positive, negative, not-a-point and box corner labels of the prompt tokens, shared by the segmenters and the video trackers. |
 | [decoded_masks.py](./decoded_masks.py) | `DecodedMasks`: logits and predicted IoU of one pass, with best-candidate selection. |
 | [preprocessed_images.py](./preprocessed_images.py) | `PreprocessedImages`: pixel values and frames of a mini-batch. |
-| [prompt_mask.py](./prompt_mask.py) | `PromptMask`: one decoded mask before the masks of an image are assembled. |
+| [prediction.py](./prediction.py) | `PromptMask`: one decoded mask before the masks of an image are assembled. |

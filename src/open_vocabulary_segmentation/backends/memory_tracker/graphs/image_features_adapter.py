@@ -1,9 +1,9 @@
 import torch
 from inference_engine import GraphRuntime
 
-from .graph_adapter import GraphAdapter
+from .adapter import GraphAdapter
 from .image_features import TrackerImageFeatures
-from .vision_graph import TrackerVisionGraph
+from .vision import TrackerVisionGraph
 
 
 class ImageFeaturesAdapter:

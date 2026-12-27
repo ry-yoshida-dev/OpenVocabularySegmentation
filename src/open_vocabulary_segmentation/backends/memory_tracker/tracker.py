@@ -3,8 +3,8 @@ from pathlib import Path
 from typing import ClassVar
 
 import torch
+from image_size import ImageSize
 from inference_engine import Device, RuntimeKind, TorchRuntime
-from open_vocabulary_detector import ImageSize
 from PIL import Image
 from transformers import (
     EdgeTamVideoConfig,

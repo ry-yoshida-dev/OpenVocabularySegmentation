@@ -4,8 +4,8 @@ from typing import ClassVar, cast
 import numpy as np
 import torch
 from array_type import BoolArray, Float64Array, Int64Array
+from image_size import ImageSize
 from inference_engine import TorchRuntime
-from open_vocabulary_detector import ImageSize
 from PIL import Image
 from transformers import BatchEncoding, Sam3VideoModel, Sam3VideoProcessor
 from transformers.models.sam3_video.modeling_sam3_video import (

@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from inference_engine import GraphRuntime
 
 from ..model_types import MemoryTrackerModel
+from .attention_adapter import MemoryAttentionAdapter
+from .encoder_adapter import MemoryEncoderAdapter
 from .image_features_adapter import ImageFeaturesAdapter
 from .mask_decoder_adapter import MaskDecoderAdapter
-from .memory_attention_adapter import MemoryAttentionAdapter
-from .memory_encoder_adapter import MemoryEncoderAdapter
-from .vision_graph import TrackerVisionGraph
+from .vision import TrackerVisionGraph
 
 
 @dataclass(frozen=True, eq=False)

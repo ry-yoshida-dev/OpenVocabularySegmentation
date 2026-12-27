@@ -25,16 +25,16 @@ The memory attention is exported inside `ExportableRotaryEncoding`, which replac
 
 | Component | Description |
 | --------- | ----------- |
-| [vision_graph.py](./vision_graph.py) | `TrackerVisionGraph`: the image encoder and the projections of the high-resolution maps. |
-| [mask_decoder_graph.py](./mask_decoder_graph.py) | `TrackerMaskDecoderGraph`: the mask decoder with one mask head. |
-| [memory_attention_graph.py](./memory_attention_graph.py) | `MemoryAttentionGraph`: the memory attention, on memory split by frame. |
-| [memory_encoder_graph.py](./memory_encoder_graph.py) | `MemoryEncoderGraph`: the memory encoder. |
+| [vision.py](./vision.py) | `TrackerVisionGraph`: the image encoder and the projections of the high-resolution maps. |
+| [mask_decoder.py](./mask_decoder.py) | `TrackerMaskDecoderGraph`: the mask decoder with one mask head. |
+| [attention.py](./attention.py) | `MemoryAttentionGraph`: the memory attention, on memory split by frame. |
+| [encoder.py](./encoder.py) | `MemoryEncoderGraph`: the memory encoder. |
 | [modules.py](./modules.py) | `MemoryTrackerModules`: the PyTorch modules of the five graphs, wrapping one video model. |
 | [towers.py](./towers.py) | `MemoryTrackerTowers`: the five graphs, run by any `GraphRuntime`, and their installation in a model. |
 | [exportable_rotary_encoding.py](./exportable_rotary_encoding.py) | `ExportableRotaryEncoding`: the rotary encoding of the memory attention in a traceable form, during export. |
-| [graph_adapter.py](./graph_adapter.py) | `GraphAdapter`: runs a graph and returns its outputs on the device and in the dtype of the model. |
+| [adapter.py](./adapter.py) | `GraphAdapter`: runs a graph and returns its outputs on the device and in the dtype of the model. |
 | [image_features_adapter.py](./image_features_adapter.py) | `ImageFeaturesAdapter`: stands in for `get_image_features`. |
 | [image_features.py](./image_features.py) | `TrackerImageFeatures`: the image features as `get_image_features` returns them. |
 | [mask_decoder_adapter.py](./mask_decoder_adapter.py) | `MaskDecoderAdapter`: stands in for the mask decoder, keeping its projections of the high-resolution maps. |
-| [memory_attention_adapter.py](./memory_attention_adapter.py) | `MemoryAttentionAdapter`: stands in for the memory attention, splitting the memory by frame. |
-| [memory_encoder_adapter.py](./memory_encoder_adapter.py) | `MemoryEncoderAdapter`: stands in for the memory encoder, expanding features given once for every object. |
+| [attention_adapter.py](./attention_adapter.py) | `MemoryAttentionAdapter`: stands in for the memory attention, splitting the memory by frame. |
+| [encoder_adapter.py](./encoder_adapter.py) | `MemoryEncoderAdapter`: stands in for the memory encoder, expanding features given once for every object. |

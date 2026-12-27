@@ -33,4 +33,5 @@ assigned, so the weights of the exported modules are never loaded.
 | [session.py](./session.py) | `MemoryTrackingSession`: prompts, propagation, streaming with pruning, and frame results. |
 | [history_pruner.py](./history_pruner.py) | `HistoryPruner`: frees streamed history, surplus conditioning frames and past inputs, keeping the frame count. |
 | [graphs/](./graphs/README.md) | The heavy modules of the video models as graphs, and the adapters that run them in the model. |
+| [export/](./export/README.md) | Export of the video trackers to ONNX Runtime and Triton, and loading of the exports. |
 | [model_types.py](./model_types.py) | Type aliases of the SAM 2, SAM 3 tracker and EdgeTAM models, processors, sessions and outputs. |

@@ -1,10 +1,12 @@
 from dataclasses import dataclass
 
+from open_vocabulary_detector import DetectionThresholds
+
 
 @dataclass(frozen=True)
-class SegmentationThresholds:
+class SegmentationThresholds(DetectionThresholds):
     """
-    Post-processing thresholds of a segmenter.
+    Post-processing thresholds of a segmenter: those of a detector, with the IoU measured between masks.
 
     Attributes
     ----------
@@ -18,12 +20,3 @@ class SegmentationThresholds:
     ValueError
         If a threshold is outside ``[0, 1]``.
     """
-
-    confidence_threshold: float
-    nms_iou_threshold: float | None
-
-    def __post_init__(self) -> None:
-        if not 0.0 <= self.confidence_threshold <= 1.0:
-            raise ValueError(f"confidence_threshold must be in [0, 1]. got {self.confidence_threshold}")
-        if self.nms_iou_threshold is not None and not 0.0 <= self.nms_iou_threshold <= 1.0:
-            raise ValueError(f"nms_iou_threshold must be in [0, 1]. got {self.nms_iou_threshold}")

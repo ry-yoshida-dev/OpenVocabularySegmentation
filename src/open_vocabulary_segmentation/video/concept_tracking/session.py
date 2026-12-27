@@ -1,12 +1,13 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 
-from open_vocabulary_detector import ImageSize, Prompt
+from image_size import ImageSize
+from open_vocabulary_detector import Prompt
 from PIL import Image
 
 from ...image import ImageInput, RgbImage
 from ...options import PropagationDirection
-from .concept_frame import ConceptFrame
+from .frame import ConceptFrame
 
 
 class ConceptTrackingSession(ABC):

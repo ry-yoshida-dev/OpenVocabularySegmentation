@@ -10,7 +10,8 @@ python examples/generate_masks.py IMAGE OUTPUT --backend sam2 --weights facebook
 import argparse
 from pathlib import Path
 
-from image_container import PILImageContainer
+from image_container import ChannelOrder, HighBitDepth, ImageContainer, PILImageContainer
+from PIL import Image
 
 from open_vocabulary_segmentation import (
     AutomaticMaskGenerator,
@@ -64,12 +65,13 @@ def main() -> None:
             minimum_region_area=arguments.minimum_region_area,
         ),
     ).build()
-    image: PILImageContainer = PILImageContainer.from_path(str(arguments.image))
+    image: Image.Image = PILImageContainer.from_path(str(arguments.image), high_bit_depth=HighBitDepth.STRETCH).value
     result: MaskGenerationResult = generator.generate(image).sort_by_area()
     print(f"{arguments.image.name}: {len(result)} regions")
     for region in result:
         print(f"  {region.area:8d}px score {region.score:.3f} stability {region.stability_score:.3f}")
-    MaskOverlayRenderer().render_generated(image, result).save(str(arguments.output))
+    source = ImageContainer.register(image, ChannelOrder.RGB)
+    MaskOverlayRenderer().render_generated(source, result).save(str(arguments.output))
 
 
 if __name__ == "__main__":

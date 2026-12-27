@@ -4,11 +4,11 @@ from inference_engine import TorchRuntime
 
 from ...mask_decoder import SegmenterGraphModule
 from ..model_outputs import Sam3ConceptModel
-from .detector_graph import Sam3DetectorGraph
-from .geometry_graph import Sam3GeometryGraph
-from .text_graph import Sam3TextGraph
+from .detector import Sam3DetectorGraph
+from .geometry import Sam3GeometryGraph
+from .text import Sam3TextGraph
 from .towers import Sam3ConceptTowers
-from .vision_graph import Sam3VisionGraph
+from .vision import Sam3VisionGraph
 
 
 @dataclass(frozen=True, eq=False)
