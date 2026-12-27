@@ -12,7 +12,8 @@ from .graph_call_recorder import GraphCallRecorder
 
 class RecordedGraphs:
     """
-    Graphs of a video model that are recorded while it tracks an example video, then described for an export on what they received.
+    Graphs of a video model that are recorded while it tracks an example video, then described for an export on what
+    they received.
 
     A tracking graph takes memories and pointers that only a tracking run produces, so a tracker exporter installs
     ``recorders`` in the model in place of its graphs, tracks an example video, and exports ``models``.
