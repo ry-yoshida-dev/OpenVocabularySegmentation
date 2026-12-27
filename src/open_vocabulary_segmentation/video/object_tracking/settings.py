@@ -125,7 +125,8 @@ class ObjectTrackerSettings(RuntimeSettings):
         directory : Path
             Directory to write; created when missing, and files of an earlier export are overwritten.
         model_name_prefix : str | None
-            Prefix of the model names (``<prefix>_<graph>``); None takes the last component of ``weights_path``.
+            Prefix of the model names (``<prefix>_<graph>``); None takes the last component of ``weights_path``,
+            without the suffix of a local file.
         config : TritonModelConfig | None
             Serving options of the image encoder; the other graphs always get ``max_batch_size`` 0. None runs every
             request as sent with ONNX Runtime.

@@ -148,7 +148,8 @@ class PromptableSegmenterSettings(RuntimeSettings):
             Directory to write; created when missing, and files of an earlier export are overwritten.
         model_name_prefix : str | None
             Prefix of the model names (``<prefix>_image_encoder``, ``<prefix>_single_mask_decoder`` and
-            ``<prefix>_multi_mask_decoder``); None takes the last component of ``weights_path``.
+            ``<prefix>_multi_mask_decoder``); None takes the last component of ``weights_path``, without the suffix of
+            a local file.
         config : TritonModelConfig | None
             Instances and TensorRT of the models, and server-side batching of the image encoder; the decoders take
             the prompts of one image and are never batched by the server. None runs every request as sent with ONNX
