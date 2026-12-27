@@ -1934,7 +1934,7 @@ wheels = [
 [[package]]
 name = "open-vocabulary-detector"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?branch=auto-refactoring#4f7a4f3348c15def708dafb9c70b78074c5a15b0" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?rev=auto-refactoring#4f7a4f3348c15def708dafb9c70b78074c5a15b0" }
 dependencies = [
     { name = "array-type" },
     { name = "geometry" },
@@ -1999,7 +1999,7 @@ requires-dist = [
     { name = "kernels", marker = "extra == 'kernels'" },
     { name = "mypy", marker = "extra == 'dev'" },
     { name = "numpy" },
-    { name = "open-vocabulary-detector", git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?branch=auto-refactoring" },
+    { name = "open-vocabulary-detector", git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?rev=auto-refactoring" },
     { name = "open-vocabulary-segmentation", extras = ["onnx", "triton"], marker = "extra == 'dev'" },
     { name = "opencv-contrib-python" },
     { name = "pillow" },

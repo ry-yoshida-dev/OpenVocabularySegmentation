@@ -107,4 +107,4 @@ array-type = {index = "ry-yoshida-dev"}
 geometry = {index = "ry-yoshida-dev"}
 image-container = {index = "ry-yoshida-dev"}
 inference-engine = {git = "https://github.com/ry-yoshida-dev/InferenceEngine.git", branch = "auto-refactoring"}
-open-vocabulary-detector = {git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git", branch = "auto-refactoring"}
+open-vocabulary-detector = {git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git", rev = "auto-refactoring"}
