@@ -647,7 +647,7 @@ wheels = [
 
 [[package]]
 name = "geometry"
-version = "0.3.0"
+version = "0.3.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -659,9 +659,9 @@ dependencies = [
     { name = "shapely" },
     { name = "units" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.3.0/geometry-0.3.0.tar.gz", hash = "sha256:f1d3107d53c8ea55e38f0f477b6a5b371bff8709608c46e0c0505a46907c3006" }
+sdist = { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.3.1/geometry-0.3.1.tar.gz", hash = "sha256:8ddb743fa1c02826a6c765332ca1c5f20107282ee09c59f49b0ad210934ef222" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.3.0/geometry-0.3.0-py3-none-any.whl", hash = "sha256:ca10ae23a415f36ee0befb6a8a320e774b8c5bc6924422b2f3da4c0ba9e8bef3" },
+    { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.3.1/geometry-0.3.1-py3-none-any.whl", hash = "sha256:ca96d3a9f6e41696dc3370a69b2335b3d6f04ced75a47fe93edbb1e302408939" },
 ]
 
 [[package]]
