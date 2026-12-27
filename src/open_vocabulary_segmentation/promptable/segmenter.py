@@ -88,23 +88,33 @@ class PromptableSegmenter(ABC):
         """
         return self.encode_images([image])[0]
 
-    def encode_images(self, images: Sequence[ImageInput]) -> list[EncodedImage]:
+    def encode_images(self, images: Sequence[ImageInput], *, batch_size: int | None = None) -> list[EncodedImage]:
         """
-        Encode many images, ``settings.batch_size`` per forward pass.
+        Encode many images, processed in mini-batches.
 
         Parameters
         ----------
         images : Sequence[ImageInput]
             Input images of arbitrary size.
+        batch_size : int | None
+            Most images per forward pass; None for ``settings.batch_size``.
+
+        Raises
+        ------
+        ValueError
+            If ``batch_size`` is not positive.
 
         Returns
         -------
         list[EncodedImage]
             One encoding per image, in input order.
         """
+        if batch_size is not None and batch_size <= 0:
+            raise ValueError(f"batch_size must be positive. got {batch_size}")
+        pass_size: int = self.settings.batch_size if batch_size is None else batch_size
         encodings: list[EncodedImage] = []
-        for start in range(0, len(images), self.settings.batch_size):
-            mini_batch: Sequence[ImageInput] = images[start : start + self.settings.batch_size]
+        for start in range(0, len(images), pass_size):
+            mini_batch: Sequence[ImageInput] = images[start : start + pass_size]
             encodings.extend(self._encode_mini_batch([RgbImage.from_input(image) for image in mini_batch]))
         return encodings
 

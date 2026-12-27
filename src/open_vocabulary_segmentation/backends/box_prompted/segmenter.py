@@ -115,12 +115,18 @@ class BoxPromptedSegmenter(OpenVocabularySegmenter):
     def _segment_mini_batch(
         self, images: Sequence[Image.Image], prompt: Prompt, exemplars: Sequence[ImageExemplars | None]
     ) -> list[SegmentationResult]:
-        detections: list[DetectionResult] = self._box_detector.detect_images(images, prompt)
+        # Both models take their batch sizes from the settings in use, which may be replaced after loading.
+        detector_settings: DetectorSettings | None = self.settings.box_detector
+        detections: list[DetectionResult] = self._box_detector.detect_images(
+            images, prompt, batch_size=None if detector_settings is None else detector_settings.batch_size
+        )
         prompted_indices: list[int] = [index for index, detection in enumerate(detections) if len(detection)]
         encodings: dict[int, EncodedImage] = dict(
             zip(
                 prompted_indices,
-                self._mask_segmenter.encode_images([images[index] for index in prompted_indices]),
+                self._mask_segmenter.encode_images(
+                    [images[index] for index in prompted_indices], batch_size=self.batch_size
+                ),
                 strict=True,
             )
         )

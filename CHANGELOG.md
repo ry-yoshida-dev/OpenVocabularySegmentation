@@ -7,12 +7,22 @@ the API.
 
 ## [Unreleased]
 
+### Added
+
+- `PromptableSegmenter.encode_images(images, batch_size=...)`: the most images per forward pass, instead of
+  `settings.batch_size`.
+
 ### Changed
 
 - **Breaking:** `export` of every exporter takes the `OnnxExportSettings` of
   [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) 0.3.0, the new name of `GraphExportSettings`,
   which is also importable from `open_vocabulary_segmentation` under the new name only. Exports made before still load.
 - **Breaking:** towers built by hand take a `ModelRuntime`, the new name of `GraphRuntime`.
+
+### Fixed
+
+- The batch sizes of a box-prompted segmenter, its own and that of `box_detector`, reach both models when `settings` is
+  replaced after loading; each model split the images by the size it was loaded with.
 
 ## [0.1.0] - 2026-12-27
 

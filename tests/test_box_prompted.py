@@ -1,4 +1,6 @@
+import copy
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import ClassVar
 
 import numpy as np
@@ -39,7 +41,12 @@ IMAGE_QUERY_IDS: dict[int, list[int]] = {40: [0, 1], 100: [1, 2], 80: [], 60: [0
 class StubBoxDetector(OpenVocabularyDetector):
     BACKEND: ClassVar[DetectorBackend] = DetectorBackend.OWL_VIT
 
+    def __init__(self, settings: DetectorSettings) -> None:
+        super().__init__(settings)
+        self.mini_batch_sizes: list[int] = []
+
     def _detect_mini_batch(self, images: Sequence[Image.Image], prompt: Prompt) -> list[DetectionResult]:
+        self.mini_batch_sizes.append(len(images))
         return [
             DetectionResult.from_xyxy(
                 xyxy=np.array(IMAGE_BOXES[image.width], dtype=np.float64).reshape(-1, 4),
@@ -108,6 +115,19 @@ def test_images_without_boxes_skip_the_model_and_boxes_share_a_pass(segmenter: S
     assert segmenter.stub_mask_segmenter.embedded_batch_sizes == [2]
     assert segmenter.stub_mask_segmenter.decoded_prompt_counts == [2, 1]
     assert segmenter.stub_mask_segmenter.multimask_flags == [False, False]
+
+
+def test_batch_sizes_set_after_loading_reach_both_models(segmenter: StubBoxPromptedSegmenter) -> None:
+    assert segmenter.settings.box_detector is not None
+    larger: StubBoxPromptedSegmenter = copy.copy(segmenter)
+    larger.settings = replace(
+        segmenter.settings, batch_size=10, box_detector=replace(segmenter.settings.box_detector, batch_size=9)
+    )
+    images: list[Image.Image] = [Image.new("RGB", (100, 50))] * 10
+    larger.segment_images(images, Prompt.from_class_names(("car", "suv", "dog")))
+    assert isinstance(segmenter.box_detector, StubBoxDetector)
+    assert segmenter.box_detector.mini_batch_sizes == [9, 1]
+    assert segmenter.stub_mask_segmenter.embedded_batch_sizes == [10]
 
 
 def test_mini_batch_without_boxes_runs_no_model(segmenter: StubBoxPromptedSegmenter) -> None:
