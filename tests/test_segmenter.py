@@ -3,7 +3,7 @@ from typing import ClassVar
 
 import numpy as np
 import pytest
-from array_type import BoolArray
+from array_type import BoolArray, FloatArray
 from geometry import Box2DFormat, Boxes2D
 from image_container import ChannelOrder, ImageContainer
 from PIL import Image
@@ -161,7 +161,7 @@ def test_image_containers_are_accepted_as_rgb() -> None:
 
 
 def build_exemplars(xyxy: list[list[float]], class_name: str = "cat") -> ImageExemplars:
-    boxes: Boxes2D = Boxes2D.register(value=np.array(xyxy, dtype=np.float64), box2d_format=Box2DFormat.XYXY)
+    boxes: Boxes2D[FloatArray] = Boxes2D.register(value=np.array(xyxy, dtype=np.float64), box2d_format=Box2DFormat.XYXY)
     return ImageExemplars({class_name: BoxExemplars(positive_boxes=boxes)})
 
 

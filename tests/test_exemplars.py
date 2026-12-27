@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 import torch
-from array_type import BoolArray
+from array_type import BoolArray, FloatArray
 from geometry import Box2DFormat, Boxes2D
 
 from open_vocabulary_segmentation import (
@@ -17,7 +17,7 @@ from open_vocabulary_segmentation.backends.sam3.prediction import Sam3Prediction
 IMAGE_SIZE: ImageSize = ImageSize(width=100, height=50)
 
 
-def boxes(xyxy: list[list[float]], box_format: Box2DFormat = Box2DFormat.XYXY) -> Boxes2D:
+def boxes(xyxy: list[list[float]], box_format: Box2DFormat = Box2DFormat.XYXY) -> Boxes2D[FloatArray]:
     return Boxes2D.register(value=np.array(xyxy, dtype=np.float64), box2d_format=box_format)
 
 

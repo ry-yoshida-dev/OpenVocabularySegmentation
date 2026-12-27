@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 import numpy as np
-from array_type import BoolArray, Float64Array, Int64Array
+from array_type import BoolArray, Float64Array, FloatArray, Int64Array
 from geometry import Box2D, Box2DFormat, Boxes2D
 from image_container import BinaryImage
 from open_vocabulary_detector import ImageSize
@@ -67,13 +67,13 @@ class MaskGenerationResult:
         object.__setattr__(self, "pixel_xyxy", MaskBounds.pixel_xyxy(self.masks))
 
     @property
-    def boxes(self) -> Boxes2D:
+    def boxes(self) -> Boxes2D[FloatArray]:
         """
         Bounding box of every mask.
 
         Returns
         -------
-        Boxes2D
+        Boxes2D[FloatArray]
             Absolute XYXY pixel boxes, shape (N, 4).
         """
         return Boxes2D.register(value=self.pixel_xyxy.astype(np.float64), box2d_format=Box2DFormat.XYXY)

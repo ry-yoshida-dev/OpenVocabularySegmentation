@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
 from inference_engine import Precision, RuntimeKind, TritonModelConfig, TritonProtocol
 from inference_engine.testing import InProcessTritonServer
@@ -41,7 +42,7 @@ GRAPHS: tuple[str, ...] = (
 
 def mixed_prompt(reference_image: Image.Image) -> Prompt:
     """A text query and a visual query, so every concept graph runs."""
-    boxes: Boxes2D = Boxes2D.register(
+    boxes: Boxes2D[FloatArray] = Boxes2D.register(
         value=np.array([[8.0, 6.0, 40.0, 30.0]], dtype=np.float64), box2d_format=Box2DFormat.XYXY
     )
     reference: VisualReference = VisualReference(image=reference_image, boxes=boxes)

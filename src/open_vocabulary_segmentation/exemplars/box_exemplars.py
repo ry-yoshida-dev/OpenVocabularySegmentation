@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 import numpy as np
-from array_type import BoolArray, Float64Array
+from array_type import BoolArray, Float64Array, FloatArray
 from geometry import Box2DFormat, Boxes2D
 from open_vocabulary_detector import ImageSize
 
@@ -17,9 +17,9 @@ class BoxExemplars:
 
     Attributes
     ----------
-    positive_boxes : Boxes2D | None
+    positive_boxes : Boxes2D[FloatArray] | None
         Boxes around instances of the class, any ``Box2DFormat``.
-    negative_boxes : Boxes2D | None
+    negative_boxes : Boxes2D[FloatArray] | None
         Boxes around look-alikes that are not the class, any ``Box2DFormat``.
     is_text_ignored : bool
         Whether to segment from the boxes alone instead of the text queries plus the boxes.
@@ -31,8 +31,8 @@ class BoxExemplars:
         a positive box.
     """
 
-    positive_boxes: Boxes2D | None = None
-    negative_boxes: Boxes2D | None = None
+    positive_boxes: Boxes2D[FloatArray] | None = None
+    negative_boxes: Boxes2D[FloatArray] | None = None
     is_text_ignored: bool = False
 
     def __post_init__(self) -> None:
@@ -104,6 +104,6 @@ class BoxExemplars:
             )
 
     @staticmethod
-    def _xyxy_of(boxes: Boxes2D) -> Float64Array:
+    def _xyxy_of(boxes: Boxes2D[FloatArray]) -> Float64Array:
         converted: Float64Array = np.asarray(boxes.to_format(Box2DFormat.XYXY), dtype=np.float64)
         return converted.reshape(-1, 4)

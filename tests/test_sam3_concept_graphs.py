@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
 from inference_engine import Device, Precision, TorchRuntime
 from PIL import Image
@@ -37,7 +38,7 @@ def noise_image(size: tuple[int, int], seed: int) -> Image.Image:
     return Image.fromarray(pixels)
 
 
-def xyxy(values: list[list[float]]) -> Boxes2D:
+def xyxy(values: list[list[float]]) -> Boxes2D[FloatArray]:
     return Boxes2D.register(value=np.array(values, dtype=np.float64), box2d_format=Box2DFormat.XYXY)
 
 

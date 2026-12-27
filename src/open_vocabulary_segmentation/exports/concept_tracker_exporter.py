@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
+from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
 from inference_engine import (
     Device,
@@ -202,7 +203,7 @@ class ConceptTrackerOnnxExporter:
         return manifest
 
     def _example_prompt(self, reference_image: Image.Image) -> Prompt:
-        boxes: Boxes2D = Boxes2D.register(
+        boxes: Boxes2D[FloatArray] = Boxes2D.register(
             value=np.array([self.EXAMPLE_BOX], dtype=np.float64), box2d_format=Box2DFormat.XYXY
         )
         reference: VisualReference = VisualReference(image=reference_image, boxes=boxes)
