@@ -2055,13 +2055,15 @@ wheels = [
 [[package]]
 name = "open-vocabulary-detector"
 version = "0.1.0"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?rev=auto-refactoring#d83fb64d2c25d126a912b872010b480031e620a2" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?rev=auto-refactoring#f3c4800ec360fe4b2e25ec819972b580a67acf7f" }
 dependencies = [
     { name = "array-type" },
     { name = "geometry" },
+    { name = "hugging-face-account" },
     { name = "image-container" },
     { name = "image-size" },
     { name = "inference-engine" },
+    { name = "model-loader", extra = ["transformers"] },
     { name = "numpy" },
     { name = "pillow" },
     { name = "torch" },
