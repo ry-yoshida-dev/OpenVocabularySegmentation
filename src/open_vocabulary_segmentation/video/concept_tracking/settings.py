@@ -2,13 +2,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from inference_engine import RuntimeKind, RuntimeSettings
+from inference_engine import GraphExportSettings, RuntimeKind, RuntimeSettings, TritonModelConfig
 
 from .parameters import ConceptTrackingParameters
 
 if TYPE_CHECKING:
-    from inference_engine import TritonModelConfig
-
     from .tracker import ConceptTracker
 
 
@@ -124,10 +122,10 @@ class ConceptTrackerSettings(RuntimeSettings):
         """
         from ...exports import ConceptTrackerOnnxExporter
 
-        ConceptTrackerOnnxExporter().export(self, directory)
+        ConceptTrackerOnnxExporter().export(self, directory, GraphExportSettings())
 
     def export_triton(
-        self, directory: Path, model_name_prefix: str | None = None, config: "TritonModelConfig | None" = None
+        self, directory: Path, model_name_prefix: str | None = None, config: TritonModelConfig | None = None
     ) -> None:
         """
         Export the graphs of the checkpoint as models of a Triton model repository.
@@ -153,4 +151,9 @@ class ConceptTrackerSettings(RuntimeSettings):
         """
         from ...exports import ConceptTrackerOnnxExporter
 
-        ConceptTrackerOnnxExporter().export_triton(self, directory, model_name_prefix, config)
+        export_settings: GraphExportSettings = GraphExportSettings(
+            runtime=RuntimeKind.TRITON,
+            triton_model_name_prefix=model_name_prefix,
+            triton_model=TritonModelConfig() if config is None else config,
+        )
+        ConceptTrackerOnnxExporter().export(self, directory, export_settings)

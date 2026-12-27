@@ -1,4 +1,3 @@
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
@@ -6,15 +5,7 @@ import numpy as np
 import torch
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import (
-    Device,
-    GraphDestination,
-    OnnxExporter,
-    Precision,
-    RuntimeKind,
-    TorchRuntime,
-    TritonModelConfig,
-)
+from inference_engine import Device, GraphExporter, GraphExportSettings, Precision, TorchRuntime
 from open_vocabulary_detector import ImageSize, Prompt
 from PIL import Image
 from transformers import BatchEncoding, Sam3Processor
@@ -26,10 +17,8 @@ from ..exemplars import BoxExemplars
 from ..options import SegmenterBackend
 from ..settings import SegmenterSettings
 from .concept_manifest import ConceptExportManifest
-from .export_targets import ExportTargets
 
 
-@dataclass(frozen=True)
 class Sam3ConceptOnnxExporter:
     """
     Exports the vision, text, geometry and detector graphs of SAM 3 concept segmentation to ONNX, as files for ONNX
@@ -42,11 +31,6 @@ class Sam3ConceptOnnxExporter:
     the boxes, with dynamic image and token counts. The processor and a ``ConceptExportManifest`` are saved in the
     export directory. In a Triton repository, the vision and text encoders take the serving options given, the
     geometry encoder and the detector ``max_batch_size`` 0.
-
-    Attributes
-    ----------
-    exporter : OnnxExporter
-        ONNX export options.
     """
 
     EXAMPLE_IMAGE_SIZES: ClassVar[tuple[tuple[int, int], ...]] = ((64, 48), (48, 64))
@@ -59,41 +43,11 @@ class Sam3ConceptOnnxExporter:
     GEOMETRY_ROLE: ClassVar[str] = "geometry"
     DETECTOR_ROLE: ClassVar[str] = "detector"
 
-    exporter: OnnxExporter = field(default_factory=OnnxExporter)
-
-    def export(self, settings: SegmenterSettings, directory: Path) -> ConceptExportManifest:
-        """
-        Export the graphs as ONNX files of a directory.
-
-        Parameters
-        ----------
-        settings : SegmenterSettings
-            SAM 3 checkpoint to export, with ``runtime`` ``PYTORCH``.
-        directory : Path
-            Directory to write; created when missing.
-
-        Returns
-        -------
-        ConceptExportManifest
-            Manifest written into ``directory``.
-
-        Raises
-        ------
-        ValueError
-            If ``runtime`` is not ``PYTORCH`` or ``backend`` is not ``SAM3``.
-        """
-        self._check(settings)
-        return self._export(settings, directory, ExportTargets.onnx(directory))
-
-    def export_triton(
-        self,
-        settings: SegmenterSettings,
-        directory: Path,
-        model_name_prefix: str | None = None,
-        config: TritonModelConfig | None = None,
+    def export(
+        self, settings: SegmenterSettings, directory: Path, export_settings: GraphExportSettings
     ) -> ConceptExportManifest:
         """
-        Export the graphs as four models of a Triton model repository in ``directory/model_repository``.
+        Export the graphs of the checkpoint, for Triton as four models of the repository ``directory/model_repository``.
 
         Parameters
         ----------
@@ -101,11 +55,8 @@ class Sam3ConceptOnnxExporter:
             SAM 3 checkpoint to export, with ``runtime`` ``PYTORCH``.
         directory : Path
             Directory to write; created when missing.
-        model_name_prefix : str | None
-            Prefix of the model names; None takes the last component of ``weights_path``.
-        config : TritonModelConfig | None
-            Serving options of the vision and text encoders; the geometry encoder and the detector always get
-            ``max_batch_size`` 0. None runs every request as sent with ONNX Runtime.
+        export_settings : GraphExportSettings
+            ONNX files or a Triton model repository, with the names and serving options of its models.
 
         Returns
         -------
@@ -115,26 +66,19 @@ class Sam3ConceptOnnxExporter:
         Raises
         ------
         ValueError
-            If ``runtime`` is not ``PYTORCH``, ``backend`` is not ``SAM3``, or a model name is not a valid directory
-            name.
+            If ``runtime`` is not ``PYTORCH``, ``backend`` is not ``SAM3``, or a Triton model name is not a valid
+            directory name.
         """
         self._check(settings)
-        return self._export(
-            settings, directory, ExportTargets.triton(directory, settings.weights_path, model_name_prefix, config)
-        )
+        return self._export(settings, directory, export_settings.exporter(directory, settings.weights_path))
 
     @staticmethod
     def _check(settings: SegmenterSettings) -> None:
-        if settings.runtime is not RuntimeKind.PYTORCH:
-            raise ValueError(f"export from a checkpoint with runtime {RuntimeKind.PYTORCH}. got {settings.runtime}")
+        settings.check_exportable()
         if settings.backend is not SegmenterBackend.SAM3:
             raise ValueError(f"only {SegmenterBackend.SAM3} concept segmentation is exported. got {settings.backend}")
 
-    def _export(self, settings: SegmenterSettings, directory: Path, targets: ExportTargets) -> ConceptExportManifest:
-        vision_graph: GraphDestination = targets.batched.destination(self.VISION_ROLE)
-        text_graph: GraphDestination = targets.batched.destination(self.TEXT_ROLE)
-        geometry_graph: GraphDestination = targets.unbatched.destination(self.GEOMETRY_ROLE)
-        detector_graph: GraphDestination = targets.unbatched.destination(self.DETECTOR_ROLE)
+    def _export(self, settings: SegmenterSettings, directory: Path, exporter: GraphExporter) -> ConceptExportManifest:
         modules: Sam3ConceptModules = Sam3Segmenter.load_modules(settings.weights_path, self.ATTENTION_IMPLEMENTATION)
         processor: Sam3Processor = Sam3Processor.from_pretrained(settings.weights_path)
         encoder: PromptEncoder = PromptEncoder(
@@ -163,30 +107,38 @@ class Sam3ConceptOnnxExporter:
             ]
         )
         box_inputs: dict[str, torch.Tensor] = self._box_inputs(exemplars, image_size)
-        self._export_graph(modules.vision, {"pixel_values": pixel_values}, vision_graph.path)
-        self._export_graph(
+        vision_graph: str = self._export_graph(
+            exporter, self.VISION_ROLE, modules.vision, {"pixel_values": pixel_values}, is_batched=True
+        )
+        text_graph: str = self._export_graph(
+            exporter,
+            self.TEXT_ROLE,
             modules.text,
             {"input_ids": tokens["input_ids"], "attention_mask": tokens["attention_mask"]},
-            text_graph.path,
+            is_batched=True,
         )
-        self._export_graph(
+        geometry_graph: str = self._export_graph(
+            exporter,
+            self.GEOMETRY_ROLE,
             modules.geometry,
             {**box_inputs, **{name: values[:1] for name, values in features.items()}},
-            geometry_graph.path,
+            is_batched=False,
         )
-        self._export_graph(
+        detector_graph: str = self._export_graph(
+            exporter,
+            self.DETECTOR_ROLE,
             modules.detector,
             {**features, "prompt_features": prompt_features, "prompt_mask": prompt_mask},
-            detector_graph.path,
+            is_batched=False,
         )
         processor.save_pretrained(str(directory))
         manifest: ConceptExportManifest = ConceptExportManifest(
             source_weights_path=settings.weights_path,
-            runtime=targets.runtime,
-            vision=vision_graph.name,
-            text=text_graph.name,
-            geometry=geometry_graph.name,
-            detector=detector_graph.name,
+            runtime=exporter.runtime,
+            vision=vision_graph,
+            text=text_graph,
+            geometry=geometry_graph,
+            detector=detector_graph,
         )
         manifest.write(directory)
         return manifest
@@ -200,6 +152,14 @@ class Sam3ConceptOnnxExporter:
         boxes: ExemplarTensors = ExemplarTensors.build((exemplars,), (image_size,))
         return {"boxes": boxes.boxes, "box_labels": boxes.labels}
 
-    def _export_graph(self, module: SegmenterGraphModule, inputs: dict[str, torch.Tensor], path: Path) -> None:
+    @staticmethod
+    def _export_graph(
+        exporter: GraphExporter,
+        role: str,
+        module: SegmenterGraphModule,
+        inputs: dict[str, torch.Tensor],
+        *,
+        is_batched: bool,
+    ) -> str:
         examples: dict[str, torch.Tensor] = {name: inputs[name].clone() for name in module.input_names}
-        self.exporter.export(module.eval(), examples, module.output_names, module.dynamic_axes, path)
+        return exporter.export(role, module, examples, module.output_names, module.dynamic_axes, is_batched=is_batched)

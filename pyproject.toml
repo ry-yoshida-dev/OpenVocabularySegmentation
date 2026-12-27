@@ -24,7 +24,7 @@ dependencies = [
     "transformers>=5.0",
     "geometry>=0.3.0",
     "open-vocabulary-detector>=0.0.1",
-    "inference-engine>=0.1.0",
+    "inference-engine>=0.2.0",
     "image-container>=0.1.0",
     "opencv-contrib-python",
     "array-type>=0.1.0",
@@ -35,8 +35,8 @@ Homepage = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation"
 "Bug Tracker" = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation/issues"
 
 [project.optional-dependencies]
-onnx = ["inference-engine[onnx]>=0.1.0"]
-triton = ["inference-engine[triton]>=0.1.0"]
+onnx = ["inference-engine[onnx]>=0.2.0"]
+triton = ["inference-engine[triton]>=0.2.0"]
 dev = [
     "open-vocabulary-segmentation[onnx,triton]",
     "pytest>=8.0",
@@ -96,7 +96,7 @@ target-version = "py312"
 
 [tool.uv]
 exclude-newer = "7 days"
-exclude-newer-package = {array-type = false, cartesian-axis-3d = false, dataclass-initializer = false, geometry = false, handedness-rotation = false, image-container = false, inference-engine = false, open-vocabulary-detector = false, rotation = false, units = false}
+exclude-newer-package = {array-type = false, array-utility = false, cartesian-axis-3d = false, dataclass-initializer = false, geometry = false, handedness-rotation = false, image-container = false, inference-engine = false, open-vocabulary-detector = false, rotation = false, units = false}
 
 [[tool.uv.index]]
 name = "ry-yoshida-dev"
@@ -106,5 +106,5 @@ url = "https://ry-yoshida-dev.github.io/python-index/simple/"
 array-type = {index = "ry-yoshida-dev"}
 geometry = {index = "ry-yoshida-dev"}
 image-container = {index = "ry-yoshida-dev"}
-inference-engine = {index = "ry-yoshida-dev"}
+inference-engine = {git = "https://github.com/ry-yoshida-dev/InferenceEngine.git", branch = "auto-refactoring"}
 open-vocabulary-detector = {index = "ry-yoshida-dev"}

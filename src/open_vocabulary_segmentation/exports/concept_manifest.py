@@ -1,12 +1,12 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
 from typing import ClassVar
 
-from inference_engine import ExportManifestFile, RuntimeKind
+from inference_engine import ExportManifest
 
 
 @dataclass(frozen=True, kw_only=True)
-class ConceptExportManifest:
+class ConceptExportManifest(ExportManifest):
     """
     What an export directory of SAM 3 concept segmentation holds besides its graphs and processor, saved as
     ``MANIFEST_FILE``.
@@ -33,63 +33,21 @@ class ConceptExportManifest:
     """
 
     MANIFEST_FILE: ClassVar[str] = "concept_export.json"
+    EXPORT_KIND: ClassVar[str] = "SAM 3 concept segmenter"
 
     source_weights_path: str
-    runtime: RuntimeKind
     vision: str
     text: str
     geometry: str
     detector: str
 
-    def __post_init__(self) -> None:
-        ExportManifestFile.require_graphs(
-            self.runtime,
-            {"vision": self.vision, "text": self.text, "geometry": self.geometry, "detector": self.detector},
-        )
-
-    @classmethod
-    def read(cls, directory: Path) -> "ConceptExportManifest":
+    def recorded_graphs(self) -> Mapping[str, str]:
         """
-        Read the manifest of an export directory.
-
-        Parameters
-        ----------
-        directory : Path
-            Export directory.
+        Name of every graph of the export.
 
         Returns
         -------
-        ConceptExportManifest
-            Recorded manifest.
-
-        Raises
-        ------
-        FileNotFoundError
-            If the directory has no manifest.
-        KeyError
-            If a value is missing.
-        TypeError
-            If a value has the wrong type.
-        ValueError
-            If an enum value is unknown or a value is invalid.
+        Mapping[str, str]
+            File names or Triton model names, by the role of the graph.
         """
-        document: ExportManifestFile = ExportManifestFile.read(directory, cls.MANIFEST_FILE, "SAM 3 concept segmenter")
-        return cls(
-            source_weights_path=document.string("source_weights_path"),
-            runtime=document.enum("runtime", RuntimeKind),
-            vision=document.string("vision"),
-            text=document.string("text"),
-            geometry=document.string("geometry"),
-            detector=document.string("detector"),
-        )
-
-    def write(self, directory: Path) -> None:
-        """
-        Save the manifest into an export directory.
-
-        Parameters
-        ----------
-        directory : Path
-            Existing export directory.
-        """
-        ExportManifestFile.write(directory, self.MANIFEST_FILE, self)
+        return {"vision": self.vision, "text": self.text, "geometry": self.geometry, "detector": self.detector}

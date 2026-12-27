@@ -1,20 +1,11 @@
 import dataclasses
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import (
-    Device,
-    GraphDestination,
-    OnnxExporter,
-    Precision,
-    RuntimeKind,
-    TorchRuntime,
-    TritonModelConfig,
-)
+from inference_engine import Device, GraphExporter, GraphExportSettings, Precision, TorchRuntime
 from open_vocabulary_detector import ImageSize, Prompt, TextQuery, VisualQuery, VisualReference
 from PIL import Image
 
@@ -24,12 +15,10 @@ from ..backends.sam3 import PromptEncoder, Sam3ConceptTracker, Sam3ConceptTracki
 from ..backends.sam3.graphs import Sam3ConceptTowers, Sam3VideoModules, Sam3VideoTowers
 from ..video.concept_tracking import ConceptTrackerSettings, ConceptTrackingParameters
 from .concept_tracker_manifest import ConceptTrackerExportManifest
-from .export_targets import ExportTargets
 from .graph_call_recorder import GraphCallRecorder
 from .noise_frames import NoiseFrames
 
 
-@dataclass(frozen=True)
 class ConceptTrackerOnnxExporter:
     """
     Exports the graphs of SAM 3 video concept tracking to ONNX, as files for ONNX Runtime or as a Triton model
@@ -46,11 +35,6 @@ class ConceptTrackerOnnxExporter:
     weights the model keeps (``Sam3ConceptTracker.save_exported``) and a ``ConceptTrackerExportManifest`` are saved in
     the export directory. In a Triton repository every graph gets ``max_batch_size`` 0, since the model sends one
     frame, one prompt or one image of boxes at a time.
-
-    Attributes
-    ----------
-    exporter : OnnxExporter
-        ONNX export options.
     """
 
     EXAMPLE_FRAME_SIZE: ClassVar[tuple[int, int]] = (64, 48)
@@ -62,41 +46,11 @@ class ConceptTrackerOnnxExporter:
     )
     ATTENTION_IMPLEMENTATION: ClassVar[str] = "eager"
 
-    exporter: OnnxExporter = field(default_factory=OnnxExporter)
-
-    def export(self, settings: ConceptTrackerSettings, directory: Path) -> ConceptTrackerExportManifest:
-        """
-        Export the graphs as ONNX files of a directory.
-
-        Parameters
-        ----------
-        settings : ConceptTrackerSettings
-            SAM 3 video checkpoint to export, with ``runtime`` ``PYTORCH``.
-        directory : Path
-            Directory to write; created when missing.
-
-        Returns
-        -------
-        ConceptTrackerExportManifest
-            Manifest written into ``directory``.
-
-        Raises
-        ------
-        ValueError
-            If ``runtime`` is not ``PYTORCH``.
-        """
-        self._check(settings)
-        return self._export(settings, directory, ExportTargets.onnx(directory))
-
-    def export_triton(
-        self,
-        settings: ConceptTrackerSettings,
-        directory: Path,
-        model_name_prefix: str | None = None,
-        config: TritonModelConfig | None = None,
+    def export(
+        self, settings: ConceptTrackerSettings, directory: Path, export_settings: GraphExportSettings
     ) -> ConceptTrackerExportManifest:
         """
-        Export the graphs as eight models of a Triton model repository in ``directory/model_repository``.
+        Export the graphs of the checkpoint, for Triton as eight models of the repository ``directory/model_repository``.
 
         Parameters
         ----------
@@ -104,11 +58,8 @@ class ConceptTrackerOnnxExporter:
             SAM 3 video checkpoint to export, with ``runtime`` ``PYTORCH``.
         directory : Path
             Directory to write; created when missing.
-        model_name_prefix : str | None
-            Prefix of the model names; None takes the last component of ``weights_path``.
-        config : TritonModelConfig | None
-            Serving options of every graph, with ``max_batch_size`` 0. None runs every request as sent with ONNX
-            Runtime.
+        export_settings : GraphExportSettings
+            ONNX files or a Triton model repository, with the names and serving options of its models.
 
         Returns
         -------
@@ -118,20 +69,13 @@ class ConceptTrackerOnnxExporter:
         Raises
         ------
         ValueError
-            If ``runtime`` is not ``PYTORCH`` or a model name is not a valid directory name.
+            If ``runtime`` is not ``PYTORCH`` or a Triton model name is not a valid directory name.
         """
-        self._check(settings)
-        return self._export(
-            settings, directory, ExportTargets.triton(directory, settings.weights_path, model_name_prefix, config)
-        )
-
-    @staticmethod
-    def _check(settings: ConceptTrackerSettings) -> None:
-        if settings.runtime is not RuntimeKind.PYTORCH:
-            raise ValueError(f"export from a checkpoint with runtime {RuntimeKind.PYTORCH}. got {settings.runtime}")
+        settings.check_exportable()
+        return self._export(settings, directory, export_settings.exporter(directory, settings.weights_path))
 
     def _export(
-        self, settings: ConceptTrackerSettings, directory: Path, targets: ExportTargets
+        self, settings: ConceptTrackerSettings, directory: Path, exporter: GraphExporter
     ) -> ConceptTrackerExportManifest:
         model, processor = Sam3ConceptTracker.load_model(settings, self.ATTENTION_IMPLEMENTATION)
         runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
@@ -174,30 +118,23 @@ class ConceptTrackerOnnxExporter:
         }
         recorders.update({name: (getattr(modules.tracker, name), recorder) for name, recorder in tracker.items()})
         recorders["single_mask_decoder"] = (modules.tracker.single_mask_decoder, tracker["multi_mask_decoder"])
-        destinations: dict[str, GraphDestination] = {}
+        graphs: dict[str, str] = {}
         with ExportableRotaryEncoding():
             for name, (module, recorder) in recorders.items():
-                destinations[name] = targets.unbatched.destination(name)
-                self.exporter.export(
-                    module.eval(),
+                graphs[name] = exporter.export(
+                    name,
+                    module,
                     recorder.example_inputs(module),
                     module.output_names,
                     module.dynamic_axes,
-                    destinations[name].path,
+                    is_batched=False,
                 )
         processor.save_pretrained(str(directory))
         Sam3ConceptTracker.save_exported(model, directory)
         manifest: ConceptTrackerExportManifest = ConceptTrackerExportManifest(
             source_weights_path=settings.weights_path,
-            runtime=targets.runtime,
-            vision=destinations["vision"].name,
-            text=destinations["text"].name,
-            geometry=destinations["geometry"].name,
-            detector=destinations["detector"].name,
-            single_mask_decoder=destinations["single_mask_decoder"].name,
-            multi_mask_decoder=destinations["multi_mask_decoder"].name,
-            memory_attention=destinations["memory_attention"].name,
-            memory_encoder=destinations["memory_encoder"].name,
+            runtime=exporter.runtime,
+            **graphs,
         )
         manifest.write(directory)
         return manifest

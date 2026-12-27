@@ -1,14 +1,14 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
 from typing import ClassVar
 
-from inference_engine import ExportManifestFile, RuntimeKind
+from inference_engine import ExportManifest
 
 from ..options import PromptableBackend
 
 
 @dataclass(frozen=True, kw_only=True)
-class PromptableExportManifest:
+class PromptableExportManifest(ExportManifest):
     """
     What an export directory of a promptable segmenter holds besides its graphs and processor, saved as
     ``MANIFEST_FILE``.
@@ -35,68 +35,25 @@ class PromptableExportManifest:
     """
 
     MANIFEST_FILE: ClassVar[str] = "promptable_export.json"
-    TRITON_REPOSITORY_DIRECTORY: ClassVar[str] = ExportManifestFile.TRITON_REPOSITORY_DIRECTORY
+    EXPORT_KIND: ClassVar[str] = "promptable segmenter"
 
     backend: PromptableBackend
     source_weights_path: str
-    runtime: RuntimeKind
     image_encoder: str
     single_mask_decoder: str
     multi_mask_decoder: str
 
-    def __post_init__(self) -> None:
-        ExportManifestFile.require_graphs(
-            self.runtime,
-            {
-                "image_encoder": self.image_encoder,
-                "single_mask_decoder": self.single_mask_decoder,
-                "multi_mask_decoder": self.multi_mask_decoder,
-            },
-        )
-
-    @classmethod
-    def read(cls, directory: Path) -> "PromptableExportManifest":
+    def recorded_graphs(self) -> Mapping[str, str]:
         """
-        Read the manifest of an export directory.
-
-        Parameters
-        ----------
-        directory : Path
-            Export directory.
+        Name of every graph of the export.
 
         Returns
         -------
-        PromptableExportManifest
-            Recorded manifest.
-
-        Raises
-        ------
-        FileNotFoundError
-            If the directory has no manifest.
-        KeyError
-            If a value is missing.
-        TypeError
-            If a value has the wrong type.
-        ValueError
-            If an enum value is unknown or a value is invalid.
+        Mapping[str, str]
+            File names or Triton model names, by the role of the graph.
         """
-        document: ExportManifestFile = ExportManifestFile.read(directory, cls.MANIFEST_FILE, "promptable segmenter")
-        return cls(
-            backend=document.enum("backend", PromptableBackend),
-            source_weights_path=document.string("source_weights_path"),
-            runtime=document.enum("runtime", RuntimeKind),
-            image_encoder=document.string("image_encoder"),
-            single_mask_decoder=document.string("single_mask_decoder"),
-            multi_mask_decoder=document.string("multi_mask_decoder"),
-        )
-
-    def write(self, directory: Path) -> None:
-        """
-        Save the manifest into an export directory.
-
-        Parameters
-        ----------
-        directory : Path
-            Existing export directory.
-        """
-        ExportManifestFile.write(directory, self.MANIFEST_FILE, self)
+        return {
+            "image_encoder": self.image_encoder,
+            "single_mask_decoder": self.single_mask_decoder,
+            "multi_mask_decoder": self.multi_mask_decoder,
+        }

@@ -2,14 +2,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from inference_engine import RuntimeKind, RuntimeSettings
+from inference_engine import GraphExportSettings, RuntimeKind, RuntimeSettings, TritonModelConfig
 from open_vocabulary_detector import DetectorSettings
 
 from .options import SegmentationThresholds, SegmenterBackend
 
 if TYPE_CHECKING:
-    from inference_engine import TritonModelConfig
-
     from .promptable import PromptableSegmenterSettings
     from .segmenter import OpenVocabularySegmenter
 
@@ -163,10 +161,10 @@ class SegmenterSettings(RuntimeSettings):
             return
         from .exports import Sam3ConceptOnnxExporter
 
-        Sam3ConceptOnnxExporter().export(self, directory)
+        Sam3ConceptOnnxExporter().export(self, directory, GraphExportSettings())
 
     def export_triton(
-        self, directory: Path, model_name_prefix: str | None = None, config: "TritonModelConfig | None" = None
+        self, directory: Path, model_name_prefix: str | None = None, config: TritonModelConfig | None = None
     ) -> None:
         """
         Export the graphs of the checkpoint as models of a Triton model repository.
@@ -196,4 +194,9 @@ class SegmenterSettings(RuntimeSettings):
             return
         from .exports import Sam3ConceptOnnxExporter
 
-        Sam3ConceptOnnxExporter().export_triton(self, directory, model_name_prefix, config)
+        export_settings: GraphExportSettings = GraphExportSettings(
+            runtime=RuntimeKind.TRITON,
+            triton_model_name_prefix=model_name_prefix,
+            triton_model=TritonModelConfig() if config is None else config,
+        )
+        Sam3ConceptOnnxExporter().export(self, directory, export_settings)

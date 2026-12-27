@@ -7,7 +7,7 @@ import pytest
 import torch
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import GraphRuntime, TorchRuntime
+from inference_engine import GraphExportSettings, GraphRuntime, TorchRuntime
 from inference_engine.testing import InProcessTritonServer
 from PIL import Image
 from recording_graph import RecordingGraph
@@ -223,7 +223,9 @@ def test_only_pytorch_sam3_checkpoints_are_exported(sam3_concept_checkpoint: Pat
         dataclasses.replace(settings, runtime=RuntimeKind.ONNX).export_onnx(tmp_path / "onnx")
     with pytest.raises(ValueError, match="only sam3 concept segmentation"):
         Sam3ConceptOnnxExporter().export(
-            dataclasses.replace(settings, backend=SegmenterBackend.FLORENCE2), tmp_path / "florence2"
+            dataclasses.replace(settings, backend=SegmenterBackend.FLORENCE2),
+            tmp_path / "florence2",
+            GraphExportSettings(),
         )
     assert not (tmp_path / "onnx").exists()
     with pytest.raises(ValueError, match="florence2 is not exported"):
