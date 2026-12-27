@@ -232,6 +232,19 @@ wheels = [
 ]
 
 [[package]]
+name = "array-utility"
+version = "0.1.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "array-type" },
+    { name = "numpy" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.1.0/array_utility-0.1.0.tar.gz", hash = "sha256:066d709e1837f55e524cfa9e0f4a4c9ece51cdf1964b60a945079e94acc36c40" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.1.0/array_utility-0.1.0-py3-none-any.whl", hash = "sha256:2f452af0fddda01488d20e9282297c88bcb43ad059919bd121271df77ee8e4b7" },
+]
+
+[[package]]
 name = "ast-serialize"
 version = "0.13.1"
 source = { registry = "https://pypi.org/simple" }
@@ -529,6 +542,18 @@ nvrtc = [
 ]
 nvtx = [
     { name = "nvidia-nvtx", marker = "platform_machine == 'aarch64' or platform_machine == 'x86_64'" },
+]
+
+[[package]]
+name = "dataclass-initializer"
+version = "0.2.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "omegaconf" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/DataclassInitializer/releases/download/v0.2.0/dataclass_initializer-0.2.0.tar.gz", hash = "sha256:e471548483a072163c7c70720b8d772d0e9f2d0b645a64b6333183fc1ac8ccb8" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/DataclassInitializer/releases/download/v0.2.0/dataclass_initializer-0.2.0-py3-none-any.whl", hash = "sha256:d241c87261b79e8d8381783d80c3af28aee506b7b3444673f8908ec7ce5fa90e" },
 ]
 
 [[package]]
@@ -1002,9 +1027,11 @@ wheels = [
 
 [[package]]
 name = "inference-engine"
-version = "0.1.0"
-source = { git = "https://github.com/ry-yoshida-dev/InferenceEngine.git?branch=auto-refactoring#0111a5deda775b8ec27548050c451ae496ee4fd9" }
+version = "0.2.0"
+source = { git = "https://github.com/ry-yoshida-dev/InferenceEngine.git?branch=auto-refactoring#9e7d04ddb7e42408c3bd895c46aad7b143cc456c" }
 dependencies = [
+    { name = "array-utility" },
+    { name = "dataclass-initializer" },
     { name = "numpy" },
     { name = "torch" },
 ]
@@ -1840,6 +1867,18 @@ wheels = [
 ]
 
 [[package]]
+name = "omegaconf"
+version = "2.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyyaml" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cc/10/1cabf3188a4d9684a06568c7fd76f9536eede625733c8399cf1f5337b83e/omegaconf-2.4.0.tar.gz", hash = "sha256:7e219a70bea371da250285b9c01c7db027bc421722799c2cc4ff14bc4a2a753b", size = 3544508, upload-time = "2026-10-09T12:44:02.326Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4f/bd/0d9f8247b0819385213d09564eda5c52d3673313c2414d51f72883ec24cd/omegaconf-2.4.0-py3-none-any.whl", hash = "sha256:f141a664c777582405e3cc6e0545ecc79429e79f844995b1a6e71c35946a025c", size = 254152, upload-time = "2026-10-09T12:43:59.764Z" },
+]
+
+[[package]]
 name = "onnx"
 version = "1.23.2"
 source = { registry = "https://pypi.org/simple" }
@@ -1934,7 +1973,7 @@ wheels = [
 [[package]]
 name = "open-vocabulary-detector"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?rev=auto-refactoring#4f7a4f3348c15def708dafb9c70b78074c5a15b0" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git?rev=auto-refactoring#a999e611414a1114463baddbfdfe7fa74cbe69f5" }
 dependencies = [
     { name = "array-type" },
     { name = "geometry" },
