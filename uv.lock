@@ -8,19 +8,23 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-19T13:39:10.78496Z"
+exclude-newer = "2026-12-20T07:12:07.211888Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
 handedness-rotation = false
-dataclass-initializer = false
+array-utility = false
+cartesian-axis-3d = false
+image-drawing = false
 inference-engine = false
+color = false
 image-container = false
-units = false
 geometry = false
+image-size = false
+units = false
 open-vocabulary-detector = false
 array-type = false
-cartesian-axis-3d = false
+dataclass-initializer = false
 rotation = false
 
 [[package]]
@@ -228,6 +232,19 @@ dependencies = [
 sdist = { url = "https://github.com/ry-yoshida-dev/ArrayType/releases/download/v0.1.0/array_type-0.1.0.tar.gz", hash = "sha256:9bc450039ef8919037d5f1b4e0645434271653b32ed7a3f474f7de0b56561a71" }
 wheels = [
     { url = "https://github.com/ry-yoshida-dev/ArrayType/releases/download/v0.1.0/array_type-0.1.0-py3-none-any.whl", hash = "sha256:c26839c63ac8108cb09531525bc6a685ef40fd974cc09f660a2e93e221598416" },
+]
+
+[[package]]
+name = "array-utility"
+version = "0.1.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "array-type" },
+    { name = "numpy" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.1.0/array_utility-0.1.0.tar.gz", hash = "sha256:066d709e1837f55e524cfa9e0f4a4c9ece51cdf1964b60a945079e94acc36c40" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.1.0/array_utility-0.1.0-py3-none-any.whl", hash = "sha256:2f452af0fddda01488d20e9282297c88bcb43ad059919bd121271df77ee8e4b7" },
 ]
 
 [[package]]
@@ -446,6 +463,19 @@ wheels = [
 ]
 
 [[package]]
+name = "color"
+version = "0.2.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "numpy" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/Color/releases/download/v0.2.0/color-0.2.0.tar.gz", hash = "sha256:681a6bddcc8144d099acb5bc3eda32a0bc4759539a356f391be2d743a670adf7" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/Color/releases/download/v0.2.0/color-0.2.0-py3-none-any.whl", hash = "sha256:f5282a350f0626236e128783712b285d55aaca7d49e5b04f88fef4d5d023e9e6" },
+]
+
+[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://pypi.org/simple" }
@@ -528,6 +558,18 @@ nvrtc = [
 ]
 nvtx = [
     { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')" },
+]
+
+[[package]]
+name = "dataclass-initializer"
+version = "0.2.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "omegaconf" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/DataclassInitializer/releases/download/v0.2.0/dataclass_initializer-0.2.0.tar.gz", hash = "sha256:e471548483a072163c7c70720b8d772d0e9f2d0b645a64b6333183fc1ac8ccb8" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/DataclassInitializer/releases/download/v0.2.0/dataclass_initializer-0.2.0-py3-none-any.whl", hash = "sha256:d241c87261b79e8d8381783d80c3af28aee506b7b3444673f8908ec7ce5fa90e" },
 ]
 
 [[package]]
@@ -647,7 +689,7 @@ wheels = [
 
 [[package]]
 name = "geometry"
-version = "0.2.2"
+version = "0.3.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -659,9 +701,9 @@ dependencies = [
     { name = "shapely" },
     { name = "units" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.2.2/geometry-0.2.2.tar.gz", hash = "sha256:2607abb66bd3da46b10ee44ba8ea64b4045926b1217d80eed0fdde5f07d3ce99" }
+sdist = { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.3.0/geometry-0.3.0.tar.gz", hash = "sha256:f1d3107d53c8ea55e38f0f477b6a5b371bff8709608c46e0c0505a46907c3006" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.2.2/geometry-0.2.2-py3-none-any.whl", hash = "sha256:63e3d3774e7c85109bcdbb68fa6e5570ba3280572d31de2ad9f90d9090fb39e4" },
+    { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.3.0/geometry-0.3.0-py3-none-any.whl", hash = "sha256:ca10ae23a415f36ee0befb6a8a320e774b8c5bc6924422b2f3da4c0ba9e8bef3" },
 ]
 
 [[package]]
@@ -985,7 +1027,7 @@ wheels = [
 
 [[package]]
 name = "image-container"
-version = "0.0.1"
+version = "0.4.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "numpy" },
@@ -994,22 +1036,52 @@ dependencies = [
     { name = "pillow-heif" },
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.0.1/image_container-0.0.1.tar.gz", hash = "sha256:1259b786a4d2861a07c82c08c33908425e293a63d15b23877044b73fc80187c1" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.4.0/image_container-0.4.0.tar.gz", hash = "sha256:3fc2d3b867b98c435fdb62a85ac962d846d29fe63c50d94933f56a1324b7c1f8" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.0.1/image_container-0.0.1-py3-none-any.whl", hash = "sha256:3bda43e852bcebdd4042b93ba48810c5d3c77be25cc5ed562c953128bc886f4d" },
+    { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.4.0/image_container-0.4.0-py3-none-any.whl", hash = "sha256:4d3530f2b9780a1fc2331795659422b42d5a4f1739ffddf19cc5317a26f09188" },
+]
+
+[[package]]
+name = "image-drawing"
+version = "0.3.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "array-type" },
+    { name = "color" },
+    { name = "numpy" },
+    { name = "opencv-contrib-python" },
+    { name = "pillow" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageDrawing/releases/download/v0.3.0/image_drawing-0.3.0.tar.gz", hash = "sha256:8743e6e378eadfe0c5b2ddc6013c2715a15f4d593dc871f764f1864892900b6f" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/ImageDrawing/releases/download/v0.3.0/image_drawing-0.3.0-py3-none-any.whl", hash = "sha256:36fee4fa2ff5645669697d876a191161957c0d90b92f743ee96f49e9639cfca1" },
+]
+
+[[package]]
+name = "image-size"
+version = "0.1.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "pillow" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageSize/releases/download/v0.1.0/image_size-0.1.0.tar.gz", hash = "sha256:23bd14ae753c2b9d2587a6cfab71bc3dec12833dd81980d4cad93419d9a801ef" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/ImageSize/releases/download/v0.1.0/image_size-0.1.0-py3-none-any.whl", hash = "sha256:4797f213bdcc367767387c7e9027505481d993f37a2a3b747472bd2ba9d602fc" },
 ]
 
 [[package]]
 name = "inference-engine"
-version = "0.1.0"
+version = "0.2.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
+    { name = "array-utility" },
+    { name = "dataclass-initializer" },
     { name = "numpy" },
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.1.0/inference_engine-0.1.0.tar.gz", hash = "sha256:8302833e104e1cc9bb4dde16315d163527d11aa1300786053ef5085cbe22e6d9" }
+sdist = { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.2.0/inference_engine-0.2.0.tar.gz", hash = "sha256:968de695259819e2a82f9355371cd16290985db968f24367583bc30d7cb90199" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.1.0/inference_engine-0.1.0-py3-none-any.whl", hash = "sha256:6f6eaff1e6abb17ecac93f21855b99a54817bbe5ba3edda75a6862d4a08121a7" },
+    { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.2.0/inference_engine-0.2.0-py3-none-any.whl", hash = "sha256:f589822be585f526f54031bd58603e1f706f7c148fe33fad12d76e3558a36a0a" },
 ]
 
 [package.optional-dependencies]
@@ -1843,6 +1915,18 @@ wheels = [
 ]
 
 [[package]]
+name = "omegaconf"
+version = "2.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyyaml" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cc/10/1cabf3188a4d9684a06568c7fd76f9536eede625733c8399cf1f5337b83e/omegaconf-2.4.0.tar.gz", hash = "sha256:7e219a70bea371da250285b9c01c7db027bc421722799c2cc4ff14bc4a2a753b", size = 3544508, upload-time = "2026-10-09T12:44:02.326Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4f/bd/0d9f8247b0819385213d09564eda5c52d3673313c2414d51f72883ec24cd/omegaconf-2.4.0-py3-none-any.whl", hash = "sha256:f141a664c777582405e3cc6e0545ecc79429e79f844995b1a6e71c35946a025c", size = 254152, upload-time = "2026-10-09T12:43:59.764Z" },
+]
+
+[[package]]
 name = "onnx"
 version = "1.23.2"
 source = { registry = "https://pypi.org/simple" }
@@ -1936,11 +2020,13 @@ wheels = [
 
 [[package]]
 name = "open-vocabulary-detector"
-version = "0.0.1"
+version = "0.1.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
     { name = "geometry" },
+    { name = "image-container" },
+    { name = "image-size" },
     { name = "inference-engine" },
     { name = "numpy" },
     { name = "pillow" },
@@ -1948,9 +2034,9 @@ dependencies = [
     { name = "torchvision" },
     { name = "transformers" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.0.1/open_vocabulary_detector-0.0.1.tar.gz", hash = "sha256:bdfdbc81814c79b883a2dea6e6a000d7b1cfc7b9eee5e3f752db966c848ad877" }
+sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.1.0/open_vocabulary_detector-0.1.0.tar.gz", hash = "sha256:a66b17b9c08971b27e5e94262f57741c9c87402462202dfad35f10a51ee421a9" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.0.1/open_vocabulary_detector-0.0.1-py3-none-any.whl", hash = "sha256:c8ff6f81296f3f6e0ea00607b6674b66103541520a54992312cbd5f11ec549af" },
+    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.1.0/open_vocabulary_detector-0.1.0-py3-none-any.whl", hash = "sha256:486bc47990c838084ff763d4e7d81da4b3d1e716bbfbe8a58b3259258106d0ec" },
 ]
 
 [[package]]
@@ -1959,8 +2045,11 @@ version = "0.0.1"
 source = { editable = "." }
 dependencies = [
     { name = "array-type" },
+    { name = "color" },
     { name = "geometry" },
     { name = "image-container" },
+    { name = "image-drawing" },
+    { name = "image-size" },
     { name = "inference-engine" },
     { name = "numpy" },
     { name = "open-vocabulary-detector" },
@@ -1998,15 +2087,18 @@ triton = [
 requires-dist = [
     { name = "array-type", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "basedpyright", marker = "extra == 'dev'" },
-    { name = "geometry", specifier = ">=0.2.2", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "image-container", specifier = ">=0.0.1", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "inference-engine", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "inference-engine", extras = ["onnx"], marker = "extra == 'onnx'", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "inference-engine", extras = ["triton"], marker = "extra == 'triton'", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "color", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "geometry", specifier = ">=0.3.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "image-container", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "image-drawing", specifier = ">=0.3.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "image-size", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "inference-engine", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "inference-engine", extras = ["onnx"], marker = "extra == 'onnx'", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "inference-engine", extras = ["triton"], marker = "extra == 'triton'", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "kernels", marker = "extra == 'kernels'" },
     { name = "mypy", marker = "extra == 'dev'" },
     { name = "numpy" },
-    { name = "open-vocabulary-detector", specifier = ">=0.0.1", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "open-vocabulary-detector", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "open-vocabulary-segmentation", extras = ["onnx", "triton"], marker = "extra == 'dev'" },
     { name = "opencv-contrib-python" },
     { name = "pillow" },

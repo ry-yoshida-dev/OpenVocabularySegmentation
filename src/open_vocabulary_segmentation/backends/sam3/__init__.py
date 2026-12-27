@@ -4,7 +4,7 @@ from .exemplar_tensors import ExemplarTensors
 from .prediction import Sam3Prediction
 from .prompt_encoder import PromptEncoder
 from .prompt_encoding import PromptEncoding
-from .promptable_segmenter import Sam3PromptableSegmenter
+from .promptable import Sam3PromptableSegmenter
 from .query_group import QueryGroup
 from .reference_geometry import ReferenceGeometry
 from .segmenter import Sam3Segmenter

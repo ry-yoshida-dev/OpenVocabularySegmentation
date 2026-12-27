@@ -1,7 +1,7 @@
+from .appearance import ObjectAppearance
+from .mask import MaskPrompt
 from .mask_logits import MaskLogits
-from .mask_prompt import MaskPrompt
-from .object_appearance import ObjectAppearance
-from .object_prompt import ObjectPrompt
+from .target import ObjectPrompt
 
 __all__ = [
     "MaskLogits",

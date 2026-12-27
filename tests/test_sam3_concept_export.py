@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
 from inference_engine import GraphRuntime, TorchRuntime
 from inference_engine.testing import InProcessTritonServer
@@ -14,7 +15,11 @@ from triton_serving import URL, serve
 
 from open_vocabulary_segmentation import (
     BoxExemplars,
+    DetectionThresholds,
+    DetectorBackend,
+    DetectorSettings,
     Device,
+    GraphExportSettings,
     ImageExemplars,
     OpenVocabularySegmenter,
     Precision,
@@ -31,8 +36,8 @@ from open_vocabulary_segmentation import (
     VisualReference,
 )
 from open_vocabulary_segmentation.backends.sam3 import Sam3Segmenter
+from open_vocabulary_segmentation.backends.sam3.concept_export import ConceptExportManifest, Sam3ConceptOnnxExporter
 from open_vocabulary_segmentation.backends.sam3.graphs import Sam3ConceptTowers, Sam3DetectorGraph
-from open_vocabulary_segmentation.exports import ConceptExportManifest, Sam3ConceptOnnxExporter
 
 # Absolute tolerance on logits: the export runs eager attention and ONNX Runtime kernels, PyTorch SDPA.
 TOLERANCE: float = 1e-4
@@ -44,7 +49,7 @@ IMAGES: list[Image.Image] = [
 ]
 
 
-def xyxy(values: list[list[float]]) -> Boxes2D:
+def xyxy(values: list[list[float]]) -> Boxes2D[FloatArray]:
     return Boxes2D.register(value=np.array(values, dtype=np.float64), box2d_format=Box2DFormat.XYXY)
 
 
@@ -124,14 +129,18 @@ def expected(sam3_concept_checkpoint: Path) -> tuple[list[SemanticSegmentationRe
 @pytest.fixture(scope="module")
 def onnx_export(sam3_concept_checkpoint: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
     directory: Path = tmp_path_factory.mktemp("sam3_concept_onnx")
-    torch_settings(sam3_concept_checkpoint).export_onnx(directory)
+    Sam3ConceptOnnxExporter().export(torch_settings(sam3_concept_checkpoint), directory)
     return directory
 
 
 @pytest.fixture(scope="module")
 def triton_export(sam3_concept_checkpoint: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
     directory: Path = tmp_path_factory.mktemp("sam3_concept_triton")
-    torch_settings(sam3_concept_checkpoint).export_triton(directory, "concept")
+    Sam3ConceptOnnxExporter().export(
+        torch_settings(sam3_concept_checkpoint),
+        directory,
+        GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="concept"),
+    )
     return directory
 
 
@@ -188,8 +197,13 @@ def test_triton_segmenter_matches_the_pytorch_segmenter(
 def test_triton_export_serves_geometry_and_detector_without_server_batching(
     sam3_concept_checkpoint: Path, tmp_path: Path
 ) -> None:
-    torch_settings(sam3_concept_checkpoint).export_triton(
-        tmp_path, config=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16)
+    Sam3ConceptOnnxExporter().export(
+        torch_settings(sam3_concept_checkpoint),
+        tmp_path,
+        GraphExportSettings(
+            runtime=RuntimeKind.TRITON,
+            triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
+        ),
     )
     manifest: ConceptExportManifest = ConceptExportManifest.read(tmp_path)
     prefix: str = sam3_concept_checkpoint.name
@@ -219,11 +233,24 @@ def test_exports_load_with_their_own_runtime_only(
 def test_only_pytorch_sam3_checkpoints_are_exported(sam3_concept_checkpoint: Path, tmp_path: Path) -> None:
     settings: SegmenterSettings = torch_settings(sam3_concept_checkpoint)
     with pytest.raises(ValueError, match="runtime pytorch"):
-        dataclasses.replace(settings, runtime=RuntimeKind.ONNX).export_onnx(tmp_path / "onnx")
+        Sam3ConceptOnnxExporter().export(dataclasses.replace(settings, runtime=RuntimeKind.ONNX), tmp_path / "onnx")
     with pytest.raises(ValueError, match="only sam3 concept segmentation"):
         Sam3ConceptOnnxExporter().export(
             dataclasses.replace(settings, backend=SegmenterBackend.FLORENCE2), tmp_path / "florence2"
         )
+    box_prompted: SegmenterSettings = dataclasses.replace(
+        settings,
+        backend=SegmenterBackend.SAM2,
+        box_detector=DetectorSettings(
+            backend=DetectorBackend.OWL_VIT,
+            weights_path="unused",
+            thresholds=DetectionThresholds(confidence_threshold=0.0, nms_iou_threshold=None),
+        ),
+    )
+    with pytest.raises(ValueError, match="promptable_settings"):
+        Sam3ConceptOnnxExporter().export(box_prompted, tmp_path / "sam2")
+    assert not (tmp_path / "florence2").exists()
+    assert not (tmp_path / "sam2").exists()
     assert not (tmp_path / "onnx").exists()
     with pytest.raises(ValueError, match="florence2 is not exported"):
         dataclasses.replace(settings, backend=SegmenterBackend.FLORENCE2, runtime=RuntimeKind.ONNX)

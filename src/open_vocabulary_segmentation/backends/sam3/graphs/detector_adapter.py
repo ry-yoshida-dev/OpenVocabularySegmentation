@@ -4,7 +4,7 @@ from transformers.modeling_outputs import BaseModelOutputWithPooling
 from transformers.models.sam3.modeling_sam3 import Sam3ImageSegmentationOutput
 
 from ...memory_tracker.graphs import GraphAdapter
-from .detector_graph import Sam3DetectorGraph
+from .detector import Sam3DetectorGraph
 from .video_features import Sam3VideoFeatures
 
 

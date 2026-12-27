@@ -13,8 +13,8 @@ Box-prompted backends (``sam``, ``sam2``) also need ``--box-detector-backend`` a
 import argparse
 from pathlib import Path
 
-from image_container import ChannelOrder, ImageContainer
-from PIL import Image, ImageOps
+from image_container import ChannelOrder, HighBitDepth, ImageContainer, PILImageContainer
+from PIL import Image
 
 from open_vocabulary_segmentation import (
     DetectionThresholds,
@@ -99,8 +99,7 @@ def load_image(path: Path) -> Image.Image:
     Image.Image
         RGB image, fully loaded.
     """
-    with Image.open(path) as image:
-        return ImageOps.exif_transpose(image).convert("RGB")
+    return PILImageContainer.from_path(str(path), high_bit_depth=HighBitDepth.STRETCH).value
 
 
 def build_box_detector(arguments: argparse.Namespace) -> DetectorSettings | None:

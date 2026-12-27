@@ -3,7 +3,8 @@ from dataclasses import dataclass
 
 import numpy as np
 from array_type import BoolArray, Float32Array, Float64Array, Int64Array
-from open_vocabulary_detector import ImageSize, Prompt
+from image_size import ImageSize
+from open_vocabulary_detector import Prompt
 
 from ...result import SegmentationResult, SemanticSegmentationResult
 

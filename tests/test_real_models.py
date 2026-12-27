@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from array_type import BoolArray, Int64Array
+from array_type import BoolArray, FloatArray, Int64Array
 from geometry import Box2DFormat, Boxes2D
 from huggingface_hub import try_to_load_from_cache
 from image_container import BinaryImage
@@ -296,10 +296,10 @@ def test_sam3_exemplars_and_semantics() -> None:
         drawing.ellipse((center_x - 30, 30, center_x + 30, 90), fill=(220, 30, 30))
     prompt: Prompt = Prompt.from_class_names(("red circle",))
     assert len(segmenter.segment(image, prompt)) == 3
-    negative_boxes: Boxes2D = Boxes2D.register(
+    negative_boxes: Boxes2D[FloatArray] = Boxes2D.register(
         value=np.array([[230.0, 30.0, 290.0, 90.0]]), box2d_format=Box2DFormat.XYXY
     )
-    positive_boxes: Boxes2D = Boxes2D.register(
+    positive_boxes: Boxes2D[FloatArray] = Boxes2D.register(
         value=np.array([[30.0, 30.0, 90.0, 90.0]]), box2d_format=Box2DFormat.XYXY
     )
     excluded: SegmentationResult = segmenter.segment(

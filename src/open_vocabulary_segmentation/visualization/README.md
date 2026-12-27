@@ -19,7 +19,7 @@ Rendering of every result type over its source image. The source image is any
 
 | Component | Description |
 | --------- | ----------- |
-| [overlay_renderer.py](./overlay_renderer.py) | `MaskOverlayRenderer`: tints and outlines masks in palette colors and draws prompt points and boxes. |
+| [overlay_renderer.py](./overlay_renderer.py) | `MaskOverlayRenderer`: picks the masks, palette colors and drawing order of each result type, with its prompt points and boxes, and draws them with [ImageDrawing](https://github.com/ry-yoshida-dev/ImageDrawing). |
 
 ## Examples
 

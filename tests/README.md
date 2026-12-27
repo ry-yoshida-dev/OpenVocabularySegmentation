@@ -19,12 +19,12 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 | [test_exemplars.py](./test_exemplars.py) | `BoxExemplars`, `ImageExemplars`, SAM 3 exemplar tensors and prediction accumulation. |
 | [test_mask_generation.py](./test_mask_generation.py) | Crop layout, point grids, cut detection, region cleanup, generation options, the generator and its result. |
 | [test_video_tracking.py](./test_video_tracking.py) | `TrackedFrame`, `ConceptFrame`, offline and streaming session validation, propagation passes, resets and stream history pruning. |
-| [test_rgb_image.py](./test_rgb_image.py) | `RgbImage` conversion of RGB, channel-ordered containers and high bit depth grayscale images. |
+| [test_rgb_image.py](./test_rgb_image.py) | `RgbImage` conversion of RGB, channel-ordered containers, high bit depth grayscale and transparent images. |
 | [test_configuration.py](./test_configuration.py) | Every YAML preset matching its settings schema recursively with every ONNX Runtime option at its default, preset coverage of every backend, backend capabilities, settings validation and the promptable settings of box-prompted backends. |
 | [test_segmenter.py](./test_segmenter.py) | Shared mini-batching, post-processing (threshold, mask NMS, sorting), merging of queries per class, `ImageContainer` inputs, exemplar validation, query kind and backend checks. |
 | [test_segmentation_result.py](./test_segmentation_result.py) | `SegmentationResult` construction, boxes from masks, selection by class, query, area and rank, mask NMS, class and union masks, label maps, counts, and `MaskOverlap`. |
 | [test_segmentation.py](./test_segmentation.py) | `Segmentation` crop slices, crops keeping the container type, cutouts in RGB, size checks and polygons. |
-| [test_overlay_renderer.py](./test_overlay_renderer.py) | `MaskOverlayRenderer` tinting, blending, outlines, prompts and every result type. |
+| [test_overlay_renderer.py](./test_overlay_renderer.py) | `MaskOverlayRenderer` tinting, blending of overlapping masks, outlines, prompts and every result type. |
 | [test_box_prompted.py](./test_box_prompted.py) | Detector boxes masked by a promptable segmenter with the detector's confidences and queries, skipped images, shared passes, clipping and checkpoint checks. |
 | [test_florence2_polygons.py](./test_florence2_polygons.py) | Florence-2 polygon parsing, rasterization and location tokens of region prompts. |
 | [stub_sam3.py](./stub_sam3.py) | `StubSam3`: SAM 3 concept graphs and a processor whose features reveal texts and geometry calls. |

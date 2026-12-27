@@ -9,8 +9,8 @@ python examples/segment_objects.py IMAGE OUTPUT --backend sam2 --weights faceboo
 Each ``--object`` is one object prompt: any number of ``point=x,y`` (on the object), ``negative=x,y`` (off the
 object) and at most one ``box=x_min,y_min,x_max,y_max``. ``--refine "negative=x,y"`` refines the first object with
 corrective clicks and its previous mask logits, the way an interactive tool does. ``--runtime onnx`` or
-``--runtime triton`` runs an export directory (``--weights``) written by ``PromptableSegmenterSettings.export_onnx`` or
-``PromptableSegmenterSettings.export_triton``.
+``--runtime triton`` runs an export directory (``--weights``) written for that runtime by
+``open_vocabulary_segmentation.backends.mask_decoder.export.PromptableSegmenterOnnxExporter``.
 """
 
 import argparse
@@ -19,8 +19,8 @@ from pathlib import Path
 
 import numpy as np
 from geometry import Points2D
-from image_container import ChannelOrder, ImageContainer
-from PIL import Image, ImageOps
+from image_container import ChannelOrder, HighBitDepth, ImageContainer, PILImageContainer
+from PIL import Image
 
 from open_vocabulary_segmentation import (
     Device,
@@ -239,7 +239,7 @@ def main() -> None:
         triton_url=arguments.triton_url,
         triton_protocol=arguments.triton_protocol,
     ).build()
-    image: Image.Image = ImageOps.exif_transpose(Image.open(arguments.image)).convert("RGB")
+    image: Image.Image = PILImageContainer.from_path(str(arguments.image), high_bit_depth=HighBitDepth.STRETCH).value
     encoding: EncodedImage = segmenter.encode(image)
     prompts: list[ObjectPrompt] = [parse_object(description) for description in arguments.objects]
     result: ObjectSegmentationResult = segmenter.segment(encoding, prompts, arguments.mask_output)

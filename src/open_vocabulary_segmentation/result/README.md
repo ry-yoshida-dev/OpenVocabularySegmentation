@@ -30,16 +30,17 @@ with its prompts; `prompt_indices` maps each mask to its prompt, three per promp
 
 | Component | Description |
 | --------- | ----------- |
-| [object_segmentation_result.py](./object_segmentation_result.py) | `ObjectSegmentationResult`: masks, predicted IoU, stability and logits per object prompt; filters, best candidate per prompt, NMS, label map. |
-| [object_segmentation.py](./object_segmentation.py) | `ObjectSegmentation`: one mask of one prompt; `refine` builds the next prompt from corrective clicks and its logits. |
-| [mask_generation_result.py](./mask_generation_result.py) | `MaskGenerationResult`: regions of automatic mask generation with scores, prompting points and crops. |
+| [objects.py](./objects.py) | `ObjectSegmentationResult`: masks, predicted IoU, stability and logits per object prompt; filters, best candidate per prompt, NMS, label map. |
+| [object.py](./object.py) | `ObjectSegmentation`: one mask of one prompt; `refine` builds the next prompt from corrective clicks and its logits. |
+| [mask_generation.py](./mask_generation.py) | `MaskGenerationResult`: regions of automatic mask generation with scores, prompting points and crops. |
 | [generated_mask.py](./generated_mask.py) | `GeneratedMask`: one generated region. |
-| [semantic_segmentation_result.py](./semantic_segmentation_result.py) | `SemanticSegmentationResult`: per-class probability maps, class masks and class map. |
+| [semantic.py](./semantic.py) | `SemanticSegmentationResult`: per-class probability maps, class masks and class map. |
 | [mask_bounds.py](./mask_bounds.py) | `MaskBounds`: pixel bounding boxes of masks. |
 | [mask_suppression.py](./mask_suppression.py) | `MaskSuppression`: greedy mask NMS, optionally per group. |
-| [segmentation_result.py](./segmentation_result.py) | `SegmentationResult`: masks, confidences and matched query ids for one image with their `Prompt`; selection, mask NMS, class and union masks, label maps and counts. |
+| [instances.py](./instances.py) | `SegmentationResult`: masks, confidences and matched query ids for one image with their `Prompt`; selection, mask NMS, class and union masks, label maps and counts. |
 | [segmentation.py](./segmentation.py) | `Segmentation`: one instance (mask, `geometry.Box2D`, confidence, class, matched query), yielded by iterating a result; crops, cutouts and polygons. |
 | [mask_overlap.py](./mask_overlap.py) | `MaskOverlap`: pairwise mask IoU restricted to box intersections. |
+| [area_range.py](./area_range.py) | `AreaRange`: checked range of pixel counts behind every `filter_by_area`. |
 | [mask_contour.py](./mask_contour.py) | `MaskContour`: outer boundaries of a mask as polygons. |
 | [source_image.py](./source_image.py) | `SourceImage`: checks that an `ImageContainer` matches the mask size and reads it as RGB. |
 

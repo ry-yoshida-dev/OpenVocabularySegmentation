@@ -1,12 +1,12 @@
-from collections.abc import Sequence
 from dataclasses import dataclass
 
-import cv2
 import numpy as np
-from array_type import BoolArray, Float64Array, Int64Array
+from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
+from color.container import Hex
 from image_container import ArrayImageContainer, ChannelOrder, ImageContainerType
-from image_container.types import UInt8Image
-from open_vocabulary_detector import ImageSize
+from image_drawing import BoxStyle, Canvas, LineStyle, MaskStyle, PillowDrawer, PointStyle
+from image_drawing import ChannelOrder as DrawingChannelOrder
+from image_size import ImageSize
 
 from ..object_prompt import ObjectPrompt
 from ..result import MaskContour, MaskGenerationResult, ObjectSegmentationResult, SegmentationResult, SourceImage
@@ -19,8 +19,9 @@ class MaskOverlayRenderer:
     Draws masks over their source image: instances by class, prompted objects, tracked objects and tracks, generated
     regions.
 
-    Every mask is tinted with a palette color and optionally outlined; masks drawn later cover earlier ones. Prompted
-    objects can show their prompts: positive points, negative points and boxes.
+    Every mask is tinted with a palette color, blended over the masks drawn before it, and optionally outlined.
+    Prompted objects can show their prompts: positive points, negative points and boxes. The renderer chooses the
+    masks, colors and order; ``image_drawing`` draws them.
 
     Attributes
     ----------
@@ -141,15 +142,13 @@ class MaskOverlayRenderer:
             RGB image with tinted masks and prompts.
         """
         drawing_order: Int64Array = np.argsort(result.scores, kind="stable").astype(np.int64)
-        rendered: ArrayImageContainer = self.render_masks(
-            image, result.image_size, result.masks, result.prompt_indices, drawing_order
-        )
-        if not is_prompt_drawn:
-            return rendered
-        pixels: UInt8Image = np.array(rendered.value, dtype=np.uint8, copy=True)
-        for prompt_index, prompt in enumerate(result.prompts):
-            self._draw_prompt(pixels, prompt, self.color_of(prompt_index))
-        return ArrayImageContainer(value=pixels, channel_order=ChannelOrder.RGB)
+        canvas: Canvas[UInt8Array] = self._open_canvas(image, result.image_size)
+        self._draw_masks(canvas, result.masks, result.prompt_indices, drawing_order)
+        if is_prompt_drawn:
+            prompt_colors: UInt8Array = self._colors_of(np.arange(len(result.prompts), dtype=np.int64))
+            for prompt, color in zip(result.prompts, prompt_colors, strict=True):
+                self._draw_prompt(canvas, prompt, color)
+        return ArrayImageContainer(value=canvas.render(), channel_order=ChannelOrder.RGB)
 
     def render_tracked(self, image: ImageContainerType, frame: TrackedFrame) -> ArrayImageContainer:
         """
@@ -262,30 +261,47 @@ class MaskOverlayRenderer:
         """
         if color_ids.shape != (masks.shape[0],):
             raise ValueError(f"color_ids must have shape ({masks.shape[0]},). got {color_ids.shape}")
-        canvas: Float64Array = SourceImage.rgb_array(image, image_size).astype(np.float64)
-        order: list[int] = [int(index) for index in drawing_order]
-        for index in order:
-            mask: BoolArray = masks[index]
-            color: Float64Array = np.array(self.color_of(int(color_ids[index])), dtype=np.float64)
-            canvas[mask] = (1.0 - self.opacity) * canvas[mask] + self.opacity * color
-        pixels: UInt8Image = np.ascontiguousarray(canvas.round().clip(0, 255).astype(np.uint8))
-        if self.contour_thickness > 0:
-            for index in order:
-                contours: Sequence[np.ndarray] = [
-                    polygon.round().astype(np.int32).reshape(-1, 1, 2) for polygon in MaskContour.polygons(masks[index])
-                ]
-                cv2.drawContours(pixels, contours, -1, self.color_of(int(color_ids[index])), self.contour_thickness)
-        return ArrayImageContainer(value=pixels, channel_order=ChannelOrder.RGB)
+        canvas: Canvas[UInt8Array] = self._open_canvas(image, image_size)
+        self._draw_masks(canvas, masks, color_ids, drawing_order)
+        return ArrayImageContainer(value=canvas.render(), channel_order=ChannelOrder.RGB)
 
-    def _draw_prompt(self, pixels: UInt8Image, prompt: ObjectPrompt, color: tuple[int, int, int]) -> None:
-        xyxy: Float64Array | None = prompt.xyxy
-        if xyxy is not None:
-            x_min, y_min, x_max, y_max = (round(float(value)) for value in xyxy)
-            cv2.rectangle(pixels, (x_min, y_min), (x_max, y_max), color, max(1, self.contour_thickness))
-        for (x, y), is_positive in zip(prompt.point_xy, prompt.is_point_positive, strict=True):
-            center: tuple[int, int] = (round(float(x)), round(float(y)))
-            point_color: tuple[int, int, int] = (
-                self.positive_point_color if bool(is_positive) else self.negative_point_color
+    @staticmethod
+    def _open_canvas(image: ImageContainerType, image_size: ImageSize) -> Canvas[UInt8Array]:
+        # Without supersampling, outlines and markers have hard edges in exactly the palette and point colors.
+        drawer: PillowDrawer = PillowDrawer(supersampling=1)
+        pixels: UInt8Array = SourceImage.rgb_array(image, image_size)
+        return Canvas.open(pixels, channel_order=DrawingChannelOrder.RGB, drawer=drawer)
+
+    def _colors_of(self, color_ids: Int64Array) -> UInt8Array:
+        return np.array(self.palette, dtype=np.uint8)[color_ids % len(self.palette)]
+
+    def _draw_masks(
+        self, canvas: Canvas[UInt8Array], masks: BoolArray, color_ids: Int64Array, drawing_order: Int64Array
+    ) -> None:
+        colors: UInt8Array = self._colors_of(color_ids[drawing_order])
+        canvas.draw_masks(masks[drawing_order], MaskStyle(opacity=self.opacity, is_overlap_blended=True), colors=colors)
+        if self.contour_thickness == 0:
+            return
+        # Only outer boundaries are outlined, so pinholes of predicted masks do not clutter the image.
+        polygons: list[list[Float64Array]] = [MaskContour.polygons(masks[index]) for index in drawing_order]
+        polygon_counts: Int64Array = np.array([len(mask_polygons) for mask_polygons in polygons], dtype=np.int64)
+        canvas.draw_polylines(
+            [polygon for mask_polygons in polygons for polygon in mask_polygons],
+            LineStyle(thickness=self.contour_thickness),
+            is_closed=True,
+            colors=np.repeat(colors, polygon_counts, axis=0),
+        )
+
+    def _draw_prompt(self, canvas: Canvas[UInt8Array], prompt: ObjectPrompt, color: UInt8Array) -> None:
+        if prompt.xyxy is not None:
+            canvas.draw_boxes(
+                prompt.xyxy[np.newaxis], BoxStyle(thickness=max(1, self.contour_thickness)), colors=color[np.newaxis]
             )
-            cv2.circle(pixels, center, self.point_radius, point_color, -1)
-            cv2.circle(pixels, center, self.point_radius, (255, 255, 255), 1)
+        point_colors: UInt8Array = np.where(
+            prompt.is_point_positive[:, np.newaxis], self.positive_point_color, self.negative_point_color
+        ).astype(np.uint8)
+        canvas.draw_points(
+            prompt.point_xy,
+            PointStyle(radius=float(self.point_radius), border_color=Hex(value="#ffffff"), border_thickness=1),
+            colors=point_colors,
+        )

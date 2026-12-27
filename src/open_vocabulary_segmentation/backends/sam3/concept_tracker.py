@@ -3,8 +3,9 @@ from pathlib import Path
 from typing import ClassVar
 
 import torch
+from image_size import ImageSize
 from inference_engine import Device, RuntimeKind, TorchRuntime
-from open_vocabulary_detector import ImageSize, Prompt, PromptKind
+from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 from transformers import Sam3VideoConfig, Sam3VideoModel, Sam3VideoProcessor
 from transformers.models.sam3_video.modeling_sam3_video import Sam3VideoInferenceSession

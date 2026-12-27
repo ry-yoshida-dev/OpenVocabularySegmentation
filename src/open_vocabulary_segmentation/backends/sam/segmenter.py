@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 import torch
-from open_vocabulary_detector import ImageSize
+from image_size import ImageSize
 from PIL import Image
 from transformers import BatchEncoding, SamModel, SamProcessor
 

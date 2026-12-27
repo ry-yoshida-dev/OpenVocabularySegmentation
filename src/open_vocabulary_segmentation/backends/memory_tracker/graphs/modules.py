@@ -5,11 +5,11 @@ from transformers import EdgeTamVideoModel
 
 from ...mask_decoder import SegmenterGraphModule
 from ..model_types import MemoryTrackerModel
-from .mask_decoder_graph import TrackerMaskDecoderGraph
-from .memory_attention_graph import MemoryAttentionGraph
-from .memory_encoder_graph import MemoryEncoderGraph
+from .attention import MemoryAttentionGraph
+from .encoder import MemoryEncoderGraph
+from .mask_decoder import TrackerMaskDecoderGraph
 from .towers import MemoryTrackerTowers
-from .vision_graph import TrackerVisionGraph
+from .vision import TrackerVisionGraph
 
 
 @dataclass(frozen=True, eq=False)

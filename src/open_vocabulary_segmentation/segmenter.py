@@ -2,7 +2,8 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from typing import ClassVar
 
-from open_vocabulary_detector import ImageSize, Prompt, PromptKind
+from image_size import ImageSize
+from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 
 from .exemplars import ImageExemplars
@@ -178,7 +179,7 @@ class OpenVocabularySegmenter(ABC):
         """
         if not images:
             raise ValueError("images must contain at least one image.")
-        self._validate_prompt(prompt)
+        prompt.check_kinds(self.supported_prompt_kinds, type(self).__name__)
         image_exemplars: list[ImageExemplars | None] = self._exemplars_per_image(images, exemplars)
         results: list[SegmentationResult] = []
         for start in range(0, len(images), self.batch_size):
@@ -194,14 +195,6 @@ class OpenVocabularySegmenter(ABC):
                 raise ValueError(f"expected {len(rgb_images)} results. got {len(raw_results)}")
             results.extend(self._postprocess(raw_result) for raw_result in raw_results)
         return results
-
-    def _validate_prompt(self, prompt: Prompt) -> None:
-        unsupported_kinds: frozenset[PromptKind] = prompt.kinds - self.supported_prompt_kinds
-        if unsupported_kinds:
-            raise ValueError(
-                f"{type(self).__name__} does not support {sorted(kind.value for kind in unsupported_kinds)} queries. "
-                + f"supported: {sorted(kind.value for kind in self.supported_prompt_kinds)}"
-            )
 
     def _exemplars_per_image(
         self, images: Sequence[ImageInput], exemplars: Sequence[ImageExemplars | None] | None

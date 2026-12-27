@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 import torch
-from inference_engine import Precision, RuntimeKind, TritonModelConfig, TritonProtocol
+from inference_engine import GraphExportSettings, Precision, RuntimeKind, TritonModelConfig, TritonProtocol
 from inference_engine.testing import InProcessTritonServer
 from tracking_scenarios import (
     BOX_PROMPT,
@@ -19,7 +19,7 @@ from triton_serving import URL, serve
 
 from open_vocabulary_segmentation import ObjectPrompt, ObjectTrackerSettings, TrackedFrame, TrackerBackend
 from open_vocabulary_segmentation.backends.memory_tracker import MemoryObjectTracker
-from open_vocabulary_segmentation.exports import TrackerExportManifest
+from open_vocabulary_segmentation.backends.memory_tracker.export import TrackerExportManifest, TrackerOnnxExporter
 
 # ONNX Runtime and PyTorch sum in another order: presence scores agree to float32 rounding, masks exactly here.
 TOLERANCE: float = 1e-5
@@ -46,14 +46,18 @@ def onnx_exports(
     directories: dict[TrackerBackend, Path] = {}
     for backend, checkpoint in tracker_checkpoints.items():
         directories[backend] = tmp_path_factory.mktemp(f"{backend.value}_tracker_onnx")
-        settings_of(backend, checkpoint).export_onnx(directories[backend])
+        TrackerOnnxExporter().export(settings_of(backend, checkpoint), directories[backend])
     return directories
 
 
 @pytest.fixture(scope="module")
 def triton_export(tracker_checkpoints: dict[TrackerBackend, Path], tmp_path_factory: pytest.TempPathFactory) -> Path:
     directory: Path = tmp_path_factory.mktemp("sam2_tracker_triton")
-    settings_of(TrackerBackend.SAM2, tracker_checkpoints[TrackerBackend.SAM2]).export_triton(directory, TRITON_PREFIX)
+    TrackerOnnxExporter().export(
+        settings_of(TrackerBackend.SAM2, tracker_checkpoints[TrackerBackend.SAM2]),
+        directory,
+        GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix=TRITON_PREFIX),
+    )
     return directory
 
 
@@ -130,8 +134,13 @@ def test_triton_tracking_matches_pytorch(
 def test_triton_export_serves_every_graph_without_server_batching(
     tracker_checkpoints: dict[TrackerBackend, Path], tmp_path: Path
 ) -> None:
-    settings_of(TrackerBackend.SAM2, tracker_checkpoints[TrackerBackend.SAM2]).export_triton(
-        tmp_path, config=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16)
+    TrackerOnnxExporter().export(
+        settings_of(TrackerBackend.SAM2, tracker_checkpoints[TrackerBackend.SAM2]),
+        tmp_path,
+        GraphExportSettings(
+            runtime=RuntimeKind.TRITON,
+            triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
+        ),
     )
     manifest: TrackerExportManifest = TrackerExportManifest.read(tmp_path)
     assert manifest.runtime is RuntimeKind.TRITON
@@ -164,7 +173,7 @@ def test_exports_load_with_their_own_runtime_only(
 def test_only_pytorch_checkpoints_are_exported(tracker_checkpoints: dict[TrackerBackend, Path], tmp_path: Path) -> None:
     settings: ObjectTrackerSettings = settings_of(TrackerBackend.SAM2, tracker_checkpoints[TrackerBackend.SAM2])
     with pytest.raises(ValueError, match="runtime pytorch"):
-        dataclasses.replace(settings, runtime=RuntimeKind.ONNX).export_onnx(tmp_path / "onnx")
+        TrackerOnnxExporter().export(dataclasses.replace(settings, runtime=RuntimeKind.ONNX), tmp_path / "onnx")
     assert not (tmp_path / "onnx").exists()
     with pytest.raises(ValueError, match="needs precision float32"):
         dataclasses.replace(settings, runtime=RuntimeKind.ONNX, precision=Precision.FLOAT16)

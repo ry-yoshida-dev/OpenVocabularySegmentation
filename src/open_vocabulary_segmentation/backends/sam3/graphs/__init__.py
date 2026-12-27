@@ -1,15 +1,15 @@
+from .detector import Sam3DetectorGraph
 from .detector_adapter import DetectorAdapter
-from .detector_graph import Sam3DetectorGraph
-from .geometry_graph import Sam3GeometryGraph
+from .geometry import Sam3GeometryGraph
 from .modules import Sam3ConceptModules
-from .text_graph import Sam3TextGraph
+from .text import Sam3TextGraph
 from .towers import Sam3ConceptTowers
 from .tracker_features_adapter import TrackerFeaturesAdapter
 from .video_features import Sam3VideoFeatures
 from .video_modules import Sam3VideoModules
 from .video_towers import Sam3VideoTowers
-from .video_vision_graph import Sam3VideoVisionGraph
-from .vision_graph import Sam3VisionGraph
+from .video_vision import Sam3VideoVisionGraph
+from .vision import Sam3VisionGraph
 
 __all__ = [
     "DetectorAdapter",

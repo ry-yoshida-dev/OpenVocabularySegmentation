@@ -25,3 +25,8 @@ def test_high_bit_depth_grayscale_is_stretched_instead_of_clipped() -> None:
     assert np.asarray(converted)[0, :, 0].tolist() == [0, 64, 255]
     values: npt.NDArray[np.float32] = np.array([[np.nan, 2.0, 2.0]], dtype=np.float32)
     assert np.asarray(RgbImage.from_input(Image.fromarray(values)))[0, :, 0].tolist() == [0, 0, 0]
+
+
+def test_transparent_pixels_become_white() -> None:
+    converted: Image.Image = RgbImage.from_input(Image.new("RGBA", (2, 1), (200, 0, 0, 0)))
+    assert np.asarray(converted)[0].tolist() == [[255, 255, 255], [255, 255, 255]]

@@ -1,5 +1,4 @@
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from inference_engine import RuntimeKind, RuntimeSettings
@@ -8,8 +7,6 @@ from ...options import TrackerBackend
 from .parameters import ObjectTrackingParameters
 
 if TYPE_CHECKING:
-    from inference_engine import TritonModelConfig
-
     from .tracker import ObjectTracker
 
 
@@ -21,7 +18,8 @@ class ObjectTrackerSettings(RuntimeSettings):
     The fields map one-to-one onto the ``object_tracker`` section of the YAML presets under ``config/tracker``.
     ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url`` and ``triton_protocol`` are the fields
     of ``RuntimeSettings``; ``precision`` also applies to the frames and tracking state. With ``ONNX`` and ``TRITON``,
-    ``weights_path`` is an export directory written by ``export_onnx`` or ``export_triton``.
+    ``weights_path`` is an export directory written for that runtime by ``TrackerOnnxExporter`` of
+    ``backends.memory_tracker.export``.
 
     Attributes
     ----------
@@ -81,7 +79,7 @@ class ObjectTrackerSettings(RuntimeSettings):
             If the checkpoint has an architecture of another backend, or the export was made for another runtime.
         """
         if self.runtime is not RuntimeKind.PYTORCH:
-            from ...exports import TrackerExportLoader
+            from ...backends.memory_tracker.export import TrackerExportLoader
 
             return TrackerExportLoader.load(self)
         match self.backend:
@@ -89,54 +87,3 @@ class ObjectTrackerSettings(RuntimeSettings):
                 from ...backends.memory_tracker import MemoryObjectTracker
 
                 return MemoryObjectTracker(self)
-
-    def export_onnx(self, directory: Path) -> None:
-        """
-        Export the graphs of the checkpoint to ONNX files that settings with ``runtime`` ``ONNX`` load.
-
-        The image encoder, the two mask decoder heads, the memory attention and the memory encoder are exported in
-        float32 from the CPU, whatever ``device`` and ``precision`` say; the processor and the configuration and
-        remaining weights of the model are saved next to them. Exporting needs the ``onnx`` extra.
-
-        Parameters
-        ----------
-        directory : Path
-            Directory to write; created when missing, and files of an earlier export are overwritten.
-
-        Raises
-        ------
-        ValueError
-            If ``runtime`` is not ``PYTORCH``.
-        """
-        from ...exports import TrackerOnnxExporter
-
-        TrackerOnnxExporter().export(self, directory)
-
-    def export_triton(
-        self, directory: Path, model_name_prefix: str | None = None, config: "TritonModelConfig | None" = None
-    ) -> None:
-        """
-        Export the graphs of the checkpoint as models of a Triton model repository.
-
-        The graphs are exported as by ``export_onnx`` into ``directory/model_repository``, which a Triton server
-        serves. ``directory`` keeps the processor, the remaining weights and the manifest that settings with
-        ``runtime`` ``TRITON`` load, the server being reached at ``triton_url``.
-
-        Parameters
-        ----------
-        directory : Path
-            Directory to write; created when missing, and files of an earlier export are overwritten.
-        model_name_prefix : str | None
-            Prefix of the model names (``<prefix>_<graph>``); None takes the last component of ``weights_path``.
-        config : TritonModelConfig | None
-            Serving options of the image encoder; the other graphs always get ``max_batch_size`` 0. None runs every
-            request as sent with ONNX Runtime.
-
-        Raises
-        ------
-        ValueError
-            If ``runtime`` is not ``PYTORCH`` or the model names are not valid directory names.
-        """
-        from ...exports import TrackerOnnxExporter
-
-        TrackerOnnxExporter().export_triton(self, directory, model_name_prefix, config)

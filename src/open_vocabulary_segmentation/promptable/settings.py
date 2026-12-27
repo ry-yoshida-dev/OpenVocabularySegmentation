@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from inference_engine import RuntimeKind, RuntimeSettings
@@ -7,8 +6,6 @@ from inference_engine import RuntimeKind, RuntimeSettings
 from ..options import PromptableBackend
 
 if TYPE_CHECKING:
-    from inference_engine import TritonModelConfig
-
     from .segmenter import PromptableSegmenter
 
 
@@ -20,9 +17,10 @@ class PromptableSegmenterSettings(RuntimeSettings):
     The fields map one-to-one onto the ``promptable_segmenter`` section of the YAML presets under
     ``config/promptable``. ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url`` and
     ``triton_protocol`` are the fields of ``RuntimeSettings``: ``ONNX`` and ``TRITON`` run the graphs of an export
-    directory written by ``export_onnx`` or ``export_triton`` (SAM-family backends). Prompt coordinates are model
-    inputs too: in ``bfloat16`` a point near the far edge of a 1024-pixel model input is rounded to a few pixels, as
-    in the ``transformers`` reference usage; use ``float32`` when clicks must be exact.
+    directory written by ``PromptableSegmenterOnnxExporter`` of ``backends.mask_decoder.export``
+    (SAM-family backends). Prompt coordinates are model inputs too: in ``bfloat16`` a point near the far edge of a
+    1024-pixel model input is rounded to a few pixels, as in the ``transformers`` reference usage; use ``float32`` when
+    clicks must be exact.
 
     Attributes
     ----------
@@ -74,7 +72,7 @@ class PromptableSegmenterSettings(RuntimeSettings):
             runtime.
         """
         if self.runtime is not RuntimeKind.PYTORCH:
-            from ..exports import PromptableExportLoader
+            from ..backends.mask_decoder.export import PromptableExportLoader
 
             return PromptableExportLoader.load(self)
         return self.segmenter_class()(self)
@@ -110,58 +108,3 @@ class PromptableSegmenterSettings(RuntimeSettings):
                 from ..backends.florence2 import Florence2PromptableSegmenter
 
                 return Florence2PromptableSegmenter
-
-    def export_onnx(self, directory: Path) -> None:
-        """
-        Export the image encoder and both mask decoders of the checkpoint to ONNX files that settings with
-        ``runtime`` ``ONNX`` load.
-
-        The graphs are exported in float32 from the CPU, whatever ``device`` and ``precision`` say, with a dynamic
-        image batch size and dynamic prompt and token counts; the processor is saved next to them. Exporting needs
-        the ``onnx`` extra.
-
-        Parameters
-        ----------
-        directory : Path
-            Directory to write; created when missing, and files of an earlier export are overwritten.
-
-        Raises
-        ------
-        ValueError
-            If ``runtime`` is not ``PYTORCH`` or ``backend`` is ``FLORENCE2``.
-        """
-        from ..exports import PromptableSegmenterOnnxExporter
-
-        PromptableSegmenterOnnxExporter().export(self, directory)
-
-    def export_triton(
-        self, directory: Path, model_name_prefix: str | None = None, config: "TritonModelConfig | None" = None
-    ) -> None:
-        """
-        Export the graphs of the checkpoint as three models of a Triton model repository.
-
-        The graphs are exported as by ``export_onnx`` into ``directory/model_repository``, which a Triton server
-        serves (``tritonserver --model-repository=...``). ``directory`` keeps the processor and manifest that
-        settings with ``runtime`` ``TRITON`` load, the server being reached at ``triton_url``.
-
-        Parameters
-        ----------
-        directory : Path
-            Directory to write; created when missing, and files of an earlier export are overwritten.
-        model_name_prefix : str | None
-            Prefix of the model names (``<prefix>_image_encoder``, ``<prefix>_single_mask_decoder`` and
-            ``<prefix>_multi_mask_decoder``); None takes the last component of ``weights_path``.
-        config : TritonModelConfig | None
-            Instances and TensorRT of the models, and server-side batching of the image encoder; the decoders take
-            the prompts of one image and are never batched by the server. None runs every request as sent with ONNX
-            Runtime.
-
-        Raises
-        ------
-        ValueError
-            If ``runtime`` is not ``PYTORCH``, ``backend`` is ``FLORENCE2``, or the model names are not valid
-            directory names.
-        """
-        from ..exports import PromptableSegmenterOnnxExporter
-
-        PromptableSegmenterOnnxExporter().export_triton(self, directory, model_name_prefix, config)

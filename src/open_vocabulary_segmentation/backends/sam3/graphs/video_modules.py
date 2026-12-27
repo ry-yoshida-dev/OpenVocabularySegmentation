@@ -6,7 +6,7 @@ from transformers import Sam3VideoModel
 from ...memory_tracker.graphs import MemoryTrackerModules
 from .modules import Sam3ConceptModules
 from .video_towers import Sam3VideoTowers
-from .video_vision_graph import Sam3VideoVisionGraph
+from .video_vision import Sam3VideoVisionGraph
 
 
 @dataclass(frozen=True, eq=False)

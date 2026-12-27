@@ -1,6 +1,6 @@
 from .encoded_image import EncodedImage
+from .input import PromptableInput
 from .model_frame import ModelFrame
-from .promptable_input import PromptableInput
 from .segmenter import PromptableSegmenter
 from .settings import PromptableSegmenterSettings
 

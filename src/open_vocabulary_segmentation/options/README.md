@@ -15,7 +15,7 @@ by every backend. The device and precision are `inference_engine.Device` and `in
 | [prompt_element.py](./prompt_element.py) | `PromptElement`: point, box, mask or appearance. |
 | [mask_output.py](./mask_output.py) | `MaskOutput`: which masks of the one-mask and three-mask decoder heads are returned. |
 | [propagation_direction.py](./propagation_direction.py) | `PropagationDirection`: forward, backward or bidirectional video propagation. |
-| [thresholds.py](./thresholds.py) | `SegmentationThresholds`: confidence threshold and optional mask NMS IoU threshold. |
+| [thresholds.py](./thresholds.py) | `SegmentationThresholds`: the `DetectionThresholds` of OpenVocabularyDetector, with the NMS IoU measured between masks. |
 
 ## Examples
 

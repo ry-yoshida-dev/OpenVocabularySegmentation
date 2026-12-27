@@ -5,7 +5,7 @@ from typing import ClassVar
 import numpy as np
 from array_type import BoolArray
 from image_container import BinaryImage
-from open_vocabulary_detector import ImageSize
+from image_size import ImageSize
 from PIL import Image
 
 from ..image import ImageInput, RgbImage
@@ -13,7 +13,7 @@ from ..object_prompt import MaskLogits, ObjectAppearance, ObjectPrompt
 from ..options import MaskOutput, PromptableBackend, PromptElement
 from ..result import ObjectSegmentationResult
 from .encoded_image import EncodedImage
-from .promptable_input import PromptableInput
+from .input import PromptableInput
 from .settings import PromptableSegmenterSettings
 
 

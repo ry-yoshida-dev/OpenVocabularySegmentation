@@ -3,13 +3,13 @@ from collections.abc import Iterator, Mapping
 from types import MappingProxyType
 
 from image_container import BinaryImage
-from open_vocabulary_detector import ImageSize
+from image_size import ImageSize
 from PIL import Image
 
 from ...image import ImageInput, RgbImage
 from ...object_prompt import MaskLogits, ObjectPrompt
 from ...options import PromptElement, PropagationDirection
-from .tracked_frame import TrackedFrame
+from .frame import TrackedFrame
 
 
 class TrackingSession(ABC):

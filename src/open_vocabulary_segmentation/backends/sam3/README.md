@@ -36,7 +36,9 @@ Video object tracking with the SAM 3 tracker is in [memory_tracker/](../memory_t
 | --------- | ----------- |
 | [segmenter.py](./segmenter.py) | `Sam3Segmenter`: text, visual, exemplar and visual-only concepts on the graphs of its towers; instances and semantic probabilities; loads the graph modules of a checkpoint. |
 | [graphs/](./graphs/README.md) | The four graphs of concept segmentation and the graphs of video concept tracking, their PyTorch modules and towers. |
-| [promptable_segmenter.py](./promptable_segmenter.py) | `Sam3PromptableSegmenter`: interactive segmentation with the SAM 3 tracker, the SAM 2 segmenter with its own model and processor. |
+| [concept_export/](./concept_export/README.md) | Export of concept segmentation to ONNX Runtime and Triton, and loading of the exports. |
+| [concept_tracker_export/](./concept_tracker_export/README.md) | Export of video concept tracking to ONNX Runtime and Triton, and loading of the exports. |
+| [promptable.py](./promptable.py) | `Sam3PromptableSegmenter`: interactive segmentation with the SAM 3 tracker, the SAM 2 segmenter with its own model and processor. |
 | [concept_tracker.py](./concept_tracker.py) | `Sam3ConceptTracker`: loads SAM 3 video from a checkpoint or an export, runs it on the graphs of its towers, applies parameter overrides and opens sessions. |
 | [concept_tracking_session.py](./concept_tracking_session.py) | `Sam3ConceptTrackingSession`: propagation, streaming, reset, track removal and frame results. |
 | [fusion_state_pruner.py](./fusion_state_pruner.py) | `FusionStatePruner`: frees the per-frame and per-track fusion records of a stream. |

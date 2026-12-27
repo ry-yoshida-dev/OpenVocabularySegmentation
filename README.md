@@ -10,7 +10,8 @@ Models are swapped by configuration only: each interface is built from a setting
 YAML preset under [config/](src/open_vocabulary_segmentation/config/README.md), and returns the same result types for
 every backend. The promptable SAM-family segmenters (SAM, SAM 2, the SAM 3 tracker and EdgeTAM), the box-prompted
 segmenters built on them, SAM 3 concept segmentation and concept tracking, and the SAM 2, SAM 3 and EdgeTAM video
-trackers also run on ONNX Runtime after `export_onnx`, or on a Triton Inference Server after `export_triton`, with the same code and results.
+trackers also run on ONNX Runtime or a Triton Inference Server once [exported](src/open_vocabulary_segmentation/backends/README.md),
+with the same code and results.
 
 | Backend | Models | Presets | Interfaces |
 | ------- | ------ | ------- | ---------- |
@@ -81,13 +82,18 @@ export directory keeps the processor the client needs:
 import dataclasses
 from pathlib import Path
 
-from open_vocabulary_segmentation import RuntimeKind, TritonProtocol
+from open_vocabulary_segmentation import GraphExportSettings, RuntimeKind, TritonProtocol
+from open_vocabulary_segmentation.backends.mask_decoder.export import PromptableSegmenterOnnxExporter
 
 settings = PromptableSegmenterSettings(backend=PromptableBackend.SAM2, weights_path="facebook/sam2.1-hiera-large")
-settings.export_onnx(Path("exports/sam2"))
+PromptableSegmenterOnnxExporter().export(settings, Path("exports/sam2"))
 segmenter = dataclasses.replace(settings, weights_path="exports/sam2", runtime=RuntimeKind.ONNX).build()
 
-settings.export_triton(Path("exports/sam2_triton"), "sam2")
+PromptableSegmenterOnnxExporter().export(
+    settings,
+    Path("exports/sam2_triton"),
+    GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="sam2"),
+)
 # tritonserver --model-repository=exports/sam2_triton/model_repository
 segmenter = dataclasses.replace(
     settings,
@@ -98,16 +104,19 @@ segmenter = dataclasses.replace(
 ).build()
 ```
 
-`SegmenterSettings` exports the same way: SAM 3 as its vision, text, geometry and detector graphs, box-prompted
-backends as the graphs of their promptable segmenter:
+`SegmenterSettings` of SAM 3 are exported by `Sam3ConceptOnnxExporter` as vision, text, geometry and detector graphs.
+Box-prompted backends run the export of their promptable segmenter, made by `PromptableSegmenterOnnxExporter` from
+`settings.promptable_settings()`:
 
 ```python
+from open_vocabulary_segmentation.backends.sam3.concept_export import Sam3ConceptOnnxExporter
+
 concept = SegmenterSettings(
     backend=SegmenterBackend.SAM3,
     weights_path="vil-uob/sam3-litetext-s0",
     thresholds=SegmentationThresholds(confidence_threshold=0.5, nms_iou_threshold=0.5),
 )
-concept.export_onnx(Path("exports/sam3"))
+Sam3ConceptOnnxExporter().export(concept, Path("exports/sam3"))
 segmenter = dataclasses.replace(concept, weights_path="exports/sam3", runtime=RuntimeKind.ONNX).build()
 ```
 
@@ -123,16 +132,18 @@ for frame in session.propagate():
     print(frame.frame_index, frame.object(1).area)
 ```
 
-Trackers export the same way: the image encoder, mask decoder heads, memory attention and memory encoder become graphs,
+`TrackerOnnxExporter` exports trackers the same way: the image encoder, mask decoder heads, memory attention and memory encoder become graphs,
 and the export directory keeps the processor and the small rest of the model:
 
 ```python
+from open_vocabulary_segmentation.backends.memory_tracker.export import TrackerOnnxExporter
+
 settings = ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights_path="facebook/sam2.1-hiera-tiny")
-settings.export_onnx(Path("exports/sam2_tracker"))
+TrackerOnnxExporter().export(settings, Path("exports/sam2_tracker"))
 tracker = dataclasses.replace(settings, weights_path="exports/sam2_tracker", runtime=RuntimeKind.ONNX).build()
 ```
 
-`ConceptTrackerSettings` exports SAM 3 video as the concept graphs (with the tracker neck in the vision graph) plus the
+`ConceptTrackerOnnxExporter` exports SAM 3 video as the concept graphs (with the tracker neck in the vision graph) plus the
 tracker graphs, keeping only the small heads of its tracker as weights.
 
 Command-line examples for every interface are in [examples/](examples/README.md).

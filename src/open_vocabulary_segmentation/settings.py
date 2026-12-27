@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from inference_engine import RuntimeKind, RuntimeSettings
@@ -8,8 +7,6 @@ from open_vocabulary_detector import DetectorSettings
 from .options import SegmentationThresholds, SegmenterBackend
 
 if TYPE_CHECKING:
-    from inference_engine import TritonModelConfig
-
     from .promptable import PromptableSegmenterSettings
     from .segmenter import OpenVocabularySegmenter
 
@@ -23,8 +20,10 @@ class SegmenterSettings(RuntimeSettings):
     turned into settings by any dataclass builder (enums are written by value). ``box_detector`` is a nested
     ``open_vocabulary_detector`` section. ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url``
     and ``triton_protocol`` are the fields of ``RuntimeSettings`` and apply to the segmentation model; the box
-    detector has its own. With ``ONNX`` and ``TRITON``, ``weights_path`` is an export directory written by
-    ``export_onnx`` or ``export_triton``; Florence-2 families are not exported.
+    detector has its own. With ``ONNX`` and ``TRITON``, ``weights_path`` is an export directory written for that
+    runtime by ``Sam3ConceptOnnxExporter`` of ``backends.sam3.concept_export``, or for box-prompted backends by
+    ``PromptableSegmenterOnnxExporter`` of ``backends.mask_decoder.export`` from ``promptable_settings()``; Florence-2
+    families are not exported.
 
     Attributes
     ----------
@@ -93,7 +92,7 @@ class SegmenterSettings(RuntimeSettings):
                 return BoxPromptedSegmenter(self)
             case SegmenterBackend.SAM3:
                 if self.runtime is not RuntimeKind.PYTORCH:
-                    from .exports import ConceptExportLoader
+                    from .backends.sam3.concept_export import ConceptExportLoader
 
                     return ConceptExportLoader.load(self)
                 from .backends.sam3 import Sam3Segmenter
@@ -138,62 +137,3 @@ class SegmenterSettings(RuntimeSettings):
             triton_url=self.triton_url,
             triton_protocol=self.triton_protocol,
         )
-
-    def export_onnx(self, directory: Path) -> None:
-        """
-        Export the graphs of the checkpoint to ONNX files that settings with ``runtime`` ``ONNX`` load.
-
-        SAM 3 exports its vision, text, geometry and detector graphs; box-prompted backends export the graphs of their
-        promptable segmenter (``PromptableSegmenterSettings.export_onnx``), their box detector being built from its
-        own settings. The graphs are exported in float32 from the CPU, whatever ``device`` and ``precision`` say; the
-        processor is saved next to them. Exporting needs the ``onnx`` extra.
-
-        Parameters
-        ----------
-        directory : Path
-            Directory to write; created when missing, and files of an earlier export are overwritten.
-
-        Raises
-        ------
-        ValueError
-            If ``runtime`` is not ``PYTORCH`` or ``backend`` is not exported.
-        """
-        if self.backend.is_box_prompted:
-            self.promptable_settings().export_onnx(directory)
-            return
-        from .exports import Sam3ConceptOnnxExporter
-
-        Sam3ConceptOnnxExporter().export(self, directory)
-
-    def export_triton(
-        self, directory: Path, model_name_prefix: str | None = None, config: "TritonModelConfig | None" = None
-    ) -> None:
-        """
-        Export the graphs of the checkpoint as models of a Triton model repository.
-
-        The graphs are exported as by ``export_onnx`` into ``directory/model_repository``, which a Triton server
-        serves (``tritonserver --model-repository=...``). ``directory`` keeps the processor and manifest that
-        settings with ``runtime`` ``TRITON`` load, the server being reached at ``triton_url``.
-
-        Parameters
-        ----------
-        directory : Path
-            Directory to write; created when missing, and files of an earlier export are overwritten.
-        model_name_prefix : str | None
-            Prefix of the model names (``<prefix>_<graph>``); None takes the last component of ``weights_path``.
-        config : TritonModelConfig | None
-            Serving options of the models taking a batch of requests (the image encoder, and the SAM 3 text
-            encoder); the others always get ``max_batch_size`` 0. None runs every request as sent with ONNX Runtime.
-
-        Raises
-        ------
-        ValueError
-            If ``runtime`` is not ``PYTORCH``, ``backend`` is not exported, or the model names are not valid
-            directory names.
-        """
-        if self.backend.is_box_prompted:
-            self.promptable_settings().export_triton(directory, model_name_prefix, config)
-            return
-        from .exports import Sam3ConceptOnnxExporter
-
-        Sam3ConceptOnnxExporter().export_triton(self, directory, model_name_prefix, config)

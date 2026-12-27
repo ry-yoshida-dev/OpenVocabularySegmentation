@@ -1,6 +1,6 @@
 from image_container import ChannelOrder, ImageContainerType
 from image_container.types import UInt8Image
-from open_vocabulary_detector import ImageSize
+from image_size import ImageSize
 
 
 class SourceImage:

@@ -4,7 +4,7 @@ from typing import ClassVar
 import numpy as np
 import torch
 from array_type import BoolArray, Float32Array, Float64Array
-from open_vocabulary_detector import ImageSize
+from image_size import ImageSize
 from torch.nn import functional
 
 
