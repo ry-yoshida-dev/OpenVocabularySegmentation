@@ -1,0 +1,150 @@
+"""The weights the package declares, their licenses, and the uses refused before anything is loaded."""
+
+import dataclasses
+from pathlib import Path
+
+import pytest
+import yaml
+from license_kit import (
+    UNDECLARED_LICENSE,
+    DatasetTerms,
+    IntendedUse,
+    License,
+    LicenseCombination,
+    UsePolicy,
+    UseRestrictionError,
+)
+from model_downloader import ModelCatalog, ModelDownloader, WeightsSettings
+from open_vocabulary_detector.backends.grounding_dino.weights import GROUNDING_DINO_WEIGHTS
+from tracking_scenarios import concept_settings_of, settings_of
+
+import open_vocabulary_segmentation
+from open_vocabulary_segmentation import (
+    ConceptTrackerLoader,
+    Device,
+    MaskGeneratorLoader,
+    MaskGeneratorSettings,
+    ObjectTrackerLoader,
+    PromptableBackend,
+    PromptableSegmenter,
+    PromptableSegmenterLoader,
+    PromptableSegmenterSettings,
+    RuntimeKind,
+    RuntimeSettings,
+    SegmenterBackend,
+    TrackerBackend,
+)
+from open_vocabulary_segmentation.backends.mask_decoder.export.onnx import PromptableSegmenterOnnxExporter
+
+PRESET_DIRECTORY: Path = Path(open_vocabulary_segmentation.__file__).parent / "config"
+COMMERCIAL_USE: ModelDownloader = ModelDownloader(
+    use_policy=UsePolicy(
+        intended_use=IntendedUse(
+            is_commercial=True,
+            is_research_only=False,
+            is_used_for_ai_training=False,
+            is_modified=False,
+            is_combined=False,
+            is_redistributed=False,
+            is_offered_over_network=False,
+        )
+    )
+)
+
+
+def local_settings(checkpoint: Path, license: License | None = None) -> PromptableSegmenterSettings:
+    return PromptableSegmenterSettings(
+        backend=PromptableBackend.SAM2,
+        weights=WeightsSettings(name=str(checkpoint), license=license),
+        execution=RuntimeSettings(device=Device.CPU),
+    )
+
+
+@pytest.mark.parametrize("family", ["promptable", "tracker"])
+def test_presets_of_a_backend_name_every_checkpoint_it_declares(family: str) -> None:
+    for backend in PromptableBackend if family == "promptable" else TrackerBackend:
+        names: set[str] = {
+            yaml.safe_load(path.read_text(encoding="utf-8"))[
+                "promptable_segmenter" if family == "promptable" else "object_tracker"
+            ]["weights"]["name"]
+            for path in (PRESET_DIRECTORY / family / backend.value).glob("*.yaml")
+        }
+        # The SAM License of SAM 3 is not in license_kit, so its presets name the Hub repository.
+        assert names == (set(backend.catalog.names) or {"facebook/sam3"})
+
+
+def test_box_detectors_of_the_presets_are_declared_by_the_detector_package() -> None:
+    names: set[str] = {
+        yaml.safe_load(path.read_text(encoding="utf-8"))["segmenter"]["box_detector"]["weights"]["name"]
+        for backend in SegmenterBackend
+        if backend.is_box_prompted
+        for path in (PRESET_DIRECTORY / backend.value).glob("*.yaml")
+    }
+    assert names == {"grounding-dino-tiny"}
+    assert names <= set(GROUNDING_DINO_WEIGHTS.names)
+
+
+def test_catalogs_give_the_license_with_the_known_training_datasets() -> None:
+    def license_of(catalog: ModelCatalog, name: str) -> object:
+        return catalog.license_of(WeightsSettings(name=name))
+
+    assert license_of(PromptableBackend.SAM.catalog, "facebook/sam-vit-base") is License.APACHE_2_0
+    assert license_of(TrackerBackend.SAM2.catalog, "sam2.1-hiera-tiny") is License.APACHE_2_0
+    assert license_of(TrackerBackend.EDGETAM.catalog, "edgetam-hf") == LicenseCombination(
+        parts=(License.APACHE_2_0, DatasetTerms.IMAGENET_1K)
+    )
+    assert license_of(TrackerBackend.SAM3.catalog, "facebook/sam3") is UNDECLARED_LICENSE
+
+
+def test_loaded_models_show_the_license_of_their_weights(
+    sam_checkpoints: dict[PromptableBackend, Path],
+    tracker_checkpoints: dict[TrackerBackend, Path],
+    sam3_video_checkpoint: Path,
+) -> None:
+    settings: PromptableSegmenterSettings = local_settings(sam_checkpoints[PromptableBackend.SAM2], License.MIT)
+    assert PromptableSegmenterLoader.load(settings, COMMERCIAL_USE).license is License.MIT
+    assert MaskGeneratorLoader.load(MaskGeneratorSettings(segmenter=settings)).license is License.MIT
+    tracker_settings = settings_of(TrackerBackend.SAM2, tracker_checkpoints[TrackerBackend.SAM2])
+    assert ObjectTrackerLoader.load(tracker_settings).license is UNDECLARED_LICENSE
+    assert ConceptTrackerLoader.load(concept_settings_of(sam3_video_checkpoint)).license is UNDECLARED_LICENSE
+
+
+def test_a_use_the_license_does_not_permit_is_refused(
+    sam_checkpoints: dict[PromptableBackend, Path], sam3_video_checkpoint: Path, tmp_path: Path
+) -> None:
+    settings: PromptableSegmenterSettings = local_settings(sam_checkpoints[PromptableBackend.SAM2])
+    with pytest.raises(UseRestrictionError):
+        PromptableSegmenterLoader.load(settings, COMMERCIAL_USE)
+    with pytest.raises(UseRestrictionError):
+        ConceptTrackerLoader.load(concept_settings_of(sam3_video_checkpoint), COMMERCIAL_USE)
+    with pytest.raises(UseRestrictionError):
+        PromptableSegmenterOnnxExporter().export(settings, tmp_path / "onnx", model_downloader=COMMERCIAL_USE)
+    assert not (tmp_path / "onnx").exists()
+
+
+def test_an_export_has_the_license_of_the_weights_it_was_made_from(
+    sam_checkpoints: dict[PromptableBackend, Path], tmp_path: Path
+) -> None:
+    settings: PromptableSegmenterSettings = local_settings(sam_checkpoints[PromptableBackend.SAM2])
+    PromptableSegmenterOnnxExporter().export(settings, tmp_path)
+    exported: PromptableSegmenterSettings = dataclasses.replace(
+        settings,
+        weights=WeightsSettings(name=str(tmp_path), license=License.MIT),
+        execution=RuntimeSettings(device=Device.CPU, runtime=RuntimeKind.ONNX),
+    )
+    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(exported, COMMERCIAL_USE)
+    assert segmenter.license is License.MIT
+    assert segmenter.weights_name == settings.weights.name
+    with pytest.raises(UseRestrictionError):
+        PromptableSegmenterLoader.load(
+            dataclasses.replace(exported, weights=WeightsSettings(name=str(tmp_path))), COMMERCIAL_USE
+        )
+    manifest: Path = tmp_path / "promptable_export.json"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(settings.weights.name, "facebook/sam2.1-hiera-tiny"),
+        encoding="utf-8",
+    )
+    catalog_export: PromptableSegmenterSettings = dataclasses.replace(
+        exported, weights=WeightsSettings(name=str(tmp_path))
+    )
+    assert PromptableSegmenterLoader.load(catalog_export, COMMERCIAL_USE).license is License.APACHE_2_0

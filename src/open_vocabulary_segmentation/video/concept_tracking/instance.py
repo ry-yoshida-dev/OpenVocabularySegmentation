@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from ...result import Segmentation
+from ...results import Segmentation
 
 
 @dataclass(frozen=True, eq=False)

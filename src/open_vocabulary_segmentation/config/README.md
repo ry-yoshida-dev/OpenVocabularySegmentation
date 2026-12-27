@@ -5,7 +5,9 @@
 Ready-made YAML presets of every supported model, named by model variant and size. Each preset's section maps
 one-to-one onto the fields of a settings dataclass (enums written by value, nested dataclasses as nested sections,
 `null` for absent values), so it can be built with any dataclass builder such as
-`DictConfigHandler.build_dataclass(SegmenterSettings, key="segmenter")`.
+`DictConfigHandler.build_dataclass(SegmenterSettings, key="segmenter")` and loaded by the loader of the settings. How a
+model runs is its `execution` section, the `RuntimeSettings` of `inference_engine`; trackers read one frame at a time,
+so theirs leaves out `batch_size`.
 
 | Folder | Section | Settings | Presets |
 | ------ | ------- | -------- | ------- |
@@ -23,9 +25,11 @@ one-to-one onto the fields of a settings dataclass (enums written by value, nest
 Box-prompted presets (`sam`, `sam2`, `edgetam`) carry a `box_detector` section in the format of
 `open_vocabulary_detector.DetectorSettings`, using Grounding DINO tiny; replace it with any detector preset of that
 package. Every preset runs in `float32`; on a GPU, `bfloat16` is the precision SAM 2 and SAM 3 were trained in.
-Segmenter, promptable, generation and tracker presets load the checkpoint with PyTorch; to serve a SAM-family, SAM 3,
-video tracker or concept tracker checkpoint with ONNX Runtime or Triton, export it (box-prompted segmenters export their promptable
-segmenter), then set `runtime` and point `weights_path` at the export directory.
+Every preset loads the checkpoint with PyTorch; to serve a SAM-family, SAM 3, video tracker or concept tracker
+checkpoint with ONNX Runtime or Triton, export it (box-prompted segmenters export their promptable segmenter), then set
+`execution.runtime` and point `weights.name` at the export directory.
+A checkpoint the package declares is named without its Hub owner and is pinned and verified; `license`, `revision` and
+`is_pickle_allowed` are for others.
 A preset is a starting point to copy into an application config.
 
 ## Examples
@@ -33,36 +37,42 @@ A preset is a starting point to copy into an application config.
 ```yaml
 promptable_segmenter:
   backend: sam2
-  weights_path: facebook/sam2.1-hiera-tiny
-  batch_size: 4
+  weights:
+    name: sam2.1-hiera-tiny
+    license: null
+    revision: null
+    is_pickle_allowed: false
   decode_batch_size: 64
-  device: auto
-  precision: float32
-  runtime: pytorch
-  onnx_runtime:
-    accelerator: auto
-    tensorrt:
-      is_fp16_enabled: false
-      is_bf16_enabled: false
-      engine_cache_directory: null
-      timing_cache_directory: null
-      max_workspace_bytes: null
-      builder_optimization_level: 3
-    cuda:
-      memory_limit_bytes: null
-      arena_extend_strategy: next_power_of_two
-      convolution_algorithm_search: exhaustive
-      is_tf32_enabled: true
-    coreml:
-      compute_units: all
-      model_format: ml_program
-      specialization_strategy: default
-      is_low_precision_gpu_accumulation_allowed: false
-      model_cache_directory: null
-  triton_url: localhost:8000
-  triton_protocol: http
+  execution:
+    device: auto
+    precision: float32
+    batch_size: 4
+    runtime: pytorch
+    onnx_runtime:
+      accelerator: auto
+      tensorrt:
+        is_fp16_enabled: false
+        is_bf16_enabled: false
+        engine_cache_directory: null
+        timing_cache_directory: null
+        max_workspace_bytes: null
+        builder_optimization_level: 3
+      cuda:
+        memory_limit_bytes: null
+        arena_extend_strategy: next_power_of_two
+        convolution_algorithm_search: exhaustive
+        is_tf32_enabled: true
+      coreml:
+        compute_units: all
+        model_format: ml_program
+        specialization_strategy: default
+        is_low_precision_gpu_accumulation_allowed: false
+        model_cache_directory: null
+    triton_url: localhost:8000
+    triton_protocol: http
 ```
 
 ```python
 settings = DictConfigHandler(cfg=OmegaConf.load(path)).build_dataclass(ObjectTrackerSettings, key="object_tracker")
+tracker = ObjectTrackerLoader.load(settings)
 ```

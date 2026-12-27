@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
+from dataclasses import dataclass
 
+from license_kit import LicenseExpression
 from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 
@@ -9,6 +11,7 @@ from .session import ConceptTrackingSession
 from .settings import ConceptTrackerSettings
 
 
+@dataclass(eq=False)
 class ConceptTracker(ABC):
     """
     Common base of video concept trackers: detects every instance of the queries of a prompt and tracks each with a
@@ -18,16 +21,12 @@ class ConceptTracker(ABC):
     ----------
     settings : ConceptTrackerSettings
         Weights, thresholds, device and precision.
+    license : LicenseExpression
+        License of the weights with the terms of their training datasets.
     """
 
-    def __init__(self, settings: ConceptTrackerSettings) -> None:
-        """
-        Parameters
-        ----------
-        settings : ConceptTrackerSettings
-            Weights, thresholds, device and precision.
-        """
-        self.settings: ConceptTrackerSettings = settings
+    settings: ConceptTrackerSettings
+    license: LicenseExpression
 
     @property
     def supported_prompt_kinds(self) -> frozenset[PromptKind]:
@@ -63,13 +62,7 @@ class ConceptTracker(ABC):
             Session over the video.
         """
         prompt.check_kinds(self.supported_prompt_kinds, type(self).__name__)
-        if not frames:
-            raise ValueError("a video needs at least one frame.")
-        rgb_frames: list[Image.Image] = [RgbImage.from_input(frame) for frame in frames]
-        sizes: set[tuple[int, int]] = {frame.size for frame in rgb_frames}
-        if len(sizes) != 1:
-            raise ValueError(f"every frame must have the same size. got {sorted(sizes)}")
-        return self._start_offline(rgb_frames, prompt)
+        return self._start_offline(RgbImage.from_video(frames), prompt)
 
     def start_stream(self, prompt: Prompt) -> ConceptTrackingSession:
         """

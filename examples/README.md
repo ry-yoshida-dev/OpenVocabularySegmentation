@@ -18,11 +18,11 @@ Runnable scripts using the package, one per interface.
 
 ```bash
 python examples/segment_directory.py images/ overlays/ --backend sam3 --weights facebook/sam3 --classes person "car:car,truck"
-python examples/segment_objects.py photo.jpg clicks.png --backend sam2 --weights facebook/sam2.1-hiera-tiny \
+python examples/segment_objects.py photo.jpg clicks.png --backend sam2 --weights sam2.1-hiera-tiny \
     --object "point=420,310 negative=600,300" --object "box=50,60,300,400" --refine "negative=380,290"
 python examples/segment_objects.py photo.jpg clicks.png --backend sam2 --weights exports/sam2 --runtime onnx \
     --object "point=420,310"
-python examples/generate_masks.py photo.jpg everything.png --backend sam2 --weights facebook/sam2.1-hiera-large
+python examples/generate_masks.py photo.jpg everything.png --backend sam2 --weights sam2.1-hiera-large
 python examples/track_video.py clip.mp4 tracked.mp4 --backend sam3 --weights facebook/sam3 --frame 30 \
     --object "1:point=420,310" --object "2:box=50,60,300,400"
 python examples/track_concepts.py clip.mp4 tracks.mp4 --classes person "car:car,truck" --stream

@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Iterator, Mapping
 from types import MappingProxyType
 
@@ -6,13 +6,15 @@ from image_container import BinaryImage
 from image_size import ImageSize
 from PIL import Image
 
-from ...image import ImageInput, RgbImage
+from ...backends import PromptElement
+from ...image import ImageInput
 from ...object_prompt import MaskLogits, ObjectPrompt
-from ...options import PromptElement, PropagationDirection
+from ..propagation_direction import PropagationDirection
+from ..session import VideoSession
 from .frame import TrackedFrame
 
 
-class TrackingSession(ABC):
+class TrackingSession(VideoSession):
     """
     Tracking state of one video: the prompted objects and the memory of the frames processed so far.
 
@@ -37,46 +39,8 @@ class TrackingSession(ABC):
         is_streaming : bool
             Whether frames arrive through ``track_next``.
         """
-        self._image_size: ImageSize | None = image_size
-        self._frame_count: int = frame_count
-        self._is_streaming: bool = is_streaming
+        super().__init__(image_size=image_size, frame_count=frame_count, is_streaming=is_streaming)
         self._object_ids: list[int] = []
-
-    @property
-    def is_streaming(self) -> bool:
-        """
-        Whether frames arrive through ``track_next``.
-
-        Returns
-        -------
-        bool
-            True for a streaming session.
-        """
-        return self._is_streaming
-
-    @property
-    def frame_count(self) -> int:
-        """
-        Number of frames of the video, or frames received so far by a stream.
-
-        Returns
-        -------
-        int
-            Frame count.
-        """
-        return self._frame_count
-
-    @property
-    def image_size(self) -> ImageSize | None:
-        """
-        Size of the frames.
-
-        Returns
-        -------
-        ImageSize | None
-            Frame size; ``None`` for a stream before its first frame.
-        """
-        return self._image_size
 
     @property
     def object_ids(self) -> tuple[int, ...]:
@@ -172,14 +136,9 @@ class TrackingSession(ABC):
             Masks of every object on each frame, in processing order; a frame reached by both passes of a
             bidirectional propagation is yielded once.
         """
-        if self._is_streaming:
-            raise ValueError("a streaming session tracks frames through track_next.")
+        self._check_propagation(start_frame_index, max_frame_count)
         if not self._object_ids:
             raise ValueError("prompt at least one object before propagating.")
-        if start_frame_index is not None and not 0 <= start_frame_index < self._frame_count:
-            raise ValueError(f"start_frame_index must be in [0, {self._frame_count}). got {start_frame_index}")
-        if max_frame_count is not None and max_frame_count < 0:
-            raise ValueError(f"max_frame_count must not be negative. got {max_frame_count}")
         yielded_frame_indices: set[int] = set()
         for is_reverse in direction.is_reverse_per_pass:
             for frame in self._propagate(is_reverse, start_frame_index, max_frame_count):
@@ -214,13 +173,8 @@ class TrackingSession(ABC):
         """
         if not self._is_streaming:
             raise ValueError("an offline session knows its frames; use prompt_objects and propagate.")
-        rgb_frame: Image.Image = RgbImage.from_input(frame)
+        rgb_frame: Image.Image = self._rgb_frame_of(frame)
         frame_size: ImageSize = ImageSize.from_image(rgb_frame)
-        if self._image_size is not None and frame_size != self._image_size:
-            raise ValueError(
-                f"stream frames must be {self._image_size.width}x{self._image_size.height}. "
-                + f"got {frame_size.width}x{frame_size.height}"
-            )
         frame_prompts: Mapping[int, ObjectPrompt] = MappingProxyType(dict(prompts or {}))
         self._validate_prompts(frame_prompts, frame_size)
         self._image_size = frame_size
@@ -301,11 +255,6 @@ class TrackingSession(ABC):
         """
         Clear the model's tracking state.
         """
-
-    def _require_image_size(self) -> ImageSize:
-        if self._image_size is None:
-            raise ValueError("the session has no frame yet.")
-        return self._image_size
 
     def _register(self, prompts: Mapping[int, ObjectPrompt]) -> None:
         for object_id in prompts:

@@ -1,36 +1,10 @@
 concept_tracker:
-  weights_path: facebook/sam3
+  weights:
+    name: facebook/sam3
+    license: null
+    revision: null
+    is_pickle_allowed: false
   confidence_threshold: 0.5
-  tracker_score_threshold: 0.0
-  device: auto
-  precision: float32
-  runtime: pytorch
-  onnx_runtime:
-    accelerator: auto
-    tensorrt:
-      is_fp16_enabled: false
-      is_bf16_enabled: false
-      engine_cache_directory: null
-      timing_cache_directory: null
-      max_workspace_bytes: null
-      builder_optimization_level: 3
-    cuda:
-      memory_limit_bytes: null
-      arena_extend_strategy: next_power_of_two
-      convolution_algorithm_search: exhaustive
-      is_tf32_enabled: true
-    coreml:
-      compute_units: all
-      model_format: ml_program
-      specialization_strategy: default
-      is_low_precision_gpu_accumulation_allowed: false
-      model_cache_directory: null
-  triton_url: localhost:8000
-  triton_protocol: http
-  is_frame_storage_on_device: false
-  is_tracking_state_on_device: false
-  stream_conditioning_frame_limit: 8
-  stream_lost_track_frame_count: 300
   parameters:
     detection_threshold: null
     new_track_threshold: null
@@ -46,3 +20,34 @@ concept_tracker:
     occlusion_suppression_iou_threshold: null
     max_object_count: null
     fill_hole_area: null
+  tracker_score_threshold: 0.0
+  is_frame_storage_on_device: false
+  is_tracking_state_on_device: false
+  stream_conditioning_frame_limit: 8
+  stream_lost_track_frame_count: 300
+  execution:
+    device: auto
+    precision: float32
+    runtime: pytorch
+    onnx_runtime:
+      accelerator: auto
+      tensorrt:
+        is_fp16_enabled: false
+        is_bf16_enabled: false
+        engine_cache_directory: null
+        timing_cache_directory: null
+        max_workspace_bytes: null
+        builder_optimization_level: 3
+      cuda:
+        memory_limit_bytes: null
+        arena_extend_strategy: next_power_of_two
+        convolution_algorithm_search: exhaustive
+        is_tf32_enabled: true
+      coreml:
+        compute_units: all
+        model_format: ml_program
+        specialization_strategy: default
+        is_low_precision_gpu_accumulation_allowed: false
+        model_cache_directory: null
+    triton_url: localhost:8000
+    triton_protocol: http

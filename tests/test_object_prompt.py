@@ -21,7 +21,6 @@ from open_vocabulary_segmentation.backends.mask_decoder import (
     DecodedMasks,
     PointLabel,
     PromptArrays,
-    PromptSignature,
 )
 from open_vocabulary_segmentation.promptable import ModelFrame
 
@@ -91,7 +90,7 @@ def test_mask_logits_compatibility_and_validation() -> None:
     logits: MaskLogits = MaskLogits(
         logits=np.zeros((4, 4), dtype=np.float64).astype(np.float32),
         backend=PromptableBackend.SAM2,
-        weights_path="w",
+        weights_name="w",
         image_size=IMAGE_SIZE,
     )
     assert logits.logits.dtype == np.float32
@@ -100,13 +99,13 @@ def test_mask_logits_compatibility_and_validation() -> None:
     assert not logits.is_compatible_with(PromptableBackend.SAM2, "w", ImageSize(width=1, height=1))
     with pytest.raises(ValueError, match="shape"):
         MaskLogits(
-            logits=np.zeros(4, dtype=np.float32), backend=PromptableBackend.SAM, weights_path="w", image_size=IMAGE_SIZE
+            logits=np.zeros(4, dtype=np.float32), backend=PromptableBackend.SAM, weights_name="w", image_size=IMAGE_SIZE
         )
     with pytest.raises(ValueError, match="finite"):
         MaskLogits(
             logits=np.full((2, 2), np.inf, dtype=np.float32),
             backend=PromptableBackend.SAM,
-            weights_path="w",
+            weights_name="w",
             image_size=IMAGE_SIZE,
         )
 
@@ -125,14 +124,14 @@ def test_padded_frame_maps_prompts_and_masks() -> None:
         ModelFrame(image_size=IMAGE_SIZE, resized_size=ImageSize(width=20, height=8), input_size=16)
 
 
-def test_prompt_signatures_group_prompts() -> None:
-    point: PromptSignature = PromptSignature.of(ObjectPrompt.from_coordinates(positive_points=[(1, 1)]))
-    assert point.is_ambiguous and point.is_batchable
-    masked: PromptSignature = PromptSignature.of(
-        ObjectPrompt(mask=BinaryImage(value=np.zeros((20, 40), dtype=np.bool_)))
-    )
-    assert not masked.is_batchable
-    assert point != PromptSignature.of(ObjectPrompt.from_coordinates(positive_points=[(1, 1), (2, 2)]))
+def test_prompt_shape_decides_ambiguity_and_grouping() -> None:
+    point: ObjectPrompt = ObjectPrompt.from_coordinates(positive_points=[(1, 1)])
+    assert point.is_ambiguous and point.elements == frozenset({PromptElement.POINT})
+    two_points: ObjectPrompt = ObjectPrompt.from_coordinates(positive_points=[(1, 1), (2, 2)])
+    assert not two_points.is_ambiguous
+    assert (point.point_count, two_points.point_count) == (1, 2)
+    masked: ObjectPrompt = ObjectPrompt(mask=BinaryImage(value=np.zeros((20, 40), dtype=np.bool_)))
+    assert masked.elements == frozenset({PromptElement.MASK})
 
 
 POSITIVE: int = PointLabel.POSITIVE
@@ -153,7 +152,6 @@ def test_prompt_arrays_lay_out_points_box_corners_and_padding(is_box_padded: boo
         ObjectPrompt.from_coordinates(positive_points=[(5, 5)], negative_points=[(6, 6)], box_xyxy=(0, 0, 20, 10)),
     ]
     arrays: PromptArrays = PromptArrays.build(prompts, frame, 4, IMAGE_EMBEDDING, is_box_padded)
-    assert arrays.prompt_count == 2
     assert arrays.labels[0, 0].tolist() == [POSITIVE, NEGATIVE, *box_labels]
     assert arrays.points[0, 1, 2:4].flatten().tolist() == pytest.approx([0, 0, 8, 4])
     assert arrays.points.dtype == np.float32 and arrays.labels.dtype == np.int64
@@ -178,7 +176,7 @@ def test_prompt_arrays_lay_out_points_box_corners_and_padding(is_box_padded: boo
         [ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], frame, 4, IMAGE_EMBEDDING, is_box_padded
     )
     assert box_only.labels.tolist() == [[box_labels]]
-    with pytest.raises(ValueError, match="share one signature"):
+    with pytest.raises(ValueError, match="same elements and point count"):
         PromptArrays.build(
             [prompts[0], ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], frame, 4, IMAGE_EMBEDDING, False
         )
@@ -208,13 +206,13 @@ def test_mask_output_chooses_the_head() -> None:
 
 def build_appearance(embedding: list[float]) -> ObjectAppearance:
     return ObjectAppearance(
-        embedding=np.array(embedding, dtype=np.float32), backend=PromptableBackend.SAM2, weights_path="stub"
+        embedding=np.array(embedding, dtype=np.float32), backend=PromptableBackend.SAM2, weights_name="stub"
     )
 
 
 def test_appearances_are_validated_and_kept_by_refinements() -> None:
     with pytest.raises(ValueError, match="shape"):
-        ObjectAppearance(embedding=np.zeros((2, 2), dtype=np.float32), backend=PromptableBackend.SAM, weights_path="a")
+        ObjectAppearance(embedding=np.zeros((2, 2), dtype=np.float32), backend=PromptableBackend.SAM, weights_name="a")
     with pytest.raises(ValueError, match="finite"):
         build_appearance([np.nan, 1.0])
     appearance: ObjectAppearance = build_appearance([1.0, 0.0])
@@ -227,8 +225,6 @@ def test_appearances_are_validated_and_kept_by_refinements() -> None:
     refined: ObjectPrompt = prompt.with_points(negative_points=Points2D(value=np.array([[2.0, 2.0]])))
     assert refined.appearance is appearance
     assert refined.with_mask(None).appearance is appearance
-    assert PromptSignature.of(prompt).is_appearance_given
-    assert not PromptSignature.of(ObjectPrompt.from_coordinates(positive_points=[(1, 1)])).is_appearance_given
     with pytest.raises(ValueError, match="positive points, a box or a mask"):
         ObjectPrompt(appearance=appearance)
 

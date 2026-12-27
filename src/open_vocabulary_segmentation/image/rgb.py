@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from image_container import HighBitDepth, ImageInput, PILImageContainer
 from PIL import Image
 
@@ -26,3 +28,31 @@ class RgbImage:
             RGB PIL image; ``image`` itself if it already is one without a transparent color.
         """
         return PILImageContainer.from_input(image, high_bit_depth=HighBitDepth.STRETCH).value
+
+    @classmethod
+    def from_video(cls, frames: Sequence[ImageInput]) -> list[Image.Image]:
+        """
+        Convert the frames of a whole video to RGB.
+
+        Parameters
+        ----------
+        frames : Sequence[ImageInput]
+            Frames in order.
+
+        Raises
+        ------
+        ValueError
+            If there is no frame or the frames differ in size.
+
+        Returns
+        -------
+        list[Image.Image]
+            RGB frames of one size, in order.
+        """
+        if not frames:
+            raise ValueError("a video needs at least one frame.")
+        rgb_frames: list[Image.Image] = [cls.from_input(frame) for frame in frames]
+        sizes: set[tuple[int, int]] = {frame.size for frame in rgb_frames}
+        if len(sizes) != 1:
+            raise ValueError(f"every frame must have the same size. got {sorted(sizes)}")
+        return rgb_frames

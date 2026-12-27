@@ -1,14 +1,17 @@
 from collections.abc import Iterator, Mapping, Sequence
 from types import SimpleNamespace
-from typing import ClassVar, cast
+from typing import cast
 
 import numpy as np
 import pytest
 import torch
 from array_type import BoolArray
 from image_container import BinaryImage
+from inference_engine import Device, Precision, TorchRuntime
+from license_kit import License
+from model_downloader import WeightsSettings
 from PIL import Image
-from transformers import Sam2VideoConfig
+from transformers import Sam2VideoConfig, Sam2VideoInferenceSession, Sam2VideoProcessor
 
 from open_vocabulary_segmentation import (
     ConceptFrame,
@@ -16,7 +19,6 @@ from open_vocabulary_segmentation import (
     ConceptTrackerSettings,
     ConceptTrackingParameters,
     ConceptTrackingSession,
-    Device,
     ImageSize,
     MaskLogits,
     ObjectAppearance,
@@ -81,8 +83,6 @@ class StubTrackingSession(TrackingSession):
 
 
 class StubObjectTracker(ObjectTracker):
-    BACKENDS: ClassVar[frozenset[TrackerBackend]] = frozenset({TrackerBackend.SAM2})
-
     def _start_offline(self, frames: Sequence[Image.Image]) -> TrackingSession:
         return StubTrackingSession(ImageSize.from_image(frames[0]), len(frames))
 
@@ -91,7 +91,9 @@ class StubObjectTracker(ObjectTracker):
 
 
 def build_tracker() -> StubObjectTracker:
-    return StubObjectTracker(ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights_path="stub", device=Device.CPU))
+    return StubObjectTracker(
+        ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights=WeightsSettings(name="stub")), License.MIT
+    )
 
 
 def frames(count: int) -> list[Image.Image]:
@@ -162,13 +164,13 @@ def test_offline_session_rejects_invalid_requests() -> None:
     logits: MaskLogits = MaskLogits(
         logits=np.zeros((4, 4), dtype=np.float32),
         backend=PromptableBackend.SAM2,
-        weights_path="w",
+        weights_name="w",
         image_size=FRAME_SIZE,
     )
     with pytest.raises(ValueError, match="take binary masks"):
         session.prompt_object(0, 0, ObjectPrompt(mask=logits))
     appearance: ObjectAppearance = ObjectAppearance(
-        embedding=np.ones(2, dtype=np.float32), backend=PromptableBackend.SAM2, weights_path="w"
+        embedding=np.ones(2, dtype=np.float32), backend=PromptableBackend.SAM2, weights_name="w"
     )
     with pytest.raises(ValueError, match="take no appearance"):
         session.prompt_object(0, 0, ObjectPrompt.from_coordinates(positive_points=[(1, 1)], appearance=appearance))
@@ -197,11 +199,6 @@ def test_streaming_session_tracks_frame_by_frame() -> None:
         session.prompt_object(0, 1, ObjectPrompt.from_coordinates(positive_points=[(1, 1)]))
     with pytest.raises(ValueError, match="streaming session"):
         list(session.propagate())
-
-
-def test_tracker_settings_must_match_the_backend() -> None:
-    with pytest.raises(ValueError, match=r"needs settings of \['sam2'\]"):
-        StubObjectTracker(ObjectTrackerSettings(backend=TrackerBackend.SAM3, weights_path="stub"))
 
 
 def build_concept_frame(frame_index: int, prompt: Prompt, track_ids: Sequence[int]) -> ConceptFrame:
@@ -276,7 +273,9 @@ def test_concept_frame_keeps_tracks_aligned() -> None:
 
 
 def test_concept_sessions_validate_and_remove_tracks() -> None:
-    tracker: StubConceptTracker = StubConceptTracker(ConceptTrackerSettings(weights_path="stub"))
+    tracker: StubConceptTracker = StubConceptTracker(
+        ConceptTrackerSettings(weights=WeightsSettings(name="stub")), License.MIT
+    )
     prompt: Prompt = Prompt.from_class_names(("car", "dog"))
     session: StubConceptSession = StubConceptSession(prompt, FRAME_SIZE, 3)
     assert [frame.frame_index for frame in session.propagate(PropagationDirection.BIDIRECTIONAL, 1)] == [1, 2, 0]
@@ -310,14 +309,17 @@ def test_concept_tracking_parameters_validate() -> None:
         ConceptTrackingParameters(hotstart_delay=4, hotstart_unmatched_frame_count=5)
     assert ConceptTrackingParameters(hotstart_delay=4, hotstart_duplicate_frame_count=4).hotstart_delay == 4
     with pytest.raises(ValueError, match="tracker_score_threshold"):
-        ConceptTrackerSettings(weights_path="stub", tracker_score_threshold=2.0)
+        ConceptTrackerSettings(weights=WeightsSettings(name="stub"), tracker_score_threshold=2.0)
     with pytest.raises(ValueError, match="stream_lost_track_frame_count"):
-        ConceptTrackerSettings(weights_path="stub", stream_lost_track_frame_count=0)
+        ConceptTrackerSettings(weights=WeightsSettings(name="stub"), stream_lost_track_frame_count=0)
 
 
 def test_object_tracking_parameters_validate_and_override_the_model_configuration() -> None:
     assert (
-        ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights_path="stub").parameters.is_multimask_enabled is None
+        ObjectTrackerSettings(
+            backend=TrackerBackend.SAM2, weights=WeightsSettings(name="stub")
+        ).parameters.is_multimask_enabled
+        is None
     )
     with pytest.raises(ValueError, match="must not be negative"):
         ObjectTrackingParameters(multimask_maximum_point_count=-1)
@@ -325,10 +327,20 @@ def test_object_tracking_parameters_validate_and_override_the_model_configuratio
         ObjectTrackingParameters(multimask_minimum_point_count=2, multimask_maximum_point_count=1)
     with pytest.raises(ValueError, match="at least 2"):
         ObjectTrackingParameters(attended_conditioning_frame_count=1)
-    tracker: MemoryObjectTracker = object.__new__(MemoryObjectTracker)
     config: Sam2VideoConfig = Sam2VideoConfig()
-    tracker._model = cast(MemoryTrackerModel, SimpleNamespace(config=config))  # pyright: ignore[reportPrivateUsage]
-    tracker._apply(  # pyright: ignore[reportPrivateUsage]
+
+    def apply(parameters: ObjectTrackingParameters) -> None:
+        MemoryObjectTracker(
+            settings=ObjectTrackerSettings(
+                backend=TrackerBackend.SAM2, weights=WeightsSettings(name="stub"), parameters=parameters
+            ),
+            license=License.APACHE_2_0,
+            model=cast(MemoryTrackerModel, SimpleNamespace(config=config)),
+            processor=object.__new__(Sam2VideoProcessor),
+            runtime=TorchRuntime(Device.CPU, Precision.FLOAT32),
+        )
+
+    apply(
         ObjectTrackingParameters(
             is_multimask_enabled=False,
             is_multimask_used_on_tracking=False,
@@ -338,10 +350,10 @@ def test_object_tracking_parameters_validate_and_override_the_model_configuratio
     )
     assert not config.multimask_output_in_sam and not config.multimask_output_for_tracking
     assert (config.multimask_min_pt_num, config.multimask_max_pt_num, config.max_cond_frame_num) == (0, 3, 2)
-    tracker._apply(ObjectTrackingParameters(attended_conditioning_frame_count=0))  # pyright: ignore[reportPrivateUsage]
+    apply(ObjectTrackingParameters(attended_conditioning_frame_count=0))
     assert config.max_cond_frame_num == MemoryObjectTracker.ALL_CONDITIONING_FRAMES
     with pytest.raises(ValueError, match="range"):
-        tracker._apply(ObjectTrackingParameters(multimask_minimum_point_count=4))  # pyright: ignore[reportPrivateUsage]
+        apply(ObjectTrackingParameters(multimask_minimum_point_count=4))
 
 
 def test_propagation_direction_passes() -> None:
@@ -361,7 +373,12 @@ def test_history_pruner_bounds_a_stream() -> None:
     }
     tracked_frames: dict[int, dict[int, object]] = {0: {index: index for index in range(10)}}
     point_inputs: dict[int, dict[int, object]] = {0: {3: "points", 9: "points"}}
-    pruner.prune(9, processed_frames, outputs, tracked_frames, (point_inputs,))
+    session: Sam2VideoInferenceSession = Sam2VideoInferenceSession()
+    session.processed_frames = processed_frames
+    session.output_dict_per_obj = outputs
+    session.frames_tracked_per_obj = tracked_frames
+    session.point_inputs_per_obj = point_inputs
+    pruner.prune(session, 9)
     assert sorted(outputs[0][HistoryPruner.CONDITIONING_OUTPUTS_KEY]) == [0, 8, 9]
     assert sorted(outputs[0][HistoryPruner.NON_CONDITIONING_OUTPUTS_KEY]) == [7, 8, 9]
     assert sorted(tracked_frames[0]) == [7, 8, 9]
@@ -370,4 +387,6 @@ def test_history_pruner_bounds_a_stream() -> None:
     with pytest.raises(ValueError, match="conditioning_frame_limit"):
         HistoryPruner(history_length=2, conditioning_frame_limit=1)
     with pytest.raises(ValueError, match="stream_conditioning_frame_limit"):
-        ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights_path="stub", stream_conditioning_frame_limit=1)
+        ObjectTrackerSettings(
+            backend=TrackerBackend.SAM2, weights=WeightsSettings(name="stub"), stream_conditioning_frame_limit=1
+        )

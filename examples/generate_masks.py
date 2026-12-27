@@ -3,7 +3,7 @@ Segment everything in an image (automatic mask generation) and save the regions 
 
 Usage
 -----
-python examples/generate_masks.py IMAGE OUTPUT --backend sam2 --weights facebook/sam2.1-hiera-tiny \
+python examples/generate_masks.py IMAGE OUTPUT --backend sam2 --weights sam2.1-hiera-tiny \
     --points-per-side 32 --crop-layers 1 --minimum-region-area 100
 """
 
@@ -11,6 +11,7 @@ import argparse
 from pathlib import Path
 
 from image_container import ChannelOrder, HighBitDepth, ImageContainer, PILImageContainer
+from model_downloader import WeightsSettings
 from PIL import Image
 
 from open_vocabulary_segmentation import (
@@ -18,12 +19,14 @@ from open_vocabulary_segmentation import (
     Device,
     MaskGenerationOptions,
     MaskGenerationResult,
+    MaskGeneratorLoader,
     MaskGeneratorSettings,
     MaskOverlayRenderer,
     Precision,
     PromptableBackend,
     PromptableSegmenterSettings,
     PromptElement,
+    RuntimeSettings,
 )
 
 
@@ -49,22 +52,23 @@ def main() -> None:
     parser.add_argument("--precision", type=Precision, choices=list(Precision), default=Precision.FLOAT32)
     arguments: argparse.Namespace = parser.parse_args()
 
-    generator: AutomaticMaskGenerator = MaskGeneratorSettings(
-        segmenter=PromptableSegmenterSettings(
-            backend=arguments.backend,
-            weights_path=arguments.weights,
-            device=arguments.device,
-            precision=arguments.precision,
-        ),
-        options=MaskGenerationOptions(
-            points_per_side=arguments.points_per_side,
-            points_per_batch=arguments.points_per_batch,
-            predicted_iou_threshold=arguments.predicted_iou_threshold,
-            stability_score_threshold=arguments.stability_score_threshold,
-            crop_layer_count=arguments.crop_layers,
-            minimum_region_area=arguments.minimum_region_area,
-        ),
-    ).build()
+    generator: AutomaticMaskGenerator = MaskGeneratorLoader.load(
+        MaskGeneratorSettings(
+            segmenter=PromptableSegmenterSettings(
+                backend=arguments.backend,
+                weights=WeightsSettings(name=arguments.weights),
+                execution=RuntimeSettings(device=arguments.device, precision=arguments.precision),
+            ),
+            options=MaskGenerationOptions(
+                points_per_side=arguments.points_per_side,
+                points_per_batch=arguments.points_per_batch,
+                predicted_iou_threshold=arguments.predicted_iou_threshold,
+                stability_score_threshold=arguments.stability_score_threshold,
+                crop_layer_count=arguments.crop_layers,
+                minimum_region_area=arguments.minimum_region_area,
+            ),
+        )
+    )
     image: Image.Image = PILImageContainer.from_path(str(arguments.image), high_bit_depth=HighBitDepth.STRETCH).value
     result: MaskGenerationResult = generator.generate(image).sort_by_area()
     print(f"{arguments.image.name}: {len(result)} regions")

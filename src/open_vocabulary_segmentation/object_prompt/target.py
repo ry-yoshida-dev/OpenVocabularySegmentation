@@ -7,7 +7,7 @@ from geometry import Box2D, Box2DFormat, Points2D
 from image_container import BinaryImage
 from image_size import ImageSize
 
-from ..options import PromptElement
+from ..backends import PromptElement
 from .appearance import ObjectAppearance
 from .mask import MaskPrompt
 from .mask_logits import MaskLogits

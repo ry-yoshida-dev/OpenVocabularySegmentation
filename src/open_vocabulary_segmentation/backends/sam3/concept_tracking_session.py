@@ -13,7 +13,7 @@ from transformers.models.sam3_video.modeling_sam3_video import (
     Sam3VideoSegmentationOutput,
 )
 
-from ...result import SegmentationResult
+from ...results import SegmentationResult
 from ...video.concept_tracking import ConceptFrame, ConceptTrackerSettings, ConceptTrackingSession
 from ..memory_tracker.history_pruner import HistoryPruner
 from .fusion_state_pruner import FusionStatePruner
@@ -26,9 +26,9 @@ class Sam3ConceptTrackingSession(ConceptTrackingSession):
 
     Every query of the prompt is a SAM 3 video prompt whose features come from ``PromptEncoder``, so visual queries
     are tracked like phrases; each track reports the query that detected it. ``transformers`` names a prompt by its
-    text, so every query is registered under its own key (``QUERY_KEY_FORMAT``) with its features already encoded. Instances
-    below ``confidence_threshold`` (detection score of the track) or ``tracker_score_threshold`` (presence on the
-    frame) are hidden but keep being tracked. A backward pass starts on its start frame like a forward pass, although
+    text, so every query is registered under its own key (``QUERY_KEY_FORMAT``) with its features already encoded.
+    Instances below ``confidence_threshold`` (detection score of the track) or ``tracker_score_threshold`` (presence on
+    the frame) are hidden but keep being tracked. A backward pass starts on its start frame like a forward pass, although
     ``transformers`` starts it one frame earlier; after a forward pass it skips the start frame already tracked. A
     reset restores the track numbering of a new session, so a repeated propagation yields the same track ids. A
     removed track is also hidden on the frames the hot start still holds back.
@@ -97,7 +97,6 @@ class Sam3ConceptTrackingSession(ConceptTrackingSession):
             history_length=self._history_length_of(model),
             conditioning_frame_limit=settings.stream_conditioning_frame_limit,
         )
-        self._fusion_state_pruner: FusionStatePruner = FusionStatePruner()
         self._add_query_prompts()
 
     @property
@@ -138,18 +137,8 @@ class Sam3ConceptTrackingSession(ConceptTrackingSession):
             )
         concept_frame: ConceptFrame = self._concept_frame_of(output)
         self._drop_lost_tracks(frame_index)
-        output_dicts: dict[int, dict[str, dict[int, object]]] = self._inference_session.output_dict_per_obj
-        tracked_frames_per_object: dict[int, dict[int, object]] = self._inference_session.frames_tracked_per_obj
-        point_inputs: dict[int, dict[int, object]] = self._inference_session.point_inputs_per_obj
-        mask_inputs: dict[int, dict[int, object]] = self._inference_session.mask_inputs_per_obj
-        self._history_pruner.prune(
-            frame_index,
-            self._inference_session.processed_frames,
-            output_dicts,
-            tracked_frames_per_object,
-            (point_inputs, mask_inputs),
-        )
-        self._fusion_state_pruner.prune(self._inference_session, frame_index)
+        self._history_pruner.prune(self._inference_session, frame_index)
+        FusionStatePruner.prune(self._inference_session, frame_index)
         return concept_frame
 
     def _reset(self) -> None:
@@ -163,16 +152,16 @@ class Sam3ConceptTrackingSession(ConceptTrackingSession):
         self._inference_session.remove_object(track_id, strict=True)
         self._last_seen_frame_by_track.pop(track_id, None)
         if self._is_streaming:
-            self._fusion_state_pruner.forget_track(self._inference_session, track_id)
+            FusionStatePruner.forget_track(self._inference_session, track_id)
         else:
             self._inference_session.hotstart_removed_obj_ids.add(track_id)
 
     def _add_query_prompts(self) -> None:
         for key, query_id in self._query_ids_by_key.items():
             prompt_id: int = self._inference_session.add_prompt(key)
-            self._inference_session.prompt_embeddings[prompt_id] = self._prompt_encoding.text_embeddings(query_id, 1)
+            self._inference_session.prompt_embeddings[prompt_id] = self._prompt_encoding.text_embeddings(query_id)
             self._inference_session.prompt_attention_masks[prompt_id] = self._prompt_encoding.query_attention_mask(
-                query_id, 1
+                query_id
             )
 
     def _drop_lost_tracks(self, frame_index: int) -> None:
@@ -251,11 +240,6 @@ class Sam3ConceptTrackingSession(ConceptTrackingSession):
         if not isinstance(memory_frame_count, int) or not isinstance(pointer_frame_count, int):
             raise TypeError(f"unexpected tracker configuration: {type(tracker_config)}")
         return max(memory_frame_count, pointer_frame_count)
-
-    def _require_image_size(self) -> ImageSize:
-        if self._image_size is None:
-            raise ValueError("the session has no frame yet.")
-        return self._image_size
 
     @staticmethod
     def _tensor_of(processed: Mapping[str, object], key: str) -> torch.Tensor:

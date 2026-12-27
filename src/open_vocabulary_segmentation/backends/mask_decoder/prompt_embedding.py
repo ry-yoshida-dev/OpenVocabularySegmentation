@@ -19,7 +19,7 @@ class PromptEmbedding(torch.nn.Module):
 
     The ``transformers`` prompt encoders take points, boxes and masks as optional inputs; this module reads their
     weights for one token sequence of points, box corners and padding (``PointLabel``) and a mask with a presence flag,
-    so one graph serves every prompt signature with the same embeddings as the encoder itself.
+    so one part serves every prompt signature with the same embeddings as the encoder itself.
     """
 
     LABEL_COUNT: ClassVar[int] = 4

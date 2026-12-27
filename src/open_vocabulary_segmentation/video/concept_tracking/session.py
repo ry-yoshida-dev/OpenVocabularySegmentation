@@ -1,16 +1,17 @@
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Iterator
 
 from image_size import ImageSize
 from open_vocabulary_detector import Prompt
 from PIL import Image
 
-from ...image import ImageInput, RgbImage
-from ...options import PropagationDirection
+from ...image import ImageInput
+from ..propagation_direction import PropagationDirection
+from ..session import VideoSession
 from .frame import ConceptFrame
 
 
-class ConceptTrackingSession(ABC):
+class ConceptTrackingSession(VideoSession):
     """
     Tracking state of the concepts of one prompt in one video.
 
@@ -35,9 +36,7 @@ class ConceptTrackingSession(ABC):
             Whether frames arrive through ``track_next``.
         """
         self._prompt: Prompt = prompt
-        self._image_size: ImageSize | None = image_size
-        self._frame_count: int = frame_count
-        self._is_streaming: bool = is_streaming
+        super().__init__(image_size=image_size, frame_count=frame_count, is_streaming=is_streaming)
         self._is_propagated: bool = False
 
     @property
@@ -51,42 +50,6 @@ class ConceptTrackingSession(ABC):
             Prompt of the session.
         """
         return self._prompt
-
-    @property
-    def is_streaming(self) -> bool:
-        """
-        Whether frames arrive through ``track_next``.
-
-        Returns
-        -------
-        bool
-            True for a streaming session.
-        """
-        return self._is_streaming
-
-    @property
-    def frame_count(self) -> int:
-        """
-        Number of frames of the video, or frames received so far by a stream.
-
-        Returns
-        -------
-        int
-            Frame count.
-        """
-        return self._frame_count
-
-    @property
-    def image_size(self) -> ImageSize | None:
-        """
-        Size of the frames.
-
-        Returns
-        -------
-        ImageSize | None
-            Frame size; ``None`` for a stream before its first frame.
-        """
-        return self._image_size
 
     def propagate(
         self,
@@ -117,12 +80,7 @@ class ConceptTrackingSession(ABC):
             Instances with their tracks on each frame, in processing order; a frame reached by both passes of a
             bidirectional propagation is yielded once.
         """
-        if self._is_streaming:
-            raise ValueError("a streaming session tracks frames through track_next.")
-        if not 0 <= start_frame_index < self._frame_count:
-            raise ValueError(f"start_frame_index must be in [0, {self._frame_count}). got {start_frame_index}")
-        if max_frame_count is not None and max_frame_count < 0:
-            raise ValueError(f"max_frame_count must not be negative. got {max_frame_count}")
+        self._check_propagation(start_frame_index, max_frame_count)
         if self._is_propagated:
             self._reset()
         self._is_propagated = True
@@ -156,14 +114,8 @@ class ConceptTrackingSession(ABC):
         """
         if not self._is_streaming:
             raise ValueError("an offline session knows its frames; use propagate.")
-        rgb_frame: Image.Image = RgbImage.from_input(frame)
-        frame_size: ImageSize = ImageSize.from_image(rgb_frame)
-        if self._image_size is not None and frame_size != self._image_size:
-            raise ValueError(
-                f"stream frames must be {self._image_size.width}x{self._image_size.height}. "
-                + f"got {frame_size.width}x{frame_size.height}"
-            )
-        self._image_size = frame_size
+        rgb_frame: Image.Image = self._rgb_frame_of(frame)
+        self._image_size = ImageSize.from_image(rgb_frame)
         tracked: ConceptFrame = self._track_next(rgb_frame, self._frame_count)
         self._frame_count += 1
         return tracked

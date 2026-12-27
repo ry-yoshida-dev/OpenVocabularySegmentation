@@ -1,15 +1,16 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from typing import ClassVar
+from dataclasses import dataclass
 
+from license_kit import LicenseExpression
 from PIL import Image
 
 from ...image import ImageInput, RgbImage
-from ...options import TrackerBackend
 from .session import TrackingSession
 from .settings import ObjectTrackerSettings
 
 
+@dataclass(eq=False)
 class ObjectTracker(ABC):
     """
     Common base of video object trackers: segments the objects prompted on some frames in every frame of a video.
@@ -22,28 +23,12 @@ class ObjectTracker(ABC):
     ----------
     settings : ObjectTrackerSettings
         Backend, weights, device and precision.
+    license : LicenseExpression
+        License of the weights with the terms of their training datasets.
     """
 
-    BACKENDS: ClassVar[frozenset[TrackerBackend]]
-
-    def __init__(self, settings: ObjectTrackerSettings) -> None:
-        """
-        Parameters
-        ----------
-        settings : ObjectTrackerSettings
-            Backend, weights, device and precision.
-
-        Raises
-        ------
-        ValueError
-            If the settings are for another backend.
-        """
-        if settings.backend not in self.BACKENDS:
-            raise ValueError(
-                f"{type(self).__name__} needs settings of {sorted(backend.value for backend in self.BACKENDS)}. "
-                + f"got {settings.backend}"
-            )
-        self.settings: ObjectTrackerSettings = settings
+    settings: ObjectTrackerSettings
+    license: LicenseExpression
 
     def start_session(self, frames: Sequence[ImageInput]) -> TrackingSession:
         """
@@ -64,13 +49,7 @@ class ObjectTracker(ABC):
         TrackingSession
             Session over the video, without objects yet.
         """
-        if not frames:
-            raise ValueError("a video needs at least one frame.")
-        rgb_frames: list[Image.Image] = [RgbImage.from_input(frame) for frame in frames]
-        sizes: set[tuple[int, int]] = {frame.size for frame in rgb_frames}
-        if len(sizes) != 1:
-            raise ValueError(f"every frame must have the same size. got {sorted(sizes)}")
-        return self._start_offline(rgb_frames)
+        return self._start_offline(RgbImage.from_video(frames))
 
     def start_stream(self) -> TrackingSession:
         """

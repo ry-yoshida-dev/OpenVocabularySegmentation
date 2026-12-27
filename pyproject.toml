@@ -21,10 +21,15 @@ dependencies = [
     "pillow",
     "torch",
     "torchvision",
-    "transformers>=5.0",
+    "transformers>=5.9,<6",
     "geometry>=0.3.0",
     "open-vocabulary-detector>=0.1.0",
-    "inference-engine>=0.2.0",
+    "file-downloader>=0.2.0",
+    "hugging-face-account>=0.2.1",
+    "inference-engine>=0.4.0",
+    "license-kit>=0.4.0",
+    "model-downloader>=0.4.0",
+    "model-loader[transformers]>=0.1.0",
     "image-container>=0.4.0",
     "image-size>=0.1.0",
     "opencv-contrib-python",
@@ -38,8 +43,8 @@ Homepage = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation"
 "Bug Tracker" = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation/issues"
 
 [project.optional-dependencies]
-onnx = ["inference-engine[onnx]>=0.2.0"]
-triton = ["inference-engine[triton]>=0.2.0"]
+onnx = ["inference-engine[onnx]>=0.4.0"]
+triton = ["inference-engine[triton]>=0.4.0"]
 dev = [
     "open-vocabulary-segmentation[onnx,triton]",
     "pytest>=8.0",
@@ -99,7 +104,7 @@ target-version = "py312"
 
 [tool.uv]
 exclude-newer = "7 days"
-exclude-newer-package = {array-type = false, array-utility = false, cartesian-axis-3d = false, color = false, dataclass-initializer = false, geometry = false, handedness-rotation = false, image-container = false, image-size = false, image-drawing = false, inference-engine = false, open-vocabulary-detector = false, rotation = false, units = false}
+exclude-newer-package = {array-type = false, array-utility = false, cartesian-axis-3d = false, color = false, dataclass-initializer = false, dictconfig-handler = false, file-downloader = false, geometry = false, handedness-rotation = false, hugging-face-account = false, image-container = false, image-size = false, image-drawing = false, inference-engine = false, license-kit = false, model-downloader = false, model-loader = false, open-vocabulary-detector = false, rotation = false, units = false}
 
 [[tool.uv.index]]
 name = "ry-yoshida-dev"
@@ -108,9 +113,14 @@ url = "https://ry-yoshida-dev.github.io/python-index/simple/"
 [tool.uv.sources]
 array-type = {index = "ry-yoshida-dev"}
 color = {index = "ry-yoshida-dev"}
+file-downloader = {index = "ry-yoshida-dev"}
 geometry = {index = "ry-yoshida-dev"}
+hugging-face-account = {index = "ry-yoshida-dev"}
 image-container = {index = "ry-yoshida-dev"}
 image-drawing = {index = "ry-yoshida-dev"}
 image-size = {index = "ry-yoshida-dev"}
 inference-engine = {index = "ry-yoshida-dev"}
+license-kit = {index = "ry-yoshida-dev"}
+model-downloader = {index = "ry-yoshida-dev"}
+model-loader = {index = "ry-yoshida-dev"}
 open-vocabulary-detector = {index = "ry-yoshida-dev"}

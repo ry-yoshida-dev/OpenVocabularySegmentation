@@ -6,6 +6,7 @@ from typing import cast, get_args, get_type_hints
 
 import pytest
 import yaml
+from model_downloader import WeightsSettings
 
 import open_vocabulary_segmentation
 from open_vocabulary_segmentation import (
@@ -20,10 +21,12 @@ from open_vocabulary_segmentation import (
     OnnxRuntimeOptions,
     Precision,
     PromptableBackend,
+    PromptableSegmenterLoader,
     PromptableSegmenterSettings,
     RuntimeKind,
-    SegmentationThresholds,
+    RuntimeSettings,
     SegmenterBackend,
+    SegmenterLoader,
     SegmenterSettings,
     TrackerBackend,
     TritonProtocol,
@@ -103,13 +106,13 @@ def test_segmenter_preset_matches_settings_schema(path: Path) -> None:
     assert backend.value == path.parent.name
     assert ("box_detector" in section) is backend.is_box_prompted
     assert_matches_schema(section, SegmenterSettings)
-    assert section["precision"] in {precision.value for precision in Precision}
-    assert section["onnx_runtime"] == DEFAULT_ONNX_RUNTIME
+    assert to_section(section["execution"])["precision"] in {precision.value for precision in Precision}
+    assert to_section(section["execution"])["onnx_runtime"] == DEFAULT_ONNX_RUNTIME
     if backend.is_box_prompted:
         box_detector: dict[str, object] = to_section(section["box_detector"])
         assert set(box_detector) == {field.name for field in dataclasses.fields(DetectorSettings)}
         assert box_detector["backend"] in {detector.value for detector in DetectorBackend}
-        assert box_detector["onnx_runtime"] == DEFAULT_ONNX_RUNTIME
+        assert to_section(box_detector["execution"])["onnx_runtime"] == DEFAULT_ONNX_RUNTIME
         assert set(to_section(box_detector["thresholds"])) == {
             field.name for field in dataclasses.fields(DetectionThresholds)
         }
@@ -129,7 +132,7 @@ def test_family_preset_matches_settings_schema(path: Path) -> None:
     )
     if "backend" in backend_section:
         assert backend_section["backend"] == path.parent.name
-    assert backend_section["onnx_runtime"] == DEFAULT_ONNX_RUNTIME
+    assert to_section(backend_section["execution"])["onnx_runtime"] == DEFAULT_ONNX_RUNTIME
 
 
 def test_family_presets_cover_every_backend() -> None:
@@ -165,69 +168,88 @@ def test_backend_capabilities() -> None:
 
 
 def test_box_detector_must_match_the_backend() -> None:
-    thresholds: SegmentationThresholds = SegmentationThresholds(confidence_threshold=0.0, nms_iou_threshold=None)
+    thresholds: DetectionThresholds = DetectionThresholds(confidence_threshold=0.0, nms_iou_threshold=None)
     detector_settings: DetectorSettings = DetectorSettings(
         backend=DetectorBackend.GROUNDING_DINO,
-        weights_path="IDEA-Research/grounding-dino-tiny",
+        weights=WeightsSettings(name="IDEA-Research/grounding-dino-tiny"),
         thresholds=DetectionThresholds(confidence_threshold=0.35, nms_iou_threshold=0.5),
     )
     with pytest.raises(ValueError, match="needs box_detector settings"):
-        SegmenterSettings(backend=SegmenterBackend.SAM, weights_path="facebook/sam-vit-base", thresholds=thresholds)
+        SegmenterLoader.load(
+            SegmenterSettings(
+                backend=SegmenterBackend.SAM,
+                weights=WeightsSettings(name="facebook/sam-vit-base"),
+                thresholds=thresholds,
+            )
+        )
     with pytest.raises(ValueError, match="takes no box_detector settings"):
-        SegmenterSettings(
-            backend=SegmenterBackend.SAM3,
-            weights_path="facebook/sam3",
-            thresholds=thresholds,
-            box_detector=detector_settings,
+        SegmenterLoader.load(
+            SegmenterSettings(
+                backend=SegmenterBackend.SAM3,
+                weights=WeightsSettings(name="facebook/sam3"),
+                thresholds=thresholds,
+                box_detector=detector_settings,
+            )
         )
     settings: SegmenterSettings = SegmenterSettings(
         backend=SegmenterBackend.SAM2,
-        weights_path="facebook/sam2.1-hiera-tiny",
+        weights=WeightsSettings(name="facebook/sam2.1-hiera-tiny"),
         thresholds=thresholds,
         box_detector=detector_settings,
     )
     assert settings.box_detector == detector_settings
-    exported: SegmenterSettings = dataclasses.replace(
-        settings,
-        weights_path="exports/sam2",
-        batch_size=2,
+    execution: RuntimeSettings = RuntimeSettings(
         device=Device.CPU,
+        batch_size=2,
         runtime=RuntimeKind.TRITON,
         onnx_runtime=OnnxRuntimeOptions(accelerator=OnnxAccelerator.CPU),
         triton_url="triton:8001",
         triton_protocol=TritonProtocol.GRPC,
+    )
+    exported: SegmenterSettings = dataclasses.replace(
+        settings,
+        weights=WeightsSettings(name="exports/sam2"),
+        execution=execution,
     )
     assert exported.promptable_settings() == PromptableSegmenterSettings(
         backend=PromptableBackend.SAM2,
-        weights_path="exports/sam2",
-        batch_size=2,
-        device=Device.CPU,
-        runtime=RuntimeKind.TRITON,
-        onnx_runtime=OnnxRuntimeOptions(accelerator=OnnxAccelerator.CPU),
-        triton_url="triton:8001",
-        triton_protocol=TritonProtocol.GRPC,
+        weights=WeightsSettings(name="exports/sam2"),
+        execution=execution,
     )
     with pytest.raises(ValueError, match="not box-prompted"):
         SegmenterSettings(
-            backend=SegmenterBackend.SAM3, weights_path="facebook/sam3", thresholds=thresholds
+            backend=SegmenterBackend.SAM3, weights=WeightsSettings(name="facebook/sam3"), thresholds=thresholds
         ).promptable_settings()
 
 
 def test_invalid_settings_raise() -> None:
-    thresholds: SegmentationThresholds = SegmentationThresholds(confidence_threshold=0.5, nms_iou_threshold=0.5)
     with pytest.raises(ValueError, match="batch_size"):
-        SegmenterSettings(
-            backend=SegmenterBackend.SAM3, weights_path="facebook/sam3", thresholds=thresholds, batch_size=0
-        )
-    with pytest.raises(ValueError, match="weights_path"):
-        SegmenterSettings(backend=SegmenterBackend.SAM3, weights_path=" ", thresholds=thresholds)
+        RuntimeSettings(batch_size=0)
     with pytest.raises(ValueError, match="confidence_threshold"):
-        SegmentationThresholds(confidence_threshold=1.5, nms_iou_threshold=None)
+        DetectionThresholds(confidence_threshold=1.5, nms_iou_threshold=None)
     with pytest.raises(ValueError, match="nms_iou_threshold"):
-        SegmentationThresholds(confidence_threshold=0.5, nms_iou_threshold=-0.1)
-    with pytest.raises(ValueError, match="weights_path"):
-        PromptableSegmenterSettings(backend=PromptableBackend.SAM, weights_path="")
-    with pytest.raises(ValueError, match="weights_path"):
-        ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights_path=" ", device=Device.CPU)
+        DetectionThresholds(confidence_threshold=0.5, nms_iou_threshold=-0.1)
     with pytest.raises(ValueError, match="confidence_threshold"):
-        ConceptTrackerSettings(weights_path="facebook/sam3", confidence_threshold=2.0)
+        ConceptTrackerSettings(weights=WeightsSettings(name="facebook/sam3"), confidence_threshold=2.0)
+
+
+@pytest.mark.parametrize("backend", [SegmenterBackend.FLORENCE2, SegmenterBackend.FLORENCE2_REFERRING])
+def test_florence2_segmenters_run_with_pytorch_only(backend: SegmenterBackend) -> None:
+    settings: SegmenterSettings = SegmenterSettings(
+        backend=backend,
+        weights=WeightsSettings(name="unused"),
+        thresholds=DetectionThresholds(confidence_threshold=0.0, nms_iou_threshold=None),
+        execution=RuntimeSettings(device=Device.CPU, runtime=RuntimeKind.ONNX),
+    )
+    with pytest.raises(ValueError, match=f"{backend} is not exported"):
+        SegmenterLoader.load(settings)
+
+
+def test_florence2_promptable_segmenter_runs_with_pytorch_only() -> None:
+    settings: PromptableSegmenterSettings = PromptableSegmenterSettings(
+        backend=PromptableBackend.FLORENCE2,
+        weights=WeightsSettings(name="unused"),
+        execution=RuntimeSettings(device=Device.CPU, runtime=RuntimeKind.ONNX),
+    )
+    with pytest.raises(ValueError, match="florence2 segmenters are not exported"):
+        PromptableSegmenterLoader.load(settings)

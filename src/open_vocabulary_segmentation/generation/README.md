@@ -14,19 +14,21 @@ crop and across crops (preferring smaller crops), and small holes and islands ca
 | --------- | ----------- |
 | [generator.py](./generator.py) | `AutomaticMaskGenerator`: prompts the point grids of every crop and filters, deduplicates and cleans the masks. |
 | [options.py](./options.py) | `MaskGenerationOptions`: grid, batch, threshold, NMS, crop and cleanup parameters with SAM's names and defaults. |
-| [settings.py](./settings.py) | `MaskGeneratorSettings`: promptable segmenter settings and options; `build()` loads the generator. |
+| [settings.py](./settings.py) | `MaskGeneratorSettings`: promptable segmenter settings and options. |
+| [loader.py](./loader.py) | `MaskGeneratorLoader`: loads the generator of the settings on its promptable segmenter. |
 | [crop_box.py](./crop_box.py) | `CropBox`: crop layout of every layer, point grids and detection of masks cut by a crop. |
-| [crop_candidates.py](./crop_candidates.py) | `CropCandidates`: masks of one crop collected before NMS. |
 | [region_cleaner.py](./region_cleaner.py) | `RegionCleaner`: removes small holes and islands from a mask. |
-| [region_kind.py](./region_kind.py) | `RegionKind`: `HOLE` or `ISLAND`. |
 
 ## Examples
 
 ```python
-generator = MaskGeneratorSettings(
-    segmenter=PromptableSegmenterSettings(backend=PromptableBackend.SAM2, weights_path="facebook/sam2.1-hiera-large"),
+settings = MaskGeneratorSettings(
+    segmenter=PromptableSegmenterSettings(
+        backend=PromptableBackend.SAM2, weights=WeightsSettings(name="sam2.1-hiera-large")
+    ),
     options=MaskGenerationOptions(points_per_side=32, crop_layer_count=1, minimum_region_area=100),
-).build()
+)
+generator = MaskGeneratorLoader.load(settings)
 regions = generator.generate(image).sort_by_area()
 MaskOverlayRenderer().render_generated(source, regions).save("everything.png")
 ```

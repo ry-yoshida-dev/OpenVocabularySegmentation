@@ -3,7 +3,9 @@ from typing import ClassVar
 
 import numpy as np
 import pytest
-from open_vocabulary_detector import DetectionResult, OpenVocabularyDetector
+from license_kit import License, LicenseCombination
+from model_downloader import ModelDownloader, WeightsSettings
+from open_vocabulary_detector import DetectionResult, DetectorLoader, OpenVocabularyDetector
 from PIL import Image
 from stub_promptable import StubPromptableSegmenter, patch_checkpoint
 
@@ -14,12 +16,11 @@ from open_vocabulary_segmentation import (
     Device,
     ImageSize,
     Prompt,
-    PromptableSegmenter,
-    PromptableSegmenterSettings,
     PromptKind,
+    RuntimeSettings,
     SegmentationResult,
-    SegmentationThresholds,
     SegmenterBackend,
+    SegmenterLoader,
     SegmenterSettings,
     TextQuery,
 )
@@ -31,6 +32,7 @@ IMAGE_BOXES: dict[int, list[list[float]]] = {
     80: [],
     60: [[0.0, 0.0, 6.0, 6.0]],
 }
+DETECTOR_LICENSE: License = License.APACHE_2_0
 STUB_RESOLUTION_ERROR: float = 7.0
 IMAGE_CONFIDENCES: dict[int, list[float]] = {40: [0.9, 0.8], 100: [0.9, 0.8], 80: [], 60: [0.7]}
 IMAGE_QUERY_IDS: dict[int, list[int]] = {40: [0, 1], 100: [1, 2], 80: [], 60: [0]}
@@ -52,45 +54,42 @@ class StubBoxDetector(OpenVocabularyDetector):
         ]
 
 
-class StubBoxPromptedSegmenter(BoxPromptedSegmenter):
-    def _build_mask_segmenter(self, settings: PromptableSegmenterSettings) -> PromptableSegmenter:
-        return StubPromptableSegmenter(settings)
-
-    @property
-    def stub_mask_segmenter(self) -> StubPromptableSegmenter:
-        mask_segmenter: PromptableSegmenter = self.mask_segmenter
-        assert isinstance(mask_segmenter, StubPromptableSegmenter)
-        return mask_segmenter
+def load_stub_detector(settings: DetectorSettings, model_downloader: ModelDownloader | None = None) -> StubBoxDetector:
+    return StubBoxDetector(settings, DETECTOR_LICENSE)
 
 
-def build_stub_box_detector(settings: DetectorSettings) -> StubBoxDetector:
-    return StubBoxDetector(settings)
+def stub_mask_segmenter_of(segmenter: BoxPromptedSegmenter) -> StubPromptableSegmenter:
+    assert isinstance(segmenter.mask_segmenter, StubPromptableSegmenter)
+    return segmenter.mask_segmenter
 
 
 @pytest.fixture
-def segmenter(monkeypatch: pytest.MonkeyPatch) -> StubBoxPromptedSegmenter:
-    patch_checkpoint(monkeypatch, "sam2_video")
-    monkeypatch.setattr(DetectorSettings, "build", build_stub_box_detector)
-    return StubBoxPromptedSegmenter(build_settings())
+def segmenter() -> BoxPromptedSegmenter:
+    settings: SegmenterSettings = build_settings()
+    assert settings.box_detector is not None
+    return BoxPromptedSegmenter(
+        settings=settings,
+        box_detector=StubBoxDetector(settings.box_detector, DETECTOR_LICENSE),
+        mask_segmenter=StubPromptableSegmenter(settings.promptable_settings()),
+    )
 
 
 def build_settings() -> SegmenterSettings:
     return SegmenterSettings(
         backend=SegmenterBackend.SAM2,
-        weights_path="stub",
-        thresholds=SegmentationThresholds(confidence_threshold=0.0, nms_iou_threshold=None),
+        weights=WeightsSettings(name="stub"),
+        thresholds=DetectionThresholds(confidence_threshold=0.0, nms_iou_threshold=None),
         box_detector=DetectorSettings(
             backend=DetectorBackend.OWL_VIT,
-            weights_path="stub",
+            weights=WeightsSettings(name="stub"),
             thresholds=DetectionThresholds(confidence_threshold=0.1, nms_iou_threshold=None),
-            device=Device.CPU,
+            execution=RuntimeSettings(device=Device.CPU),
         ),
-        batch_size=3,
-        device=Device.CPU,
+        execution=RuntimeSettings(device=Device.CPU, batch_size=3),
     )
 
 
-def test_boxes_become_masks_with_detector_confidences_and_queries(segmenter: StubBoxPromptedSegmenter) -> None:
+def test_boxes_become_masks_with_detector_confidences_and_queries(segmenter: BoxPromptedSegmenter) -> None:
     prompt: Prompt = Prompt.from_texts({"car": ("car", "suv"), "dog": ("dog",)})
     images: list[Image.Image] = [Image.new("RGB", (width, 50)) for width in (100, 80, 60)]
     results: list[SegmentationResult] = segmenter.segment_images(images, prompt)
@@ -102,30 +101,30 @@ def test_boxes_become_masks_with_detector_confidences_and_queries(segmenter: Stu
     assert results[2].class_names == ("car", "dog")
 
 
-def test_images_without_boxes_skip_the_model_and_boxes_share_a_pass(segmenter: StubBoxPromptedSegmenter) -> None:
+def test_images_without_boxes_skip_the_model_and_boxes_share_a_pass(segmenter: BoxPromptedSegmenter) -> None:
     images: list[Image.Image] = [Image.new("RGB", (width, 50)) for width in (100, 80, 60)]
     segmenter.segment_images(images, Prompt.from_class_names(("car", "suv", "dog")))
-    assert segmenter.stub_mask_segmenter.embedded_batch_sizes == [2]
-    assert segmenter.stub_mask_segmenter.decoded_prompt_counts == [2, 1]
-    assert segmenter.stub_mask_segmenter.multimask_flags == [False, False]
+    assert stub_mask_segmenter_of(segmenter).embedded_batch_sizes == [2]
+    assert stub_mask_segmenter_of(segmenter).decoded_prompt_counts == [2, 1]
+    assert stub_mask_segmenter_of(segmenter).multimask_flags == [False, False]
 
 
-def test_mini_batch_without_boxes_runs_no_model(segmenter: StubBoxPromptedSegmenter) -> None:
+def test_mini_batch_without_boxes_runs_no_model(segmenter: BoxPromptedSegmenter) -> None:
     results: list[SegmentationResult] = segmenter.segment_images(
         [Image.new("RGB", (80, 50))], Prompt.from_class_names(("car",))
     )
     assert len(results[0]) == 0
-    assert segmenter.stub_mask_segmenter.embedded_batch_sizes == []
+    assert stub_mask_segmenter_of(segmenter).embedded_batch_sizes == []
 
 
-def test_query_kinds_follow_the_box_detector(segmenter: StubBoxPromptedSegmenter, mixed_prompt: Prompt) -> None:
+def test_query_kinds_follow_the_box_detector(segmenter: BoxPromptedSegmenter, mixed_prompt: Prompt) -> None:
     assert segmenter.supported_prompt_kinds == frozenset({PromptKind.TEXT, PromptKind.VISUAL})
     assert isinstance(segmenter.box_detector, StubBoxDetector)
     results: list[SegmentationResult] = segmenter.segment_images([Image.new("RGB", (60, 50))], mixed_prompt)
     assert len(results[0]) == 1
 
 
-def test_boxes_are_clipped_to_the_image_and_degenerate_boxes_dropped(segmenter: StubBoxPromptedSegmenter) -> None:
+def test_boxes_are_clipped_to_the_image_and_degenerate_boxes_dropped(segmenter: BoxPromptedSegmenter) -> None:
     results: list[SegmentationResult] = segmenter.segment_images(
         [Image.new("RGB", (40, 50))], Prompt.from_class_names(("car", "suv", "dog"))
     )
@@ -135,6 +134,16 @@ def test_boxes_are_clipped_to_the_image_and_degenerate_boxes_dropped(segmenter: 
 
 def test_checkpoint_of_another_architecture_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     patch_checkpoint(monkeypatch, "sam_hq")
-    monkeypatch.setattr(DetectorSettings, "build", build_stub_box_detector)
+    monkeypatch.setattr(DetectorLoader, "load", staticmethod(load_stub_detector))
     with pytest.raises(ValueError, match="is a 'sam_hq' checkpoint"):
-        StubBoxPromptedSegmenter(build_settings())
+        SegmenterLoader.load(build_settings())
+
+
+def test_licenses_of_both_models_apply(segmenter: BoxPromptedSegmenter) -> None:
+    assert segmenter.license == LicenseCombination(parts=(DETECTOR_LICENSE, License.MIT))
+    same: BoxPromptedSegmenter = BoxPromptedSegmenter(
+        settings=segmenter.settings,
+        box_detector=StubBoxDetector(segmenter.box_detector.settings, License.MIT),
+        mask_segmenter=segmenter.mask_segmenter,
+    )
+    assert same.license is License.MIT

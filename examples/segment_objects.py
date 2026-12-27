@@ -3,14 +3,14 @@ Segment objects marked by points and boxes in one image and save the masks with 
 
 Usage
 -----
-python examples/segment_objects.py IMAGE OUTPUT --backend sam2 --weights facebook/sam2.1-hiera-tiny \
+python examples/segment_objects.py IMAGE OUTPUT --backend sam2 --weights sam2.1-hiera-tiny \
     --object "point=420,310 point=380,290 negative=600,300" --object "box=50,60,300,400"
 
 Each ``--object`` is one object prompt: any number of ``point=x,y`` (on the object), ``negative=x,y`` (off the
 object) and at most one ``box=x_min,y_min,x_max,y_max``. ``--refine "negative=x,y"`` refines the first object with
 corrective clicks and its previous mask logits, the way an interactive tool does. ``--runtime onnx`` or
 ``--runtime triton`` runs an export directory (``--weights``) written for that runtime by
-``open_vocabulary_segmentation.backends.mask_decoder.export.PromptableSegmenterOnnxExporter``.
+``open_vocabulary_segmentation.backends.mask_decoder.export.onnx.PromptableSegmenterOnnxExporter``.
 """
 
 import argparse
@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 from geometry import Points2D
 from image_container import ChannelOrder, HighBitDepth, ImageContainer, PILImageContainer
+from model_downloader import WeightsSettings
 from PIL import Image
 
 from open_vocabulary_segmentation import (
@@ -34,8 +35,10 @@ from open_vocabulary_segmentation import (
     Precision,
     PromptableBackend,
     PromptableSegmenter,
+    PromptableSegmenterLoader,
     PromptableSegmenterSettings,
     RuntimeKind,
+    RuntimeSettings,
     TensorRTOptions,
     TritonProtocol,
 )
@@ -221,24 +224,28 @@ def main() -> None:
     )
     arguments: argparse.Namespace = parser.parse_args()
 
-    segmenter: PromptableSegmenter = PromptableSegmenterSettings(
-        backend=arguments.backend,
-        weights_path=arguments.weights,
-        device=arguments.device,
-        precision=arguments.precision,
-        runtime=arguments.runtime,
-        onnx_runtime=OnnxRuntimeOptions(
-            accelerator=arguments.onnx_accelerator,
-            tensorrt=TensorRTOptions(
-                is_fp16_enabled=arguments.tensorrt_fp16,
-                engine_cache_directory=None
-                if arguments.tensorrt_engine_cache is None
-                else str(arguments.tensorrt_engine_cache),
+    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(
+        PromptableSegmenterSettings(
+            backend=arguments.backend,
+            weights=WeightsSettings(name=arguments.weights),
+            execution=RuntimeSettings(
+                device=arguments.device,
+                precision=arguments.precision,
+                runtime=arguments.runtime,
+                onnx_runtime=OnnxRuntimeOptions(
+                    accelerator=arguments.onnx_accelerator,
+                    tensorrt=TensorRTOptions(
+                        is_fp16_enabled=arguments.tensorrt_fp16,
+                        engine_cache_directory=None
+                        if arguments.tensorrt_engine_cache is None
+                        else str(arguments.tensorrt_engine_cache),
+                    ),
+                ),
+                triton_url=arguments.triton_url,
+                triton_protocol=arguments.triton_protocol,
             ),
-        ),
-        triton_url=arguments.triton_url,
-        triton_protocol=arguments.triton_protocol,
-    ).build()
+        )
+    )
     image: Image.Image = PILImageContainer.from_path(str(arguments.image), high_bit_depth=HighBitDepth.STRETCH).value
     encoding: EncodedImage = segmenter.encode(image)
     prompts: list[ObjectPrompt] = [parse_object(description) for description in arguments.objects]

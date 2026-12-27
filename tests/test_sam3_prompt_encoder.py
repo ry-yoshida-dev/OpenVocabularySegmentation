@@ -24,7 +24,7 @@ def reference_with(box_count: int) -> VisualReference:
 
 
 def build_encoder(stub: StubSam3) -> PromptEncoder:
-    return PromptEncoder(stub.towers, cast(Sam3Processor, stub))
+    return PromptEncoder(stub.parts, cast(Sam3Processor, stub))
 
 
 def test_visual_query_reads_the_visual_text_and_the_geometry_of_its_references() -> None:

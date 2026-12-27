@@ -6,7 +6,7 @@ from array_type import BoolArray, Float32Array, Float64Array, Int64Array
 from image_size import ImageSize
 from open_vocabulary_detector import Prompt
 
-from ...result import SegmentationResult, SemanticSegmentationResult
+from ...results import SegmentationResult, SemanticSegmentationResult
 
 
 @dataclass(frozen=True, eq=False)

@@ -1,25 +1,26 @@
 from collections.abc import Mapping, Sequence
 from typing import ClassVar
 
+import numpy as np
 import torch
+from array_type import Float64Array, Int64Array
 from image_size import ImageSize
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime
 from open_vocabulary_detector import Prompt, TextQuery, VisualQuery, VisualReference
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Sam3Processor, Sam3VideoProcessor
 
 from ...exemplars import BoxExemplars
 from ...image import RgbImage
-from .exemplar_tensors import ExemplarTensors
-from .graphs import Sam3ConceptTowers, Sam3TextGraph
+from .parts import Sam3ConceptParts, Sam3TextModule
 from .prompt_encoding import PromptEncoding
-from .reference_geometry import ReferenceGeometry
+from .prompt_tokens import PromptTokens
 
 
 class PromptEncoder:
     """
     Encodes images, and the text and visual queries of a prompt, into the features the SAM 3 detector reads, with the
-    vision, text and geometry graphs of ``Sam3ConceptTowers``.
+    vision, text and geometry parts of ``Sam3ConceptParts``.
 
     A text query reads its phrase. A visual query reads the text ``VISUAL_TEXT`` followed by the geometry tokens of
     the boxes of each of its references, encoded on the reference image itself. Box exemplars of a segmented image
@@ -33,18 +34,18 @@ class PromptEncoder:
     VISUAL_TEXT: ClassVar[str] = "visual"
     TEXT_TOKEN_COUNT: ClassVar[int] = 32
 
-    def __init__(self, towers: Sam3ConceptTowers, processor: Sam3Processor | Sam3VideoProcessor) -> None:
+    def __init__(self, parts: Sam3ConceptParts[ModelRuntime], processor: Sam3Processor | Sam3VideoProcessor) -> None:
         """
         Parameters
         ----------
-        towers : Sam3ConceptTowers
-            Graphs of the detector.
+        parts : Sam3ConceptParts[ModelRuntime]
+            Parts of the detector.
         processor : Sam3Processor | Sam3VideoProcessor
             Processor providing the tokenizer and image processor of the checkpoint.
         """
-        self._towers: Sam3ConceptTowers = towers
+        self._parts: Sam3ConceptParts[ModelRuntime] = parts
         self._processor: Sam3Processor | Sam3VideoProcessor = processor
-        self._geometries: dict[VisualReference, ReferenceGeometry] = {}
+        self._geometries: dict[VisualReference, PromptTokens] = {}
 
     def encode(self, prompt: Prompt) -> PromptEncoding:
         """
@@ -62,27 +63,27 @@ class PromptEncoder:
         """
         texts: tuple[str, ...] = tuple(self._text_of(query) for query in prompt.queries)
         distinct_texts: tuple[str, ...] = tuple(dict.fromkeys(texts))
-        geometries: dict[VisualReference, ReferenceGeometry] = {}
-        rows: list[tuple[torch.Tensor, torch.Tensor]] = []
+        geometries: dict[VisualReference, PromptTokens] = {}
+        rows: list[PromptTokens] = []
         text_features, text_mask = self._encode_texts(distinct_texts)
         for query, text in zip(prompt.queries, texts, strict=True):
             text_index: int = distinct_texts.index(text)
-            row_features: list[torch.Tensor] = [text_features[text_index]]
-            row_mask: list[torch.Tensor] = [text_mask[text_index]]
+            parts: list[PromptTokens] = [
+                PromptTokens(features=text_features[text_index], attention_mask=text_mask[text_index])
+            ]
             if isinstance(query, VisualQuery):
                 for reference in query.references:
-                    geometry: ReferenceGeometry = geometries.get(reference) or self._geometry_of(reference)
+                    geometry: PromptTokens = geometries.get(reference) or self._geometry_of(reference)
                     geometries[reference] = geometry
-                    row_features.append(geometry.features)
-                    row_mask.append(geometry.attention_mask.to(text_mask.device))
-            rows.append((torch.cat(row_features), torch.cat(row_mask)))
+                    parts.append(geometry)
+            rows.append(PromptTokens.joined(parts))
         features, attention_mask = PromptEncoding.padded_rows(rows)
         self._geometries = geometries
         return PromptEncoding(prompt=prompt, features=features, attention_mask=attention_mask)
 
     def encode_images(self, images: Sequence[Image.Image]) -> dict[str, torch.Tensor]:
         """
-        Image features of a mini-batch, left where the vision graph returns them.
+        Image features of a mini-batch, left where the vision part returns them.
 
         Parameters
         ----------
@@ -92,10 +93,10 @@ class PromptEncoder:
         Returns
         -------
         dict[str, torch.Tensor]
-            Outputs of the vision graph, the batch first.
+            Outputs of the vision part, the batch first.
         """
         image_inputs: BatchFeature = self._processor.image_processor(images=list(images), return_tensors="pt")
-        return self._towers.vision.run_tensors({"pixel_values": image_inputs["pixel_values"]})
+        return self._parts.vision.run_tensors({"pixel_values": image_inputs["pixel_values"]})
 
     def geometry(
         self,
@@ -103,7 +104,7 @@ class PromptEncoder:
         image_index: int,
         exemplars: BoxExemplars,
         image_size: ImageSize,
-    ) -> ReferenceGeometry:
+    ) -> PromptTokens:
         """
         Geometry tokens of box exemplars, encoded on their image.
 
@@ -120,19 +121,46 @@ class PromptEncoder:
 
         Returns
         -------
-        ReferenceGeometry
+        PromptTokens
             One token per box followed by the CLS token.
         """
-        graph: GraphRuntime = self._towers.geometry
-        boxes: ExemplarTensors = ExemplarTensors.build((exemplars,), (image_size,))
+        part: ModelRuntime = self._parts.geometry
         inputs: dict[str, torch.Tensor] = {
             name: values[image_index : image_index + 1] for name, values in features.items()
         }
-        inputs.update(boxes=boxes.boxes, box_labels=boxes.labels)
-        outputs: dict[str, torch.Tensor] = graph.run_tensors(graph.select_inputs(inputs))
-        return ReferenceGeometry(
-            features=outputs["geometry_features"][0], attention_mask=outputs["geometry_mask"][0].long()
+        inputs.update(self.box_inputs(exemplars, image_size))
+        outputs: dict[str, torch.Tensor] = part.run_tensors(part.select_inputs(inputs))
+        return PromptTokens(features=outputs["geometry_features"][0], attention_mask=outputs["geometry_mask"][0].long())
+
+    @staticmethod
+    def box_inputs(exemplars: BoxExemplars, image_size: ImageSize) -> dict[str, torch.Tensor]:
+        """
+        Box exemplars of one image in the layout the geometry part reads.
+
+        Parameters
+        ----------
+        exemplars : BoxExemplars
+            Boxes on the image.
+        image_size : ImageSize
+            Size of the image.
+
+        Returns
+        -------
+        dict[str, torch.Tensor]
+            ``boxes``, normalized by the image size as ``(cx, cy, w, h)`` in float32, shape (1, M, 4), and
+            ``box_labels``, ``1`` for positive and ``0`` for negative boxes, shape (1, M), on the CPU.
+        """
+        normalized: Float64Array = exemplars.xyxy / np.array(
+            [image_size.width, image_size.height, image_size.width, image_size.height], dtype=np.float64
         )
+        centers: Float64Array = (normalized[:, :2] + normalized[:, 2:]) / 2.0
+        extents: Float64Array = normalized[:, 2:] - normalized[:, :2]
+        boxes: Float64Array = np.concatenate([centers, extents], axis=1)
+        labels: Int64Array = exemplars.is_positive.astype(np.int64)
+        return {
+            "boxes": torch.from_numpy(boxes.astype(np.float32))[None],
+            "box_labels": torch.from_numpy(labels)[None],
+        }
 
     def _text_of(self, query: TextQuery | VisualQuery) -> str:
         match query:
@@ -147,14 +175,14 @@ class PromptEncoder:
         )
         input_ids: torch.Tensor = text_inputs["input_ids"]
         attention_mask: torch.Tensor = text_inputs["attention_mask"]
-        outputs: dict[str, torch.Tensor] = self._towers.text.run_tensors(
+        outputs: dict[str, torch.Tensor] = self._parts.text.run_tensors(
             {"input_ids": input_ids, "attention_mask": attention_mask}
         )
-        features: torch.Tensor = outputs[Sam3TextGraph.OUTPUT_NAMES[0]]
+        features: torch.Tensor = outputs[Sam3TextModule.OUTPUT_NAMES[0]]
         return features, attention_mask.to(features.device)
 
-    def _geometry_of(self, reference: VisualReference) -> ReferenceGeometry:
-        cached: ReferenceGeometry | None = self._geometries.get(reference)
+    def _geometry_of(self, reference: VisualReference) -> PromptTokens:
+        cached: PromptTokens | None = self._geometries.get(reference)
         if cached is not None:
             return cached
         image: Image.Image = RgbImage.from_input(reference.image)

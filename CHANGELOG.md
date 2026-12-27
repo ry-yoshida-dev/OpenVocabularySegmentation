@@ -5,6 +5,118 @@ All notable changes are recorded here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0.0, a minor version may break
 the API.
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** settings are plain values, and a loader per settings class loads what they describe, in
+  place of `build()`:
+
+  | Before | After |
+  | ------ | ----- |
+  | `segmenter_settings.build()` | `SegmenterLoader.load(segmenter_settings)` |
+  | `promptable_settings.build()` | `PromptableSegmenterLoader.load(promptable_settings)` |
+  | `mask_generator_settings.build()` | `MaskGeneratorLoader.load(mask_generator_settings)` |
+  | `object_tracker_settings.build()` | `ObjectTrackerLoader.load(object_tracker_settings)` |
+  | `concept_tracker_settings.build()` | `ConceptTrackerLoader.load(concept_tracker_settings)` |
+  | `PromptableSegmenterSettings.segmenter_class()` | `PromptableBackend.segmenter_class` |
+
+- **Breaking:** how a model runs is the field `execution` of every settings class, a `RuntimeSettings` of
+  `inference_engine`, which the settings no longer inherit from. It holds `device`, `precision`, `batch_size`, `runtime`,
+  `onnx_runtime`, `triton_url` and `triton_protocol`; the names of the fields are unchanged. The box detector has its
+  own.
+
+  | Before | After |
+  | ------ | ----- |
+  | `SegmenterSettings(..., device=d, batch_size=2)` | `SegmenterSettings(..., execution=RuntimeSettings(device=d, batch_size=2))` |
+  | `settings.precision` | `settings.execution.precision` |
+  | `replace(settings, runtime=r)` | `replace(settings, execution=replace(settings.execution, runtime=r))` |
+  | `device: cuda` in a YAML section | `execution:` with `device: cuda` below it |
+  | the override `segmenter.runtime=onnx` | `segmenter.execution.runtime=onnx` |
+
+  Settings built without `batch_size` run 16 images per forward pass instead of 4. The presets keep the batch sizes they
+  had.
+- **Breaking:** the checkpoint is the field `weights` of every settings class, the `WeightsSettings` of ModelDownloader,
+  imported from `model_downloader`, with the sections `name`, `license`, `revision` and `is_pickle_allowed`. Pickled
+  weights are refused unless `is_pickle_allowed` is set. Directories exported before still load.
+
+  | Before | After |
+  | ------ | ----- |
+  | `weights_path="facebook/sam2.1-hiera-tiny"` | `weights=WeightsSettings(name="sam2.1-hiera-tiny")`; the repository id is found too |
+  | `weights_path: facebook/sam3` in a YAML section | `weights:` with `name: facebook/sam3` below it |
+  | `weights_path` of `EncodedImage`, `MaskLogits` and `ObjectAppearance` | `weights_name` |
+  | `PromptableSegmenter.source_weights_path` | `PromptableSegmenter.weights_name` |
+
+- **Breaking:** `open_vocabulary_segmentation.result` is `open_vocabulary_segmentation.results`.
+- **Breaking:** every segmenter, tracker and mask generator has a required `license`, that of its weights with the terms
+  of their training datasets; a box-prompted segmenter combines those of its detector and its segmenter. The loaders take
+  a `ModelDownloader` as second argument and the exporters as `model_downloader`, whose use policy refuses weights before
+  they are downloaded.
+- The checkpoints of SAM, SAM 2.1 and EdgeTAM are declared in `backends.<backend>.weights`, pinned to a commit and
+  verified, and those of Florence-2 are the ones of `open_vocabulary_detector`. SAM 3 and SAM 3-LiteText are not declared:
+  their SAM License is not in `license_kit`.
+- **Breaking:** backends load from a `backends.checkpoint.Checkpoint`, a checkpoint whose use has been checked:
+
+  | Before, in `open_vocabulary_segmentation.backends` | After |
+  | -------------------------------------------------- | ----- |
+  | `checkpoint_config.CheckpointConfig.require_model_type(path, model_types)` | `Checkpoint.require_model_type(model_types)` |
+  | `SamPromptableSegmenter(settings)` and the other promptable segmenters | `SamPromptableSegmenter.from_checkpoint(settings, checkpoint)` |
+  | `Sam3Segmenter(settings)`, `MemoryObjectTracker(settings)`, `Sam3ConceptTracker(settings)` | the same with `.from_checkpoint(settings, checkpoint)` |
+  | `Florence2Segmenter(settings)`, `Florence2ReferringSegmenter(settings)` | the same with `settings`, `license` and `engine=Florence2Engine.from_checkpoint(checkpoint, settings.execution)` |
+  | `load_modules(weights_path)`, `load_processor(weights_path)` | `load_modules(checkpoint)`, `load_processor(checkpoint)` |
+  | `MemoryObjectTracker.load_model(settings)`, `Sam3ConceptTracker.load_model(settings)` | `load_model(backend, checkpoint)`, `load_model(checkpoint)` |
+
+- **Breaking:** what depends on the backend is refused with a `ValueError` by the loader, before anything is downloaded,
+  instead of by the settings: a `box_detector` missing for a box-prompted backend or given for another one, and
+  Florence-2 with ONNX Runtime or Triton.
+- **Breaking:** the thresholds of `SegmenterSettings` are the `DetectionThresholds` of `open_vocabulary_detector`.
+  `SegmentationThresholds`, a subclass adding nothing, is gone: write `DetectionThresholds` with the same fields.
+- **Breaking:** exports are written through the `OnnxCheckpointExporter` of `inference_engine`, and
+  `GraphExportSettings` is its `OnnxExportSettings`, with the same fields. The exporters moved to a folder `onnx`, so that
+  exports open without what writing one needs. Directories exported before still load.
+
+  | Exporter | Before, from `open_vocabulary_segmentation.backends` | After |
+  | -------- | ---------------------------------------------------- | ----- |
+  | `PromptableSegmenterOnnxExporter` | `mask_decoder.export` | `mask_decoder.export.onnx` |
+  | `Sam3ConceptOnnxExporter` | `sam3.concept_export` | `sam3.concept_export.onnx` |
+  | `TrackerOnnxExporter` | `memory_tracker.export` | `memory_tracker.export.onnx` |
+  | `ConceptTrackerOnnxExporter` | `sam3.concept_tracker_export` | `sam3.concept_tracker_export.onnx` |
+
+- **Breaking:** `open_vocabulary_segmentation.options` is split; the names below stay importable from
+  `open_vocabulary_segmentation`.
+
+  | Name | Now in |
+  | ---- | ------ |
+  | `SegmenterBackend`, `PromptableBackend`, `TrackerBackend`, `PromptElement` | `open_vocabulary_segmentation.backends` |
+  | `MaskOutput` | `open_vocabulary_segmentation.promptable` |
+  | `PropagationDirection` | `open_vocabulary_segmentation.video` |
+
+- **Breaking:** the models a segmenter or tracker is split into are called parts, and those of one checkpoint are one
+  class instead of a `*Modules` and a `*Towers` class with the same fields:
+
+  | Before, in `open_vocabulary_segmentation.backends` | After |
+  | -------------------------------------------------- | ----- |
+  | `mask_decoder.MaskDecoderModules`, `mask_decoder.MaskDecoderTowers` | `mask_decoder.MaskDecoderParts` |
+  | `memory_tracker.graphs`, `sam3.graphs` | `memory_tracker.parts`, `sam3.parts` |
+  | the graph base classes of `mask_decoder` | `parts.SegmenterModule`, `parts.ImageEncoderModule`, `parts.ModelParts` |
+  | `tracker_export.GraphCallRecorder` | `tracker_export.CallRecorder` |
+
+- **Breaking:** segmenters and trackers are dataclasses of what they run, already loaded, and constructing one loads
+  nothing; `BoxPromptedSegmenter` takes its box detector and promptable segmenter. The loader of an export rebuilds its
+  model.
+- **Breaking:** the Florence-2 promptable segmenter refuses `MaskOutput.BEST_OF_MULTIPLE` and `ALL_CANDIDATES` with a
+  `ValueError`. It writes one mask per box and ignored them.
+- **Breaking:** `RegionCleaner.remove(mask, is_hole=True)` replaces `remove(mask, RegionKind.HOLE)`, and `is_hole=False`
+  replaces `RegionKind.ISLAND`.
+- `MaskGenerationResult` and `TrackedFrame` reject masks that are not boolean, as the other results do.
+
+### Removed
+
+- **Breaking:** `ObjectTracker.BACKENDS`, which every tracker filled with every backend, and its check.
+- Internal types repeating what other types say: `PromptSignature`, `PromptMask`, `CropCandidates`, `PreprocessedImages`,
+  `PretrainedProcessor`, `QueryGroup`, `ExemplarTensors`, `ReferenceGeometry`, `Sam3VideoFeatures`, `AreaRange` and
+  `RegionKind`.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

@@ -23,6 +23,7 @@ from open_vocabulary_segmentation import (
     ObjectPrompt,
     ObjectSegmentationResult,
     PromptableBackend,
+    PromptableSegmenterLoader,
     PromptElement,
 )
 
@@ -34,8 +35,7 @@ def build_image() -> Image.Image:
 
 
 @pytest.fixture
-def segmenter(monkeypatch: pytest.MonkeyPatch) -> StubPromptableSegmenter:
-    patch_checkpoint(monkeypatch, "sam2_video")
+def segmenter() -> StubPromptableSegmenter:
     return StubPromptableSegmenter(build_promptable_settings(decode_batch_size=2))
 
 
@@ -84,7 +84,7 @@ def test_single_output_never_uses_the_three_mask_head(segmenter: StubPromptableS
     assert segmenter.multimask_flags == [False]
 
 
-def test_prompts_are_grouped_by_signature_and_decoded_in_passes(segmenter: StubPromptableSegmenter) -> None:
+def test_prompts_are_grouped_by_shape_and_decoded_in_passes(segmenter: StubPromptableSegmenter) -> None:
     prompts: list[ObjectPrompt] = [
         ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 8, 8)),
         ObjectPrompt.from_coordinates(positive_points=[(4, 4), (6, 6)]),
@@ -107,13 +107,13 @@ def test_negative_points_do_not_paint(segmenter: StubPromptableSegmenter) -> Non
     assert not bool(result.masks[0][28, 28])
 
 
-def test_encodings_are_reused_and_checked(segmenter: StubPromptableSegmenter, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_encodings_are_reused_and_checked(segmenter: StubPromptableSegmenter) -> None:
     encoding: EncodedImage = segmenter.encode(build_image())
     assert encoding.image_size == IMAGE_SIZE
     segmenter.segment(encoding, [ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 8, 8))])
     segmenter.segment(encoding, [ObjectPrompt.from_coordinates(box_xyxy=(8, 8, 16, 16))])
     assert segmenter.embedded_batch_sizes == [1]
-    other: StubPromptableSegmenter = StubPromptableSegmenter(build_promptable_settings(weights_path="other"))
+    other: StubPromptableSegmenter = StubPromptableSegmenter(build_promptable_settings(weights_name="other"))
     with pytest.raises(ValueError, match="encoded by"):
         other.segment(encoding, [ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 8, 8))])
 
@@ -147,7 +147,7 @@ def test_invalid_prompts_are_rejected_before_inference(segmenter: StubPromptable
     foreign_logits: MaskLogits = MaskLogits(
         logits=np.zeros((16, 16), dtype=np.float32),
         backend=PromptableBackend.SAM,
-        weights_path="stub",
+        weights_name="stub",
         image_size=IMAGE_SIZE,
     )
     with pytest.raises(ValueError, match="mask logits must come from this segmenter"):
@@ -155,7 +155,7 @@ def test_invalid_prompts_are_rejected_before_inference(segmenter: StubPromptable
     wrong_resolution: MaskLogits = MaskLogits(
         logits=np.zeros((8, 8), dtype=np.float32),
         backend=PromptableBackend.SAM2,
-        weights_path="stub",
+        weights_name="stub",
         image_size=IMAGE_SIZE,
     )
     with pytest.raises(ValueError, match="mask logits must have shape"):
@@ -165,8 +165,7 @@ def test_invalid_prompts_are_rejected_before_inference(segmenter: StubPromptable
     assert segmenter.decoded_prompt_counts == []
 
 
-def test_sam_rejects_masks_without_points_or_box(monkeypatch: pytest.MonkeyPatch) -> None:
-    patch_checkpoint(monkeypatch, "sam")
+def test_sam_rejects_masks_without_points_or_box() -> None:
     sam: StubSamSegmenter = StubSamSegmenter(build_promptable_settings(PromptableBackend.SAM))
     with pytest.raises(ValueError, match="cannot segment from a mask alone"):
         sam.segment(build_image(), [ObjectPrompt(mask=BinaryImage(value=box_mask(0, 0, 8, 8)))])
@@ -186,7 +185,7 @@ def test_empty_prompt_list_returns_an_empty_result(segmenter: StubPromptableSegm
 def test_settings_and_checkpoint_are_checked(monkeypatch: pytest.MonkeyPatch) -> None:
     patch_checkpoint(monkeypatch, "sam")
     with pytest.raises(ValueError, match="is a 'sam' checkpoint"):
-        StubPromptableSegmenter(build_promptable_settings())
+        PromptableSegmenterLoader.load(build_promptable_settings())
     with pytest.raises(ValueError, match="needs sam2 settings"):
         StubPromptableSegmenter(build_promptable_settings(PromptableBackend.SAM))
     with pytest.raises(ValueError, match="decode_batch_size"):
@@ -224,7 +223,7 @@ def test_appearance_inputs_are_validated(segmenter: StubPromptableSegmenter) -> 
     with pytest.raises(ValueError, match="mask must have shape"):
         segmenter.learn_appearance(build_image(), BinaryImage(value=np.ones((4, 4), dtype=np.bool_)))
     foreign: ObjectAppearance = ObjectAppearance(
-        embedding=np.ones(2, dtype=np.float32), backend=PromptableBackend.SAM2, weights_path="other"
+        embedding=np.ones(2, dtype=np.float32), backend=PromptableBackend.SAM2, weights_name="other"
     )
     with pytest.raises(ValueError, match="appearances must come from this segmenter"):
         segmenter.locate(build_image(), [foreign])

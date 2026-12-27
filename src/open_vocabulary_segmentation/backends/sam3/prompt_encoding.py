@@ -6,6 +6,8 @@ import torch
 from open_vocabulary_detector import Prompt
 from transformers.modeling_outputs import BaseModelOutputWithPooling
 
+from .prompt_tokens import PromptTokens
+
 
 @dataclass(frozen=True, eq=False)
 class PromptEncoding:
@@ -45,23 +47,7 @@ class PromptEncoding:
                 + f"got {tuple(self.attention_mask.shape)}"
             )
 
-    def is_for(self, prompt: Prompt) -> bool:
-        """
-        Check whether the encoding was built from a prompt.
-
-        Parameters
-        ----------
-        prompt : Prompt
-            Prompt to compare with.
-
-        Returns
-        -------
-        bool
-            True if ``prompt`` equals the prompt of the encoding.
-        """
-        return self.prompt == prompt
-
-    def row(self, query_id: int) -> tuple[torch.Tensor, torch.Tensor]:
+    def row(self, query_id: int) -> PromptTokens:
         """
         Padded row of one query.
 
@@ -72,20 +58,20 @@ class PromptEncoding:
 
         Returns
         -------
-        tuple[torch.Tensor, torch.Tensor]
-            Features, shape (T, D), and attention mask, shape (T,).
+        PromptTokens
+            Tokens of the query, padded to the longest query.
         """
-        return self.features[query_id], self.attention_mask[query_id]
+        return PromptTokens(features=self.features[query_id], attention_mask=self.attention_mask[query_id])
 
     @staticmethod
-    def padded_rows(rows: Sequence[tuple[torch.Tensor, torch.Tensor]]) -> tuple[torch.Tensor, torch.Tensor]:
+    def padded_rows(rows: Sequence[PromptTokens]) -> tuple[torch.Tensor, torch.Tensor]:
         """
         Stack prompt rows of different lengths, padding each with masked-out zeros to the longest.
 
         Parameters
         ----------
-        rows : Sequence[tuple[torch.Tensor, torch.Tensor]]
-            Features, shape (T_i, D), and attention mask, shape (T_i,), of each row, on one device.
+        rows : Sequence[PromptTokens]
+            Tokens of each row, on one device.
 
         Returns
         -------
@@ -99,69 +85,45 @@ class PromptEncoding:
         """
         if not rows:
             raise ValueError("rows must contain at least one row.")
-        token_count: int = max(int(features.shape[0]) for features, _ in rows)
-        first_features: torch.Tensor = rows[0][0]
+        token_count: int = max(int(row.features.shape[0]) for row in rows)
+        first_features: torch.Tensor = rows[0].features
         features: torch.Tensor = first_features.new_zeros((len(rows), token_count, int(first_features.shape[1])))
         attention_mask: torch.Tensor = torch.zeros(
             (len(rows), token_count), dtype=torch.long, device=first_features.device
         )
-        for index, (row_features, row_mask) in enumerate(rows):
-            features[index, : row_features.shape[0]] = row_features
-            attention_mask[index, : row_mask.shape[0]] = row_mask.long()
+        for index, row in enumerate(rows):
+            features[index, : row.features.shape[0]] = row.features
+            attention_mask[index, : row.features.shape[0]] = row.attention_mask.long()
         return features, attention_mask
 
-    def text_embeddings(self, query_id: int, batch_size: int) -> BaseModelOutputWithPooling:
+    def text_embeddings(self, query_id: int) -> BaseModelOutputWithPooling:
         """
-        Text features of one query for every image of a batch, in the form ``Sam3Model`` reads ``text_embeds``.
+        Features of one query, in the form ``Sam3Model`` reads ``text_embeds``.
 
         Parameters
         ----------
         query_id : int
             Index of the query in ``prompt.queries``.
-        batch_size : int
-            Number of images.
 
         Returns
         -------
         BaseModelOutputWithPooling
-            Output whose ``pooler_output`` holds the query features, shape (B, T, D).
+            Output whose ``pooler_output`` holds the query features, shape (1, T, D).
         """
-        return BaseModelOutputWithPooling(
-            pooler_output=cast(torch.FloatTensor, self.features[query_id : query_id + 1].expand(batch_size, -1, -1))
-        )
+        return BaseModelOutputWithPooling(pooler_output=cast(torch.FloatTensor, self.features[query_id : query_id + 1]))
 
-    def query_attention_mask(self, query_id: int, batch_size: int) -> torch.Tensor:
+    def query_attention_mask(self, query_id: int) -> torch.Tensor:
         """
-        Attention mask of one query for every image of a batch.
+        Attention mask of one query.
 
         Parameters
         ----------
         query_id : int
             Index of the query in ``prompt.queries``.
-        batch_size : int
-            Number of images.
 
         Returns
         -------
         torch.Tensor
-            Attention mask, shape (B, T).
+            Attention mask, shape (1, T).
         """
-        return self.attention_mask[query_id : query_id + 1].expand(batch_size, -1)
-
-    def to(self, device: torch.device) -> "PromptEncoding":
-        """
-        Move the tensors to a device.
-
-        Parameters
-        ----------
-        device : torch.device
-            Target device.
-
-        Returns
-        -------
-        PromptEncoding
-            Encoding with tensors on ``device``.
-        """
-        return PromptEncoding(
-            prompt=self.prompt, features=self.features.to(device), attention_mask=self.attention_mask.to(device)
-        )
+        return self.attention_mask[query_id : query_id + 1]

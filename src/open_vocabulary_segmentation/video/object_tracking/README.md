@@ -18,8 +18,9 @@ already tracked condition later propagations.
 
 Each `TrackedFrame` holds the mask and the presence probability of every object; occluded objects have empty masks.
 `ObjectTrackingParameters` override when the three-mask head resolves ambiguous prompts and how many prompted frames
-each frame attends to. With `runtime: onnx` or `runtime: triton`, `weights_path` is an export directory written by
-[`TrackerOnnxExporter`](../../backends/memory_tracker/export/README.md) for that runtime, and the tracker runs the exported graphs.
+each frame attends to. With `runtime: onnx` or `runtime: triton` in `execution`, `weights.name` is an export directory
+written by [`TrackerOnnxExporter`](../../backends/memory_tracker/export/onnx/README.md) for that runtime, and the
+tracker runs the exported parts.
 
 ## Components
 
@@ -27,7 +28,8 @@ each frame attends to. With `runtime: onnx` or `runtime: triton`, `weights_path`
 | --------- | ----------- |
 | [tracker.py](./tracker.py) | `ObjectTracker`: base holding the model; validates frames and opens sessions. |
 | [session.py](./session.py) | `TrackingSession`: prompt validation, propagation passes and streaming, independent of the model. |
-| [settings.py](./settings.py) | `ObjectTrackerSettings`: backend, weights, frame and state placement, stream limit and parameter overrides, with the device, precision, runtime and serving fields of `RuntimeSettings`; `build()` loads the tracker. |
+| [settings.py](./settings.py) | `ObjectTrackerSettings`: backend, weights, frame and state placement, stream limit, parameter overrides and how the model runs (`execution`). |
+| [loader.py](./loader.py) | `ObjectTrackerLoader`: loads the tracker of the settings from a checkpoint or an export directory. |
 | [parameters.py](./parameters.py) | `ObjectTrackingParameters`: overrides of the three-mask head and of the prompted frames each frame attends to. |
 | [frame.py](./frame.py) | `TrackedFrame`: masks and presence of every object on one frame; lookup by id, visible objects, object map. |
 | [object.py](./object.py) | `TrackedObject`: one object on one frame with its box, area and polygons. |
@@ -35,7 +37,9 @@ each frame attends to. With `runtime: onnx` or `runtime: triton`, `weights_path`
 ## Examples
 
 ```python
-tracker = ObjectTrackerSettings(backend=TrackerBackend.SAM3, weights_path="facebook/sam3").build()
+tracker = ObjectTrackerLoader.load(
+    ObjectTrackerSettings(backend=TrackerBackend.SAM3, weights=WeightsSettings(name="facebook/sam3"))
+)
 
 session = tracker.start_session(frames)
 session.prompt_objects(30, {1: ObjectPrompt.from_coordinates(box_xyxy=(50, 60, 300, 400)), 2: player_click})

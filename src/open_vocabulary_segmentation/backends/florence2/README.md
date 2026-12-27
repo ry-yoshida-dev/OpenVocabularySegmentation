@@ -20,7 +20,7 @@ confidence `1.0`, and a phrase absent from the image usually still gets an insta
 
 | Component | Description |
 | --------- | ----------- |
-| [engine.py](./engine.py) | `Florence2Engine`: model loading, preprocessing, detection, region and referring segmentation. |
+| [engine.py](./engine.py) | `Florence2Engine`: the loaded model, preprocessing, detection, region and referring segmentation. |
 | [segmenter.py](./segmenter.py) | `Florence2Segmenter`: detection followed by region segmentation. |
 | [referring.py](./referring.py) | `Florence2ReferringSegmenter`: one referred object per phrase. |
 | [promptable.py](./promptable.py) | `Florence2PromptableSegmenter`: box prompts without scores or logits. |

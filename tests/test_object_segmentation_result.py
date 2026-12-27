@@ -13,7 +13,7 @@ from open_vocabulary_segmentation import (
     PromptableBackend,
     SemanticSegmentationResult,
 )
-from open_vocabulary_segmentation.result import MaskBounds, MaskSuppression
+from open_vocabulary_segmentation.results import MaskBounds, MaskSuppression
 
 IMAGE_SIZE: ImageSize = ImageSize(width=20, height=10)
 
@@ -22,7 +22,7 @@ def build_logits() -> MaskLogits:
     return MaskLogits(
         logits=np.zeros((4, 4), dtype=np.float32),
         backend=PromptableBackend.SAM2,
-        weights_path="w",
+        weights_name="w",
         image_size=IMAGE_SIZE,
     )
 

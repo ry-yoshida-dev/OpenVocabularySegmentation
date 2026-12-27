@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import torch
 from image_size import ImageSize
 
-from ..options import PromptableBackend
+from ..backends import PromptableBackend
 from .model_frame import ModelFrame
 
 
@@ -27,8 +27,8 @@ class EncodedImage:
         Placement of the image inside the model input.
     backend : PromptableBackend
         Family of the segmenter that encoded the image.
-    weights_path : str
-        Checkpoint of the segmenter that encoded the image.
+    weights_name : str
+        Name of the weights that encoded the image.
 
     Raises
     ------
@@ -39,7 +39,7 @@ class EncodedImage:
     features: tuple[torch.Tensor, ...]
     frame: ModelFrame
     backend: PromptableBackend
-    weights_path: str
+    weights_name: str
 
     def __post_init__(self) -> None:
         if not self.features:

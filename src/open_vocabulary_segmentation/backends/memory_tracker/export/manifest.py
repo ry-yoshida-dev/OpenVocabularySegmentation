@@ -1,42 +1,41 @@
 from dataclasses import dataclass
 from typing import ClassVar, override
 
-from inference_engine import ExportManifest
+from ...export_manifest import SegmenterExportManifest
 
 
 @dataclass(frozen=True, kw_only=True)
-class TrackerExportManifest(ExportManifest):
+class TrackerExportManifest(SegmenterExportManifest):
     """
-    What an export directory of a video tracker holds besides its graphs, processor, model configuration and remaining
+    What an export directory of a video tracker holds besides its parts, processor, model configuration and remaining
     weights, saved as ``MANIFEST_FILE``.
 
     Attributes
     ----------
     source_weights_path : str
-        Checkpoint the graphs were exported from, for reference.
+        Checkpoint the parts were exported from, for reference.
     runtime : RuntimeKind
-        ``ONNX`` when the graphs are files of the directory, ``TRITON`` when they are served by Triton.
+        ``ONNX`` when the parts are files of the directory, ``TRITON`` when they are served by Triton.
     vision : str
-        Image encoder graph: its file name in the directory, or its Triton model name.
+        Image encoder part: its file name in the directory, or its Triton model name.
     single_mask_decoder : str
-        Mask decoder graph with the one-mask head, named likewise.
+        Mask decoder part with the one-mask head, named likewise.
     multi_mask_decoder : str
-        Mask decoder graph with the three-mask head, named likewise.
+        Mask decoder part with the three-mask head, named likewise.
     memory_attention : str
-        Memory attention graph, named likewise.
+        Memory attention part, named likewise.
     memory_encoder : str
-        Memory encoder graph, named likewise.
+        Memory encoder part, named likewise.
 
     Raises
     ------
     ValueError
-        If ``runtime`` is ``PYTORCH`` or a graph name is blank.
+        If ``runtime`` is ``PYTORCH`` or a part name is blank.
     """
 
     MANIFEST_FILE: ClassVar[str] = "tracker_export.json"
     EXPORT_KIND: ClassVar[str] = "video tracker"
 
-    source_weights_path: str
     vision: str
     single_mask_decoder: str
     multi_mask_decoder: str
@@ -44,7 +43,7 @@ class TrackerExportManifest(ExportManifest):
     memory_encoder: str
 
     @override
-    def recorded_graphs(self) -> dict[str, str]:
+    def recorded_models(self) -> dict[str, str]:
         return {
             "vision": self.vision,
             "single_mask_decoder": self.single_mask_decoder,

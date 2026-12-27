@@ -3,10 +3,10 @@ from typing import ClassVar
 import torch
 from transformers import SamModel
 
-from ..mask_decoder import ImageEncoderGraph
+from ..parts import ImageEncoderModule
 
 
-class SamImageEncoder(ImageEncoderGraph):
+class SamImageEncoder(ImageEncoderModule):
     """
     Image encoder of SAM: one image embedding per image.
     """

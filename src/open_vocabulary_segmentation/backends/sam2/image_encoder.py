@@ -3,12 +3,12 @@ from typing import ClassVar, cast
 import torch
 from transformers import EdgeTamModel, Sam2Model, Sam3TrackerModel
 
-from ..mask_decoder import ImageEncoderGraph
+from ..parts import ImageEncoderModule
 
 type Sam2FamilyModel = Sam2Model | EdgeTamModel | Sam3TrackerModel
 
 
-class Sam2ImageEncoder(ImageEncoderGraph):
+class Sam2ImageEncoder(ImageEncoderModule):
     """
     Image encoder of SAM 2, EdgeTAM and the SAM 3 tracker: two high-resolution feature maps and the main embedding
     per image, the main embedding including the no-memory embedding of single images.

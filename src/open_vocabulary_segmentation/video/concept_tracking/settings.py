@@ -1,30 +1,23 @@
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
-from inference_engine import RuntimeKind, RuntimeSettings
+from inference_engine import RuntimeSettings
+from model_downloader import WeightsSettings
 
 from .parameters import ConceptTrackingParameters
 
-if TYPE_CHECKING:
-    from .tracker import ConceptTracker
-
 
 @dataclass(frozen=True, kw_only=True)
-class ConceptTrackerSettings(RuntimeSettings):
+class ConceptTrackerSettings:
     """
-    Everything needed to load and run a video concept tracker (SAM 3 video).
-
-    The fields map one-to-one onto the ``concept_tracker`` section of the YAML presets under
-    ``config/concept_tracker``. ``device``, ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url`` and
-    ``triton_protocol`` are the fields of ``RuntimeSettings``; ``precision`` also applies to the frames and tracking
-    state. With ``ONNX`` and ``TRITON``, ``weights_path`` is an export directory written for that runtime
-    by ``ConceptTrackerOnnxExporter`` of ``backends.sam3.concept_tracker_export``.
+    Everything ``ConceptTrackerLoader`` needs to load and run a video concept tracker (SAM 3 video): the
+    ``concept_tracker`` section of a configuration, as in the YAML presets under ``config/concept_tracker``.
 
     Attributes
     ----------
-    weights_path : str
-        Hugging Face Hub model id or local checkpoint directory of a ``sam3_video`` checkpoint, or an export
-        directory with ``ONNX`` and ``TRITON``.
+    weights : WeightsSettings
+        Checkpoint to load, of a ``sam3_video`` model; with
+        ``execution.runtime`` ``ONNX`` or ``TRITON``, a directory ``ConceptTrackerOnnxExporter`` of
+        ``backends.sam3.concept_tracker_export.onnx`` wrote for that runtime.
     confidence_threshold : float
         Minimum detection score of a reported instance; SAM 3 scores a track once, by the detection that started it.
     parameters : ConceptTrackingParameters
@@ -41,15 +34,18 @@ class ConceptTrackerSettings(RuntimeSettings):
     stream_lost_track_frame_count : int
         A stream drops a track that has had no visible instance for this many frames, so the tracks of a long stream
         stay bounded; SAM 3 has no hot start removal in streams.
+    execution : RuntimeSettings
+        How the tracker runs: device, precision, which also applies to the frames and tracking state, and PyTorch,
+        ONNX Runtime or Triton. Frames are tracked one at a time, whatever its ``batch_size``.
 
     Raises
     ------
     ValueError
-        If ``weights_path`` is blank, a threshold is outside ``[0, 1]``, ``stream_conditioning_frame_limit`` is below 2
-        or ``stream_lost_track_frame_count`` is not positive, or a field of ``RuntimeSettings`` is invalid.
+        If a threshold is outside ``[0, 1]``, ``stream_conditioning_frame_limit`` is below 2
+        or ``stream_lost_track_frame_count`` is not positive.
     """
 
-    weights_path: str
+    weights: WeightsSettings
     confidence_threshold: float = 0.0
     parameters: ConceptTrackingParameters = field(default_factory=ConceptTrackingParameters)
     tracker_score_threshold: float = 0.0
@@ -57,11 +53,9 @@ class ConceptTrackerSettings(RuntimeSettings):
     is_tracking_state_on_device: bool = False
     stream_conditioning_frame_limit: int = 8
     stream_lost_track_frame_count: int = 300
+    execution: RuntimeSettings = field(default_factory=RuntimeSettings)
 
     def __post_init__(self) -> None:
-        super().__post_init__()
-        if not self.weights_path.strip():
-            raise ValueError("weights_path must not be blank.")
         for name, threshold in (
             ("confidence_threshold", self.confidence_threshold),
             ("tracker_score_threshold", self.tracker_score_threshold),
@@ -76,26 +70,3 @@ class ConceptTrackerSettings(RuntimeSettings):
             raise ValueError(
                 f"stream_lost_track_frame_count must be positive. got {self.stream_lost_track_frame_count}"
             )
-
-    def build(self) -> "ConceptTracker":
-        """
-        Load the concept tracker with these settings, on the graphs of an export directory with ``ONNX`` and
-        ``TRITON``.
-
-        Returns
-        -------
-        ConceptTracker
-            Loaded tracker.
-
-        Raises
-        ------
-        ValueError
-            If the checkpoint is not a SAM 3 video checkpoint, or the export was made for another runtime.
-        """
-        if self.runtime is not RuntimeKind.PYTORCH:
-            from ...backends.sam3.concept_tracker_export import ConceptTrackerExportLoader
-
-            return ConceptTrackerExportLoader.load(self)
-        from ...backends.sam3 import Sam3ConceptTracker
-
-        return Sam3ConceptTracker(self)

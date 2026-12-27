@@ -1,18 +1,21 @@
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 from typing import ClassVar
 
 from image_size import ImageSize
-from open_vocabulary_detector import Prompt, PromptKind
+from license_kit import LicenseExpression
+from open_vocabulary_detector import DetectionThresholds, Prompt, PromptKind
 from PIL import Image
 
+from .backends import SegmenterBackend
 from .exemplars import ImageExemplars
 from .image import ImageInput, RgbImage
-from .options import SegmentationThresholds, SegmenterBackend
-from .result import SegmentationResult
+from .results import SegmentationResult
 from .settings import SegmenterSettings
 
 
+@dataclass(eq=False)
 class OpenVocabularySegmenter(ABC):
     """
     Common base of every open-vocabulary segmenter, independent of the inference runtime.
@@ -31,28 +34,26 @@ class OpenVocabularySegmenter(ABC):
     ----------
     settings : SegmenterSettings
         Backend, weights, batching, device and thresholds.
+    license : LicenseExpression
+        License of the weights with the terms of their training datasets; for a box-prompted segmenter, of both models.
+
+    Raises
+    ------
+    ValueError
+        If the settings are for another backend.
     """
 
     BACKENDS: ClassVar[frozenset[SegmenterBackend]]
 
-    def __init__(self, settings: SegmenterSettings) -> None:
-        """
-        Parameters
-        ----------
-        settings : SegmenterSettings
-            Backend, weights, batching, device and thresholds.
+    settings: SegmenterSettings
+    license: LicenseExpression
 
-        Raises
-        ------
-        ValueError
-            If the settings are for another backend.
-        """
-        if settings.backend not in self.BACKENDS:
+    def __post_init__(self) -> None:
+        if self.settings.backend not in self.BACKENDS:
             raise ValueError(
                 f"{type(self).__name__} needs settings of {sorted(backend.value for backend in self.BACKENDS)}. "
-                + f"got {settings.backend}"
+                + f"got {self.settings.backend}"
             )
-        self.settings: SegmenterSettings = settings
 
     @property
     @abstractmethod
@@ -88,16 +89,16 @@ class OpenVocabularySegmenter(ABC):
         int
             Mini-batch size used by ``segment_images``.
         """
-        return self.settings.batch_size
+        return self.settings.execution.batch_size
 
     @property
-    def thresholds(self) -> SegmentationThresholds:
+    def thresholds(self) -> DetectionThresholds:
         """
         Post-processing thresholds in use.
 
         Returns
         -------
-        SegmentationThresholds
+        DetectionThresholds
             Configured thresholds.
         """
         return self.settings.thresholds
@@ -177,11 +178,46 @@ class OpenVocabularySegmenter(ABC):
         list[SegmentationResult]
             One result per image, in input order, ordered by descending confidence.
         """
+        results: list[SegmentationResult] = []
+        for rgb_images, mini_batch_exemplars in self._mini_batches(images, prompt, exemplars):
+            raw_results: list[SegmentationResult] = self._segment_mini_batch(rgb_images, prompt, mini_batch_exemplars)
+            if len(raw_results) != len(rgb_images):
+                raise ValueError(f"expected {len(rgb_images)} results. got {len(raw_results)}")
+            results.extend(self._postprocess(raw_result) for raw_result in raw_results)
+        return results
+
+    def _mini_batches(
+        self, images: Sequence[ImageInput], prompt: Prompt, exemplars: Sequence[ImageExemplars | None] | None
+    ) -> Iterator[tuple[list[Image.Image], list[ImageExemplars | None]]]:
+        """
+        Check the inputs of a call and yield them in mini-batches, converting the images to RGB batch by batch.
+
+        Parameters
+        ----------
+        images : Sequence[ImageInput]
+            Input images of arbitrary size.
+        prompt : Prompt
+            Classes to segment.
+        exemplars : Sequence[ImageExemplars | None] | None
+            Box exemplars of each image; ``None`` for no exemplars at all.
+
+        Raises
+        ------
+        ValueError
+            If ``images`` is empty, the prompt uses an unsupported query kind, or exemplars are given to a segmenter
+            without exemplar support or do not match the images.
+        KeyError
+            If exemplars refer to a class that is not in the prompt.
+
+        Yields
+        ------
+        tuple[list[Image.Image], list[ImageExemplars | None]]
+            RGB images of a mini-batch and the exemplars of each.
+        """
         if not images:
             raise ValueError("images must contain at least one image.")
         prompt.check_kinds(self.supported_prompt_kinds, type(self).__name__)
         image_exemplars: list[ImageExemplars | None] = self._exemplars_per_image(images, exemplars)
-        results: list[SegmentationResult] = []
         for start in range(0, len(images), self.batch_size):
             rgb_images: list[Image.Image] = [
                 RgbImage.from_input(image) for image in images[start : start + self.batch_size]
@@ -190,11 +226,7 @@ class OpenVocabularySegmenter(ABC):
             for rgb_image, exemplars_of_image in zip(rgb_images, mini_batch_exemplars, strict=True):
                 if exemplars_of_image is not None:
                     exemplars_of_image.validate_for(prompt, ImageSize.from_image(rgb_image))
-            raw_results: list[SegmentationResult] = self._segment_mini_batch(rgb_images, prompt, mini_batch_exemplars)
-            if len(raw_results) != len(rgb_images):
-                raise ValueError(f"expected {len(rgb_images)} results. got {len(raw_results)}")
-            results.extend(self._postprocess(raw_result) for raw_result in raw_results)
-        return results
+            yield rgb_images, mini_batch_exemplars
 
     def _exemplars_per_image(
         self, images: Sequence[ImageInput], exemplars: Sequence[ImageExemplars | None] | None

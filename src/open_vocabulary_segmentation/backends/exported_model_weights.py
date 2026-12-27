@@ -8,12 +8,12 @@ from transformers import PreTrainedModel
 
 class ExportedModelWeights:
     """
-    Saves and restores what an export directory needs of a ``transformers`` model besides its graphs: its
+    Saves and restores what an export directory needs of a ``transformers`` model besides its parts: its
     configuration and the weights it keeps.
 
-    The model has run ``install`` of its towers, so the modules the graphs replace are adapters without weights;
-    submodules whose work the graphs do although no adapter replaces them (``removed_modules``) are left out as well.
-    A model rebuilt on the meta device from the saved configuration, with the same towers installed, gets these
+    The model has run ``install`` of its parts, so the modules the parts replace are adapters without weights;
+    submodules whose work the parts do although no adapter replaces them (``removed_modules``) are left out as well.
+    A model rebuilt on the meta device from the saved configuration, with the same parts installed, gets these
     weights assigned without ever materializing the replaced modules.
     """
 
@@ -22,12 +22,12 @@ class ExportedModelWeights:
     @classmethod
     def save(cls, model: PreTrainedModel, directory: Path, removed_modules: Sequence[str]) -> None:
         """
-        Save the configuration of a model running its graphs and the weights it keeps.
+        Save the configuration of a model running its parts and the weights it keeps.
 
         Parameters
         ----------
         model : PreTrainedModel
-            Model after the ``install`` of its towers, in float32 on the CPU.
+            Model after the ``install`` of its parts, in float32 on the CPU.
         directory : Path
             Existing export directory.
         removed_modules : Sequence[str]
@@ -50,7 +50,7 @@ class ExportedModelWeights:
         Parameters
         ----------
         model : PreTrainedModel
-            Model built on the meta device from the saved configuration, after the ``install`` of its towers.
+            Model built on the meta device from the saved configuration, after the ``install`` of its parts.
         directory : Path
             Export directory.
         removed_modules : Sequence[str]

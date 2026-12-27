@@ -4,20 +4,22 @@ from typing import ClassVar
 import numpy as np
 import pytest
 import torch
-from inference_engine import Array, Device, GraphRuntime
+from inference_engine import Array, Device, ModelRuntime, RuntimeSettings
+from license_kit import License
+from model_downloader import WeightsSettings
 from PIL import Image
 from torch.nn import functional
+from transformers import ProcessorMixin
 
-from open_vocabulary_segmentation import PromptableBackend, PromptableSegmenterSettings
-from open_vocabulary_segmentation.backends.checkpoint_config import CheckpointConfig
+from open_vocabulary_segmentation import ImageSize, PromptableBackend, PromptableSegmenterSettings
+from open_vocabulary_segmentation.backends.checkpoint import Checkpoint
 from open_vocabulary_segmentation.backends.mask_decoder import (
-    MaskDecoderModules,
+    MaskDecoderParts,
     MaskDecoderSegmenter,
-    MaskDecoderTowers,
     PointLabel,
-    PreprocessedImages,
     PromptArrays,
 )
+from open_vocabulary_segmentation.backends.parts import SegmenterModule
 from open_vocabulary_segmentation.promptable import ModelFrame
 
 INPUT_SIZE: int = 16
@@ -28,26 +30,25 @@ SINGLE_SCORE: float = 0.8
 
 
 def patch_checkpoint(monkeypatch: pytest.MonkeyPatch, model_type: str) -> None:
-    def read_model_type(weights_path: str) -> str:
+    def load_model_type(checkpoint: Checkpoint) -> str:
         return model_type
 
-    monkeypatch.setattr(CheckpointConfig, "read_model_type", staticmethod(read_model_type))
+    monkeypatch.setattr(Checkpoint, "load_model_type", load_model_type)
 
 
 def build_promptable_settings(
-    backend: PromptableBackend = PromptableBackend.SAM2, decode_batch_size: int = 64, weights_path: str = "stub"
+    backend: PromptableBackend = PromptableBackend.SAM2, decode_batch_size: int = 64, weights_name: str = "stub"
 ) -> PromptableSegmenterSettings:
     return PromptableSegmenterSettings(
         backend=backend,
-        weights_path=weights_path,
-        batch_size=2,
+        weights=WeightsSettings(name=weights_name),
         decode_batch_size=decode_batch_size,
-        device=Device.CPU,
+        execution=RuntimeSettings(device=Device.CPU, batch_size=2),
     )
 
 
 class StubCalls:
-    """Calls the stub graphs received, shared by the graphs of one segmenter."""
+    """Calls the stub parts received, shared by the parts of one segmenter."""
 
     def __init__(self) -> None:
         self.embedded_batch_sizes: list[int] = []
@@ -56,7 +57,7 @@ class StubCalls:
         self.decoded_inputs: list[dict[str, Array]] = []
 
 
-class StubImageEncoder(GraphRuntime):
+class StubImageEncoder(ModelRuntime):
     """
     Image encoder of a 4x4 embedding with a constant channel and a channel rising from left to right, so appearances
     learned on the right resemble the right edge most.
@@ -81,7 +82,7 @@ class StubImageEncoder(GraphRuntime):
         return {"image_embeddings": embedding}
 
 
-class StubMaskDecoder(GraphRuntime):
+class StubMaskDecoder(ModelRuntime):
     """
     Mask decoder painting the mask prompt, boxes and 3x3 squares around positive points into its logits, so masks are
     predictable; the low-resolution logits are the 16x16 input frame itself. With the three-mask head the candidates
@@ -131,18 +132,20 @@ class StubMaskDecoder(GraphRuntime):
         return {"masks": logits[None, :, None].numpy(), "iou_scores": np.full((1, prompt_count, 1), SINGLE_SCORE)}
 
 
-class StubProcessor:
+class StubProcessor(ProcessorMixin):
     """
     Processor of the stub segmenter, which preprocesses and upscales by itself.
     """
 
-    def save_pretrained(self, save_directory: str) -> object:
-        raise NotImplementedError("the stub processor is not saved.")
+    def __init__(self) -> None:
+        """
+        Skip the tokenizer and image processor every other processor is made of.
+        """
 
 
 class StubPromptableSegmenter(MaskDecoderSegmenter[StubProcessor]):
     """
-    SAM 2-like segmenter running the stub graphs: the image is stretched over a 16x16 input.
+    SAM 2-like segmenter running the stub parts: the image is stretched over a 16x16 input.
     """
 
     BACKEND: ClassVar[PromptableBackend] = PromptableBackend.SAM2
@@ -151,8 +154,11 @@ class StubPromptableSegmenter(MaskDecoderSegmenter[StubProcessor]):
     def __init__(self, settings: PromptableSegmenterSettings) -> None:
         self.calls: StubCalls = StubCalls()
         super().__init__(
-            settings,
-            MaskDecoderTowers(
+            settings=settings,
+            weights_name=settings.weights.name,
+            license=License.MIT,
+            processor=StubProcessor(),
+            parts=MaskDecoderParts(
                 image_encoder=StubImageEncoder(self.calls),
                 single_mask_decoder=StubMaskDecoder(self.calls, is_multimask=False),
                 multi_mask_decoder=StubMaskDecoder(self.calls, is_multimask=True),
@@ -176,16 +182,16 @@ class StubPromptableSegmenter(MaskDecoderSegmenter[StubProcessor]):
         return self.calls.decoded_inputs
 
     @classmethod
-    def load_processor(cls, weights_path: str) -> StubProcessor:
+    def load_processor(cls, checkpoint: Checkpoint) -> StubProcessor:
         return StubProcessor()
 
     @classmethod
-    def load_modules(cls, weights_path: str) -> MaskDecoderModules:
+    def load_modules(cls, checkpoint: Checkpoint) -> MaskDecoderParts[SegmenterModule]:
         raise NotImplementedError("the stub has no modules.")
 
-    def _preprocess(self, images: Sequence[Image.Image]) -> PreprocessedImages:
-        original_sizes: torch.Tensor = torch.tensor([[image.height, image.width] for image in images])
-        return PreprocessedImages.stretched(torch.zeros(len(images), 3, INPUT_SIZE, INPUT_SIZE), original_sizes)
+    def _preprocess(self, images: Sequence[Image.Image]) -> tuple[torch.Tensor, list[ModelFrame]]:
+        frames: list[ModelFrame] = [ModelFrame.stretched(ImageSize.from_image(image), INPUT_SIZE) for image in images]
+        return torch.zeros(len(images), 3, INPUT_SIZE, INPUT_SIZE), frames
 
     def _upscale(self, low_resolution_logits: torch.Tensor, frame: ModelFrame) -> torch.Tensor:
         return functional.interpolate(

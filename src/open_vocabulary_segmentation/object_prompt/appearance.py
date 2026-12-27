@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import numpy as np
 from array_type import Float32Array
 
-from ..options import PromptableBackend
+from ..backends import PromptableBackend
 
 
 @dataclass(frozen=True, eq=False)
@@ -24,8 +24,8 @@ class ObjectAppearance:
         Mean image embedding of the object, shape (C,).
     backend : PromptableBackend
         Family of the model that learned the appearance.
-    weights_path : str
-        Checkpoint that learned the appearance.
+    weights_name : str
+        Name of the weights that learned the appearance.
 
     Raises
     ------
@@ -35,7 +35,7 @@ class ObjectAppearance:
 
     embedding: Float32Array
     backend: PromptableBackend
-    weights_path: str
+    weights_name: str
 
     def __post_init__(self) -> None:
         if self.embedding.ndim != 1 or not self.embedding.size:
@@ -44,7 +44,7 @@ class ObjectAppearance:
             raise ValueError("embedding must be finite.")
         object.__setattr__(self, "embedding", np.ascontiguousarray(self.embedding, dtype=np.float32))
 
-    def is_compatible_with(self, backend: PromptableBackend, weights_path: str) -> bool:
+    def is_compatible_with(self, backend: PromptableBackend, weights_name: str) -> bool:
         """
         Check whether the appearance can guide a model.
 
@@ -52,12 +52,12 @@ class ObjectAppearance:
         ----------
         backend : PromptableBackend
             Family of the model to guide.
-        weights_path : str
-            Checkpoint of the model to guide.
+        weights_name : str
+            Name of the weights of the model to guide.
 
         Returns
         -------
         bool
             True if the appearance comes from the same checkpoint.
         """
-        return self.backend is backend and self.weights_path == weights_path
+        return self.backend is backend and self.weights_name == weights_name

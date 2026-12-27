@@ -11,7 +11,7 @@ from open_vocabulary_segmentation import (
     Prompt,
     SegmentationResult,
 )
-from open_vocabulary_segmentation.backends.sam3.exemplar_tensors import ExemplarTensors
+from open_vocabulary_segmentation.backends.sam3 import PromptEncoder
 from open_vocabulary_segmentation.backends.sam3.prediction import Sam3Prediction
 
 IMAGE_SIZE: ImageSize = ImageSize(width=100, height=50)
@@ -56,17 +56,14 @@ def test_image_exemplars_are_keyed_by_stripped_class_names() -> None:
         ImageExemplars({})
 
 
-def test_exemplar_tensors_are_normalized_cxcywh_and_padded() -> None:
-    first: BoxExemplars = BoxExemplars(positive_boxes=boxes([[0, 0, 50, 50]]), negative_boxes=boxes([[50, 0, 100, 50]]))
-    second: BoxExemplars = BoxExemplars(positive_boxes=boxes([[0, 0, 10, 10]]))
-    tensors: ExemplarTensors = ExemplarTensors.build([first, second], [IMAGE_SIZE, ImageSize(width=20, height=20)])
-    assert tuple(tensors.boxes.shape) == (2, 2, 4)
-    assert tensors.boxes[0, 0].tolist() == pytest.approx([0.25, 0.5, 0.5, 1.0])
-    assert tensors.boxes[1, 0].tolist() == pytest.approx([0.25, 0.25, 0.5, 0.5])
-    assert tensors.boxes.dtype == torch.float32
-    assert tensors.labels.tolist() == [[1, 0], [1, ExemplarTensors.PADDING_LABEL]]
-    with pytest.raises(ValueError, match="expected exemplars for 1 images"):
-        ExemplarTensors.build([first, second], [IMAGE_SIZE])
+def test_box_inputs_are_normalized_cxcywh_with_labels() -> None:
+    exemplars: BoxExemplars = BoxExemplars(
+        positive_boxes=boxes([[0, 0, 50, 50]]), negative_boxes=boxes([[50, 0, 100, 50]])
+    )
+    inputs = PromptEncoder.box_inputs(exemplars, IMAGE_SIZE)
+    assert inputs["boxes"].tolist() == [[[0.25, 0.5, 0.5, 1.0], [0.75, 0.5, 0.5, 1.0]]]
+    assert inputs["boxes"].dtype == torch.float32
+    assert inputs["box_labels"].tolist() == [[1, 0]]
 
 
 def test_sam3_prediction_merges_query_runs() -> None:

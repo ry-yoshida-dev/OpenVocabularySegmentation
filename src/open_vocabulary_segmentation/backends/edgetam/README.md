@@ -13,4 +13,5 @@ The `transformers` checkpoint is `yonigozlan/EdgeTAM-hf` (`model_type` `edgetam_
 
 | Component | Description |
 | --------- | ----------- |
+| [weights.py](./weights.py) | `EDGETAM_WEIGHTS`: the checkpoint, pinned and verified, with its license; also for the object tracker. |
 | [segmenter.py](./segmenter.py) | `EdgeTamPromptableSegmenter`: SAM 2 promptable segmenter loading `EdgeTamModel`. |

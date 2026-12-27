@@ -9,7 +9,7 @@ from image_drawing import ChannelOrder as DrawingChannelOrder
 from image_size import ImageSize
 
 from ..object_prompt import ObjectPrompt
-from ..result import MaskContour, MaskGenerationResult, ObjectSegmentationResult, SegmentationResult, SourceImage
+from ..results import MaskContour, MaskGenerationResult, ObjectSegmentationResult, SegmentationResult, SourceImage
 from ..video import ConceptFrame, TrackedFrame
 
 

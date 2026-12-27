@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from ..options import MaskOutput
+from ..promptable import MaskOutput
 
 
 @dataclass(frozen=True, kw_only=True)

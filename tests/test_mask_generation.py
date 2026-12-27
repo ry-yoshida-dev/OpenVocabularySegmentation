@@ -2,24 +2,24 @@ import numpy as np
 import pytest
 from array_type import BoolArray
 from PIL import Image
-from stub_promptable import StubPromptableSegmenter, build_promptable_settings, patch_checkpoint
+from stub_promptable import StubPromptableSegmenter, build_promptable_settings
 
 from open_vocabulary_segmentation import (
     AutomaticMaskGenerator,
     ImageSize,
     MaskGenerationOptions,
     MaskGenerationResult,
+    MaskGeneratorLoader,
     MaskGeneratorSettings,
     PromptableBackend,
 )
-from open_vocabulary_segmentation.generation import CropBox, RegionCleaner, RegionKind
+from open_vocabulary_segmentation.generation import CropBox, RegionCleaner
 
 IMAGE_SIZE: ImageSize = ImageSize(width=64, height=48)
 
 
 @pytest.fixture
-def segmenter(monkeypatch: pytest.MonkeyPatch) -> StubPromptableSegmenter:
-    patch_checkpoint(monkeypatch, "sam2_video")
+def segmenter() -> StubPromptableSegmenter:
     return StubPromptableSegmenter(build_promptable_settings())
 
 
@@ -56,10 +56,10 @@ def test_region_cleaner_fills_holes_and_erases_islands() -> None:
     cleaner: RegionCleaner = RegionCleaner(minimum_area=5)
     cleaned: BoolArray = cleaner.clean(mask)
     assert bool(cleaned[5, 5]) and not bool(cleaned[18, 18])
-    assert cleaner.remove(cleaned, RegionKind.HOLE) is cleaned
+    assert cleaner.remove(cleaned, is_hole=True) is cleaned
     lonely: BoolArray = np.zeros((10, 10), dtype=np.bool_)
     lonely[1, 1] = True
-    assert bool(RegionCleaner(minimum_area=5).remove(lonely, RegionKind.ISLAND)[1, 1])
+    assert bool(RegionCleaner(minimum_area=5).remove(lonely, is_hole=False)[1, 1])
 
 
 def test_generation_options_validate() -> None:
@@ -136,4 +136,4 @@ def test_generator_rejects_backends_without_point_prompts() -> None:
         segmenter=build_promptable_settings(backend=PromptableBackend.FLORENCE2)
     )
     with pytest.raises(ValueError, match="point prompts"):
-        settings.build()
+        MaskGeneratorLoader.load(settings)

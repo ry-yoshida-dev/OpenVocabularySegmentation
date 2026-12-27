@@ -1,23 +1,25 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import numpy as np
 import torch
 from array_type import BoolArray, Float64Array, Int64Array
 from image_size import ImageSize
+from license_kit import LicenseExpression
 from PIL import Image
 from torchvision.ops import batched_nms
 
+from ..backends import PromptElement
 from ..image import ImageInput, RgbImage
 from ..object_prompt import ObjectPrompt
-from ..options import PromptElement
 from ..promptable import EncodedImage, PromptableSegmenter
-from ..result import MaskBounds, MaskGenerationResult, ObjectSegmentationResult
+from ..results import MaskGenerationResult, ObjectSegmentationResult
 from .crop_box import CropBox
-from .crop_candidates import CropCandidates
 from .options import MaskGenerationOptions
 from .region_cleaner import RegionCleaner
 
 
+@dataclass(frozen=True, eq=False)
 class AutomaticMaskGenerator:
     """
     Segments everything in an image with a promptable segmenter, following SAM's ``SamAutomaticMaskGenerator``.
@@ -36,26 +38,33 @@ class AutomaticMaskGenerator:
         Model prompted with the point grids.
     options : MaskGenerationOptions
         Grid, crop and filtering parameters.
+
+    Raises
+    ------
+    ValueError
+        If the segmenter does not accept point prompts.
     """
 
-    def __init__(self, segmenter: PromptableSegmenter, options: MaskGenerationOptions) -> None:
-        """
-        Parameters
-        ----------
-        segmenter : PromptableSegmenter
-            Model prompted with the point grids.
-        options : MaskGenerationOptions
-            Grid, crop and filtering parameters.
+    segmenter: PromptableSegmenter
+    options: MaskGenerationOptions
 
-        Raises
-        ------
-        ValueError
-            If the segmenter does not accept point prompts.
+    def __post_init__(self) -> None:
+        if PromptElement.POINT not in self.segmenter.supported_prompt_elements:
+            raise ValueError(
+                f"mask generation needs point prompts, which {type(self.segmenter).__name__} does not accept."
+            )
+
+    @property
+    def license(self) -> LicenseExpression:
         """
-        if PromptElement.POINT not in segmenter.supported_prompt_elements:
-            raise ValueError(f"mask generation needs point prompts, which {type(segmenter).__name__} does not accept.")
-        self.segmenter: PromptableSegmenter = segmenter
-        self.options: MaskGenerationOptions = options
+        License of the weights of ``segmenter`` with the terms of their training datasets.
+
+        Returns
+        -------
+        LicenseExpression
+            License of ``segmenter``.
+        """
+        return self.segmenter.license
 
     def generate(self, image: ImageInput) -> MaskGenerationResult:
         """
@@ -76,50 +85,9 @@ class AutomaticMaskGenerator:
         crops: list[CropBox] = CropBox.layout(
             image_size, self.options.crop_layer_count, self.options.crop_overlap_ratio
         )
-        crop_candidates: list[tuple[CropBox, CropCandidates]] = [
-            (crop, self._segment_crop(rgb_image, crop, image_size)) for crop in crops
-        ]
-        image_xyxy: list[Int64Array] = []
-        crop_preferences: list[float] = []
-        for crop, candidates in crop_candidates:
-            offset_xyxy: Int64Array = np.array([crop.x_min, crop.y_min, crop.x_min, crop.y_min], dtype=np.int64)
-            image_xyxy.extend(xyxy + offset_xyxy for xyxy in candidates.pixel_xyxy)
-            crop_preferences.extend(1.0 / crop.area for _ in candidates.masks)
-        kept_positions: set[int] = set(range(len(image_xyxy)))
-        if len(crops) > 1 and image_xyxy:
-            kept_positions = set(
-                self._box_nms(
-                    np.stack(image_xyxy),
-                    np.array(crop_preferences, dtype=np.float64),
-                    self.options.crop_nms_threshold,
-                ).tolist()
-            )
-        masks: list[BoolArray] = []
-        scores: list[float] = []
-        stability_scores: list[float] = []
-        point_xy: list[Float64Array] = []
-        crop_xyxy: list[Int64Array] = []
-        position: int = 0
-        for crop, candidates in crop_candidates:
-            for mask, score, stability_score, point in zip(
-                candidates.masks, candidates.scores, candidates.stability_scores, candidates.point_xy, strict=True
-            ):
-                if position in kept_positions:
-                    full_mask: BoolArray = np.zeros((image_size.height, image_size.width), dtype=np.bool_)
-                    full_mask[crop.y_min : crop.y_max, crop.x_min : crop.x_max] = mask
-                    masks.append(full_mask)
-                    scores.append(score)
-                    stability_scores.append(stability_score)
-                    point_xy.append(point)
-                    crop_xyxy.append(crop.xyxy)
-                position += 1
-        result: MaskGenerationResult = MaskGenerationResult(
-            masks=np.stack(masks) if masks else np.zeros((0, image_size.height, image_size.width), dtype=np.bool_),
-            scores=np.array(scores, dtype=np.float64),
-            stability_scores=np.array(stability_scores, dtype=np.float64),
-            point_xy=np.array(point_xy, dtype=np.float64).reshape(-1, 2),
-            crop_xyxy=np.array(crop_xyxy, dtype=np.float64).reshape(-1, 4),
-            image_size=image_size,
+        crop_results: list[MaskGenerationResult] = [self._segment_crop(rgb_image, crop, image_size) for crop in crops]
+        result: MaskGenerationResult = (
+            crop_results[0] if len(crops) == 1 else self._merge_crops(crops, crop_results, image_size)
         )
         if self.options.minimum_region_area > 0 and len(result):
             result = self._remove_small_regions(result)
@@ -141,12 +109,15 @@ class AutomaticMaskGenerator:
         """
         return [self.generate(image) for image in images]
 
-    def _segment_crop(self, image: Image.Image, crop: CropBox, image_size: ImageSize) -> CropCandidates:
+    def _segment_crop(self, image: Image.Image, crop: CropBox, image_size: ImageSize) -> MaskGenerationResult:
         crop_image: Image.Image = image.crop((crop.x_min, crop.y_min, crop.x_max, crop.y_max))
         encoding: EncodedImage = self.segmenter.encode(crop_image)
         grid: Float64Array = crop.point_grid(self.options.points_per_side_of(crop.layer_index))
         offset_xy: Float64Array = np.array([crop.x_min, crop.y_min], dtype=np.float64)
-        candidates: CropCandidates = CropCandidates()
+        masks: list[BoolArray] = []
+        scores: list[Float64Array] = []
+        stability_scores: list[Float64Array] = []
+        point_xy: list[Float64Array] = []
         for start in range(0, len(grid), self.options.points_per_batch):
             batch: Float64Array = grid[start : start + self.options.points_per_batch]
             prompts: list[ObjectPrompt] = [
@@ -160,20 +131,50 @@ class AutomaticMaskGenerator:
                 & ~result.is_empty_mask
                 & ~crop.is_cutting(image_xyxy, image_size)
             )
-            for index in np.flatnonzero(is_kept).tolist():
-                candidates.masks.append(result.masks[index].copy())
-                candidates.scores.append(float(result.scores[index]))
-                candidates.stability_scores.append(float(result.stability_scores[index]))
-                candidates.point_xy.append(batch[int(result.prompt_indices[index])] + offset_xy)
-                candidates.pixel_xyxy.append(result.pixel_xyxy[index])
-        if not candidates.masks:
-            return candidates
-        kept_indices: Int64Array = self._box_nms(
-            np.stack(candidates.pixel_xyxy),
-            np.array(candidates.scores, dtype=np.float64),
-            self.options.box_nms_threshold,
+            # Boolean indexing copies the kept masks out of their batch, so the batch is freed.
+            masks.append(result.masks[is_kept])
+            scores.append(result.scores[is_kept])
+            stability_scores.append(result.stability_scores[is_kept])
+            point_xy.append(batch[result.prompt_indices[is_kept]] + offset_xy)
+        crop_result: MaskGenerationResult = MaskGenerationResult(
+            masks=np.concatenate(masks),
+            scores=np.concatenate(scores),
+            stability_scores=np.concatenate(stability_scores),
+            point_xy=np.concatenate(point_xy),
+            crop_xyxy=np.tile(crop.xyxy.astype(np.float64), (sum(map(len, masks)), 1)),
+            image_size=ImageSize.from_image(crop_image),
         )
-        return candidates.select(kept_indices)
+        return crop_result.select(
+            self._box_nms(crop_result.pixel_xyxy, crop_result.scores, self.options.box_nms_threshold)
+        )
+
+    def _merge_crops(
+        self, crops: Sequence[CropBox], crop_results: Sequence[MaskGenerationResult], image_size: ImageSize
+    ) -> MaskGenerationResult:
+        crop_indices: Int64Array = np.repeat(np.arange(len(crops)), [len(result) for result in crop_results])
+        image_xyxy: Int64Array = np.concatenate(
+            [
+                result.pixel_xyxy + np.array([crop.x_min, crop.y_min, crop.x_min, crop.y_min], dtype=np.int64)
+                for crop, result in zip(crops, crop_results, strict=True)
+            ]
+        )
+        crop_preferences: Float64Array = np.array([1.0 / crop.area for crop in crops], dtype=np.float64)
+        kept_indices: Int64Array = np.sort(
+            self._box_nms(image_xyxy, crop_preferences[crop_indices], self.options.crop_nms_threshold)
+        )
+        crop_masks: list[BoolArray] = [mask for result in crop_results for mask in result.masks]
+        masks: BoolArray = np.zeros((len(kept_indices), image_size.height, image_size.width), dtype=np.bool_)
+        for position, index in enumerate(kept_indices.tolist()):
+            crop: CropBox = crops[int(crop_indices[index])]
+            masks[position, crop.y_min : crop.y_max, crop.x_min : crop.x_max] = crop_masks[index]
+        return MaskGenerationResult(
+            masks=masks,
+            scores=np.concatenate([result.scores for result in crop_results])[kept_indices],
+            stability_scores=np.concatenate([result.stability_scores for result in crop_results])[kept_indices],
+            point_xy=np.concatenate([result.point_xy for result in crop_results])[kept_indices],
+            crop_xyxy=np.concatenate([result.crop_xyxy for result in crop_results])[kept_indices],
+            image_size=image_size,
+        )
 
     def _remove_small_regions(self, result: MaskGenerationResult) -> MaskGenerationResult:
         cleaner: RegionCleaner = RegionCleaner(self.options.minimum_region_area)
@@ -195,7 +196,7 @@ class AutomaticMaskGenerator:
         )
         preference: Float64Array = np.array(is_unchanged, dtype=np.float64)[is_filled]
         return cleaned_result.select(
-            self._box_nms(MaskBounds.pixel_xyxy(cleaned_result.masks), preference, self.options.box_nms_threshold)
+            self._box_nms(cleaned_result.pixel_xyxy, preference, self.options.box_nms_threshold)
         )
 
     @staticmethod

@@ -6,11 +6,13 @@ from image_size import ImageSize
 from PIL import Image
 from transformers import BatchEncoding, SamModel, SamProcessor
 
-from ...options import PromptableBackend
+from ...backends import PromptableBackend
 from ...promptable import ModelFrame
-from ..mask_decoder import MaskDecoderModules, MaskDecoderSegmenter, PreprocessedImages
+from ..checkpoint import Checkpoint
+from ..mask_decoder import MaskDecoderParts, MaskDecoderSegmenter
+from ..parts import SegmenterModule
 from .image_encoder import SamImageEncoder
-from .mask_decoder_graph import SamMaskDecoderGraph
+from .mask_decoder import SamMaskDecoderModule
 
 
 class SamPromptableSegmenter(MaskDecoderSegmenter[SamProcessor]):
@@ -25,37 +27,35 @@ class SamPromptableSegmenter(MaskDecoderSegmenter[SamProcessor]):
     IS_BOX_PADDED: ClassVar[bool] = False
 
     @classmethod
-    def load_processor(cls, weights_path: str) -> SamProcessor:
-        return SamProcessor.from_pretrained(weights_path)
+    def load_processor(cls, checkpoint: Checkpoint) -> SamProcessor:
+        return checkpoint.load_processor(SamProcessor)
 
     @classmethod
-    def load_modules(cls, weights_path: str) -> MaskDecoderModules:
-        model: SamModel = SamModel.from_pretrained(weights_path)
-        return MaskDecoderModules(
+    def load_modules(cls, checkpoint: Checkpoint) -> MaskDecoderParts[SegmenterModule]:
+        checkpoint.require_model_type(cls.BACKEND.model_types)
+        model: SamModel = checkpoint.load_model(SamModel)
+        return MaskDecoderParts(
             image_encoder=SamImageEncoder(model),
-            single_mask_decoder=SamMaskDecoderGraph(model, is_multimask=False),
-            multi_mask_decoder=SamMaskDecoderGraph(model, is_multimask=True),
+            single_mask_decoder=SamMaskDecoderModule(model, is_multimask=False),
+            multi_mask_decoder=SamMaskDecoderModule(model, is_multimask=True),
         )
 
-    def _preprocess(self, images: Sequence[Image.Image]) -> PreprocessedImages:
-        inputs: BatchEncoding = self._processor(images=list(images), images_kwargs={"return_tensors": "pt"})
+    def _preprocess(self, images: Sequence[Image.Image]) -> tuple[torch.Tensor, list[ModelFrame]]:
+        inputs: BatchEncoding = self.processor(images=list(images), images_kwargs={"return_tensors": "pt"})
         pixel_values: torch.Tensor = inputs["pixel_values"]
         original_sizes: list[list[int]] = inputs["original_sizes"].tolist()
         reshaped_sizes: list[list[int]] = inputs["reshaped_input_sizes"].tolist()
-        return PreprocessedImages(
-            pixel_values=pixel_values,
-            frames=tuple(
-                ModelFrame(
-                    image_size=ImageSize(width=original[1], height=original[0]),
-                    resized_size=ImageSize(width=reshaped[1], height=reshaped[0]),
-                    input_size=int(pixel_values.shape[-1]),
-                )
-                for original, reshaped in zip(original_sizes, reshaped_sizes, strict=True)
-            ),
-        )
+        return pixel_values, [
+            ModelFrame(
+                image_size=ImageSize(width=original[1], height=original[0]),
+                resized_size=ImageSize(width=reshaped[1], height=reshaped[0]),
+                input_size=int(pixel_values.shape[-1]),
+            )
+            for original, reshaped in zip(original_sizes, reshaped_sizes, strict=True)
+        ]
 
     def _upscale(self, low_resolution_logits: torch.Tensor, frame: ModelFrame) -> torch.Tensor:
-        upscaled: list[torch.Tensor] = self._processor.post_process_masks(
+        upscaled: list[torch.Tensor] = self.processor.post_process_masks(
             [low_resolution_logits[:, None]],
             [[frame.image_size.height, frame.image_size.width]],
             [[frame.resized_size.height, frame.resized_size.width]],

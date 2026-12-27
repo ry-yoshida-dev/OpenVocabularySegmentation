@@ -6,7 +6,7 @@ from PIL import Image
 
 class NoiseFrames:
     """
-    Frames of uniform noise that exporters track through to record the inputs of the tracking graphs.
+    Frames of uniform noise that exporters track through to record the inputs of the tracking parts.
     """
 
     SEED: ClassVar[int] = 0

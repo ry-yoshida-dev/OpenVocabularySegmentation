@@ -6,30 +6,31 @@ import numpy as np
 import pytest
 from image_container import BinaryImage
 from inference_engine.testing import InProcessTritonServer
+from model_downloader import WeightsSettings
 from PIL import Image
 from triton_serving import URL, serve
 
 from open_vocabulary_segmentation import (
     Device,
-    GraphExportSettings,
     MaskOutput,
     ObjectAppearance,
     ObjectPrompt,
     ObjectSegmentationResult,
     OnnxAccelerator,
+    OnnxExportSettings,
     OnnxRuntimeOptions,
     Precision,
     PromptableBackend,
     PromptableSegmenter,
+    PromptableSegmenterLoader,
     PromptableSegmenterSettings,
     RuntimeKind,
+    RuntimeSettings,
     TritonModelConfig,
     TritonProtocol,
 )
-from open_vocabulary_segmentation.backends.mask_decoder.export import (
-    PromptableExportManifest,
-    PromptableSegmenterOnnxExporter,
-)
+from open_vocabulary_segmentation.backends.mask_decoder.export import PromptableExportManifest
+from open_vocabulary_segmentation.backends.mask_decoder.export.onnx import PromptableSegmenterOnnxExporter
 from open_vocabulary_segmentation.object_prompt import MaskLogits
 
 BACKENDS: list[PromptableBackend] = [
@@ -62,14 +63,27 @@ TOLERANCE: float = 1e-4
 
 def torch_settings(checkpoint: Path, backend: PromptableBackend) -> PromptableSegmenterSettings:
     return PromptableSegmenterSettings(
-        backend=backend, weights_path=str(checkpoint), batch_size=2, decode_batch_size=2, device=Device.CPU
+        backend=backend,
+        weights=WeightsSettings(name=str(checkpoint)),
+        decode_batch_size=2,
+        execution=RuntimeSettings(device=Device.CPU, batch_size=2),
     )
 
 
 def exported_settings(
-    settings: PromptableSegmenterSettings, directory: Path, runtime: RuntimeKind
+    settings: PromptableSegmenterSettings,
+    directory: Path,
+    runtime: RuntimeKind,
+    protocol: TritonProtocol = TritonProtocol.HTTP,
 ) -> PromptableSegmenterSettings:
-    return dataclasses.replace(settings, weights_path=str(directory), runtime=runtime, triton_url=URL)
+    execution: RuntimeSettings = dataclasses.replace(
+        settings.execution,
+        runtime=runtime,
+        onnx_runtime=OnnxRuntimeOptions(accelerator=OnnxAccelerator.CPU),
+        triton_url=URL,
+        triton_protocol=protocol,
+    )
+    return dataclasses.replace(settings, weights=WeightsSettings(name=str(directory)), execution=execution)
 
 
 def of_mask(mask_logits: MaskLogits | None) -> MaskLogits:
@@ -144,14 +158,16 @@ def backend(request: pytest.FixtureRequest) -> PromptableBackend:
 
 @pytest.fixture(scope="module")
 def guidance(sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend) -> list[Guidance]:
-    return guidance_of(torch_settings(sam_checkpoints[backend], backend).build())
+    return guidance_of(PromptableSegmenterLoader.load(torch_settings(sam_checkpoints[backend], backend)))
 
 
 @pytest.fixture(scope="module")
 def expected_results(
     sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend, guidance: list[Guidance]
 ) -> list[ObjectSegmentationResult]:
-    return segment_everything(torch_settings(sam_checkpoints[backend], backend).build(), guidance)
+    return segment_everything(
+        PromptableSegmenterLoader.load(torch_settings(sam_checkpoints[backend], backend)), guidance
+    )
 
 
 @pytest.fixture(scope="module")
@@ -171,12 +187,12 @@ def triton_export(
     PromptableSegmenterOnnxExporter().export(
         torch_settings(sam_checkpoints[backend], backend),
         directory,
-        GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="segmenter"),
+        OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="segmenter"),
     )
     return directory
 
 
-def test_onnx_export_writes_the_three_graphs_the_processor_and_the_manifest(
+def test_onnx_export_writes_the_three_parts_the_processor_and_the_manifest(
     sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend, onnx_export: Path
 ) -> None:
     manifest: PromptableExportManifest = PromptableExportManifest.read(onnx_export)
@@ -204,12 +220,11 @@ def test_onnx_segmenter_matches_the_pytorch_segmenter(
     guidance: list[Guidance],
     expected_results: list[ObjectSegmentationResult],
 ) -> None:
-    settings: PromptableSegmenterSettings = dataclasses.replace(
-        exported_settings(torch_settings(sam_checkpoints[backend], backend), onnx_export, RuntimeKind.ONNX),
-        onnx_runtime=OnnxRuntimeOptions(accelerator=OnnxAccelerator.CPU),
+    settings: PromptableSegmenterSettings = exported_settings(
+        torch_settings(sam_checkpoints[backend], backend), onnx_export, RuntimeKind.ONNX
     )
-    segmenter: PromptableSegmenter = settings.build()
-    assert segmenter.source_weights_path == str(sam_checkpoints[backend])
+    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(settings)
+    assert segmenter.weights_name == str(sam_checkpoints[backend])
     assert_same_segmentations(segment_everything(segmenter, guidance), expected_results)
 
 
@@ -224,11 +239,10 @@ def test_triton_segmenter_matches_the_pytorch_segmenter(
     protocol: TritonProtocol,
 ) -> None:
     server: InProcessTritonServer = serve(monkeypatch, triton_export, protocol)
-    settings: PromptableSegmenterSettings = dataclasses.replace(
-        exported_settings(torch_settings(sam_checkpoints[backend], backend), triton_export, RuntimeKind.TRITON),
-        triton_protocol=protocol,
+    settings: PromptableSegmenterSettings = exported_settings(
+        torch_settings(sam_checkpoints[backend], backend), triton_export, RuntimeKind.TRITON, protocol
     )
-    assert_same_segmentations(segment_everything(settings.build(), guidance), expected_results)
+    assert_same_segmentations(segment_everything(PromptableSegmenterLoader.load(settings), guidance), expected_results)
     assert set(server.requests) == {
         "segmenter_image_encoder",
         "segmenter_single_mask_decoder",
@@ -242,7 +256,7 @@ def test_triton_export_serves_the_decoders_without_server_batching(
     PromptableSegmenterOnnxExporter().export(
         torch_settings(sam_checkpoints[PromptableBackend.SAM2], PromptableBackend.SAM2),
         tmp_path,
-        GraphExportSettings(
+        OnnxExportSettings(
             runtime=RuntimeKind.TRITON,
             triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
         ),
@@ -250,7 +264,7 @@ def test_triton_export_serves_the_decoders_without_server_batching(
     manifest: PromptableExportManifest = PromptableExportManifest.read(tmp_path)
     prefix: str = sam_checkpoints[PromptableBackend.SAM2].name
     assert manifest.runtime is RuntimeKind.TRITON
-    assert manifest.image_encoder == f"{prefix}_{PromptableSegmenterOnnxExporter.IMAGE_ENCODER_ROLE}"
+    assert manifest.image_encoder == f"{prefix}_image_encoder"
     repository: Path = tmp_path / PromptableExportManifest.TRITON_REPOSITORY_DIRECTORY
     assert sorted(path.name for path in repository.iterdir()) == [
         f"{prefix}_image_encoder",
@@ -275,18 +289,18 @@ def test_exports_load_with_their_own_runtime_and_backend_only(
     )
     PromptableSegmenterOnnxExporter().export(settings, tmp_path / "onnx")
     PromptableSegmenterOnnxExporter().export(
-        settings, tmp_path / "triton", GraphExportSettings(runtime=RuntimeKind.TRITON)
+        settings, tmp_path / "triton", OnnxExportSettings(runtime=RuntimeKind.TRITON)
     )
     with pytest.raises(ValueError, match="exported for runtime triton, not onnx"):
-        exported_settings(settings, tmp_path / "triton", RuntimeKind.ONNX).build()
+        PromptableSegmenterLoader.load(exported_settings(settings, tmp_path / "triton", RuntimeKind.ONNX))
     serve(monkeypatch, tmp_path / "onnx", TritonProtocol.HTTP)
     with pytest.raises(ValueError, match="exported for runtime onnx, not triton"):
-        exported_settings(settings, tmp_path / "onnx", RuntimeKind.TRITON).build()
+        PromptableSegmenterLoader.load(exported_settings(settings, tmp_path / "onnx", RuntimeKind.TRITON))
     other_backend: PromptableSegmenterSettings = dataclasses.replace(
         exported_settings(settings, tmp_path / "onnx", RuntimeKind.ONNX), backend=PromptableBackend.EDGETAM
     )
     with pytest.raises(ValueError, match="exported from a sam2 checkpoint"):
-        other_backend.build()
+        PromptableSegmenterLoader.load(other_backend)
 
 
 def test_only_sam_family_checkpoints_loaded_with_pytorch_are_exported(
@@ -295,27 +309,13 @@ def test_only_sam_family_checkpoints_loaded_with_pytorch_are_exported(
     settings: PromptableSegmenterSettings = torch_settings(
         sam_checkpoints[PromptableBackend.SAM], PromptableBackend.SAM
     )
-    with pytest.raises(ValueError, match="cannot be exported"):
+    with pytest.raises(ValueError, match="are not exported"):
         PromptableSegmenterOnnxExporter().export(
             dataclasses.replace(settings, backend=PromptableBackend.FLORENCE2), tmp_path / "unsupported"
         )
     with pytest.raises(ValueError, match="with runtime pytorch"):
         PromptableSegmenterOnnxExporter().export(
-            dataclasses.replace(settings, runtime=RuntimeKind.ONNX), tmp_path / "exported"
+            exported_settings(settings, tmp_path, RuntimeKind.ONNX), tmp_path / "exported"
         )
     assert not (tmp_path / "unsupported").exists()
     assert not (tmp_path / "exported").exists()
-
-
-def test_settings_check_the_exported_graph_options(sam_checkpoints: dict[PromptableBackend, Path]) -> None:
-    settings: PromptableSegmenterSettings = torch_settings(
-        sam_checkpoints[PromptableBackend.SAM], PromptableBackend.SAM
-    )
-    with pytest.raises(ValueError, match="needs precision float32"):
-        dataclasses.replace(settings, runtime=RuntimeKind.ONNX, precision=Precision.BFLOAT16)
-    with pytest.raises(ValueError, match="triton_url"):
-        dataclasses.replace(settings, triton_url=" ")
-    with pytest.raises(ValueError, match="accelerator coreml cannot run on device cpu"):
-        dataclasses.replace(
-            settings, runtime=RuntimeKind.ONNX, onnx_runtime=OnnxRuntimeOptions(accelerator=OnnxAccelerator.COREML)
-        )

@@ -6,18 +6,21 @@ import pytest
 from array_type import BoolArray, FloatArray
 from geometry import Box2DFormat, Boxes2D
 from image_container import ChannelOrder, ImageContainer
+from license_kit import License
+from model_downloader import WeightsSettings
 from PIL import Image
 
 from open_vocabulary_segmentation import (
     BoxExemplars,
+    DetectionThresholds,
     Device,
     ImageExemplars,
     ImageSize,
     OpenVocabularySegmenter,
     Prompt,
     PromptKind,
+    RuntimeSettings,
     SegmentationResult,
-    SegmentationThresholds,
     SegmenterBackend,
     SegmenterSettings,
     TextQuery,
@@ -40,7 +43,7 @@ class StubSegmenter(OpenVocabularySegmenter):
     BACKENDS: ClassVar[frozenset[SegmenterBackend]] = frozenset({SegmenterBackend.SAM3})
 
     def __init__(self, settings: SegmenterSettings) -> None:
-        super().__init__(settings)
+        super().__init__(settings, License.MIT)
         self.mini_batch_sizes: list[int] = []
         self.query_ids: list[int] = QUERY_IDS
         self.received_modes: list[str] = []
@@ -84,10 +87,9 @@ class ExemplarSegmenter(StubSegmenter):
 def build_settings(nms_iou_threshold: float | None = None) -> SegmenterSettings:
     return SegmenterSettings(
         backend=SegmenterBackend.SAM3,
-        weights_path="stub",
-        thresholds=SegmentationThresholds(confidence_threshold=0.5, nms_iou_threshold=nms_iou_threshold),
-        batch_size=2,
-        device=Device.CPU,
+        weights=WeightsSettings(name="stub"),
+        thresholds=DetectionThresholds(confidence_threshold=0.5, nms_iou_threshold=nms_iou_threshold),
+        execution=RuntimeSettings(device=Device.CPU, batch_size=2),
     )
 
 
@@ -142,8 +144,8 @@ def test_result_count_must_match_the_mini_batch() -> None:
 def test_settings_of_another_backend_are_rejected() -> None:
     settings: SegmenterSettings = SegmenterSettings(
         backend=SegmenterBackend.FLORENCE2,
-        weights_path="stub",
-        thresholds=SegmentationThresholds(confidence_threshold=0.0, nms_iou_threshold=None),
+        weights=WeightsSettings(name="stub"),
+        thresholds=DetectionThresholds(confidence_threshold=0.0, nms_iou_threshold=None),
     )
     with pytest.raises(ValueError, match=r"needs settings of \['sam3'\]"):
         StubSegmenter(settings)

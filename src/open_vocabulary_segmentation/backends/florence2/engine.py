@@ -1,21 +1,23 @@
 from collections.abc import Sequence
-from typing import ClassVar, cast
+from dataclasses import dataclass, field
+from typing import ClassVar, Self, cast
 
 import torch
 from array_type import BoolArray
 from image_size import ImageSize
-from inference_engine import HostUpload, TorchRuntime
+from inference_engine import HostUpload, RuntimeSettings, TorchRuntime
 from open_vocabulary_detector.backends.florence2 import LocationParser, TaskText, TokenGenerator
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Florence2ForConditionalGeneration, Florence2Processor
 
-from ..checkpoint_config import CheckpointConfig
+from ..checkpoint import Checkpoint
 from .detected_region import DetectedRegion
 from .location_tokens import LocationTokens
 from .polygon_parser import PolygonParser
 from .polygon_rasterizer import PolygonRasterizer
 
 
+@dataclass(eq=False)
 class Florence2Engine:
     """
     Florence-2 tasks shared by the Florence-2 segmenters, backed by ``transformers.Florence2ForConditionalGeneration``.
@@ -24,6 +26,15 @@ class Florence2Engine:
     writing boxes or polygons as location tokens. ``<OPEN_VOCABULARY_DETECTION>`` writes the boxes of every instance
     of a phrase, ``<REGION_TO_SEGMENTATION>`` the polygon of a box, and ``<REFERRING_EXPRESSION_SEGMENTATION>`` the
     polygons of the single object a phrase refers to. Region generations are batched by ``REGION_CHUNK_SIZE``.
+
+    Attributes
+    ----------
+    model : Florence2ForConditionalGeneration
+        Model prepared by ``runtime``.
+    processor : Florence2Processor
+        Processor of the checkpoint of the model.
+    runtime : TorchRuntime
+        Device and dtype the model runs with.
     """
 
     MODEL_TYPES: ClassVar[frozenset[str]] = frozenset({"florence2"})
@@ -34,28 +45,41 @@ class Florence2Engine:
     BEAM_COUNT: ClassVar[int] = 3
     REGION_CHUNK_SIZE: ClassVar[int] = 8
 
-    def __init__(self, weights_path: str, runtime: TorchRuntime) -> None:
+    model: Florence2ForConditionalGeneration
+    processor: Florence2Processor
+    runtime: TorchRuntime
+    _task_text: TaskText = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self._task_text = TaskText(self.processor)
+
+    @classmethod
+    def from_checkpoint(cls, checkpoint: Checkpoint, execution: RuntimeSettings) -> Self:
         """
-        Check the checkpoint, then load the processor and model.
+        Load Florence-2 and prepare it to run with PyTorch.
 
         Parameters
         ----------
-        weights_path : str
-            Hugging Face Hub model id or local checkpoint directory.
-        runtime : TorchRuntime
-            Device and dtype to run the model with.
+        checkpoint : Checkpoint
+            Checkpoint to load.
+        execution : RuntimeSettings
+            Device and precision to run the model with.
+
+        Returns
+        -------
+        Self
+            Loaded engine.
 
         Raises
         ------
         ValueError
             If the checkpoint is not one of ``MODEL_TYPES``.
         """
-        CheckpointConfig.require_model_type(weights_path, self.MODEL_TYPES)
-        self._runtime: TorchRuntime = runtime
-        self._processor: Florence2Processor = Florence2Processor.from_pretrained(weights_path)
-        self._model: Florence2ForConditionalGeneration = Florence2ForConditionalGeneration.from_pretrained(weights_path)
-        self._runtime.prepare_model(self._model)
-        self._task_text: TaskText = TaskText(self._processor)
+        checkpoint.require_model_type(cls.MODEL_TYPES)
+        runtime: TorchRuntime = TorchRuntime(execution.device, execution.precision)
+        model: Florence2ForConditionalGeneration = checkpoint.load_model(Florence2ForConditionalGeneration)
+        runtime.prepare_model(model)
+        return cls(model=model, processor=checkpoint.load_processor(Florence2Processor), runtime=runtime)
 
     def preprocess(self, images: Sequence[Image.Image]) -> torch.Tensor:
         """
@@ -71,8 +95,8 @@ class Florence2Engine:
         torch.Tensor
             Pixel values on the runtime device and dtype, shape (B, C, S, S).
         """
-        image_inputs: BatchFeature = self._processor.image_processor(images=list(images), return_tensors="pt")
-        return self._runtime.to_model_input(image_inputs["pixel_values"])
+        image_inputs: BatchFeature = self.processor.image_processor(images=list(images), return_tensors="pt")
+        return self.runtime.to_model_input(image_inputs["pixel_values"])
 
     def detect_regions(self, pixel_values: torch.Tensor, query_texts: Sequence[str]) -> list[DetectedRegion]:
         """
@@ -186,17 +210,17 @@ class Florence2Engine:
         return masks
 
     def _generate(self, pixel_values: torch.Tensor, task_texts: Sequence[str]) -> list[str]:
-        encoding: BatchEncoding = self._processor.tokenizer(
+        encoding: BatchEncoding = self.processor.tokenizer(
             list(task_texts), add_special_tokens=False, padding=True, return_tensors="pt"
         )
         with torch.inference_mode():
-            generated_ids: torch.Tensor = cast(TokenGenerator, self._model).generate(
-                input_ids=self._runtime.to_device(encoding["input_ids"]),
-                attention_mask=self._runtime.to_device(encoding["attention_mask"]),
+            generated_ids: torch.Tensor = cast(TokenGenerator, self.model).generate(
+                input_ids=self.runtime.to_device(encoding["input_ids"]),
+                attention_mask=self.runtime.to_device(encoding["attention_mask"]),
                 pixel_values=pixel_values,
                 max_new_tokens=self.MAX_NEW_TOKENS,
                 num_beams=self.BEAM_COUNT,
                 do_sample=False,
             )
-        generated_texts: list[str] = self._processor.tokenizer.batch_decode(generated_ids, skip_special_tokens=False)
+        generated_texts: list[str] = self.processor.tokenizer.batch_decode(generated_ids, skip_special_tokens=False)
         return generated_texts

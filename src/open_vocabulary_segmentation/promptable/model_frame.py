@@ -45,6 +45,29 @@ class ModelFrame:
                 + f"{self.input_size} model input."
             )
 
+    @classmethod
+    def stretched(cls, image_size: ImageSize, input_size: int) -> "ModelFrame":
+        """
+        Frame of an image stretched over the whole square, as every family but SAM preprocesses it.
+
+        Parameters
+        ----------
+        image_size : ImageSize
+            Size of the source image.
+        input_size : int
+            Side of the square model input in pixels.
+
+        Returns
+        -------
+        ModelFrame
+            Frame without padding.
+        """
+        return cls(
+            image_size=image_size,
+            resized_size=ImageSize(width=input_size, height=input_size),
+            input_size=input_size,
+        )
+
     @property
     def scale_xy(self) -> Float64Array:
         """

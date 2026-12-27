@@ -5,7 +5,7 @@ from geometry import Box2DFormat
 from image_container import BinaryImage
 
 from open_vocabulary_segmentation import ImageSize, Prompt, SegmentationResult, TextQuery
-from open_vocabulary_segmentation.result import MaskOverlap
+from open_vocabulary_segmentation.results import MaskOverlap
 
 IMAGE_SIZE: ImageSize = ImageSize(width=10, height=8)
 PROMPT: Prompt = Prompt.from_texts({"car": ("car", "suv"), "dog": ("dog",)})

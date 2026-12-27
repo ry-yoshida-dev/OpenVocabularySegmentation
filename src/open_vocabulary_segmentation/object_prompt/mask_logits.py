@@ -4,7 +4,7 @@ import numpy as np
 from array_type import Float32Array
 from image_size import ImageSize
 
-from ..options import PromptableBackend
+from ..backends import PromptableBackend
 
 
 @dataclass(frozen=True, eq=False)
@@ -21,8 +21,8 @@ class MaskLogits:
         Logits over the model input frame, shape (h, w), e.g. (256, 256) for SAM and SAM 2, (288, 288) for SAM 3.
     backend : PromptableBackend
         Family of the model that predicted the logits.
-    weights_path : str
-        Checkpoint that predicted the logits.
+    weights_name : str
+        Name of the weights that predicted the logits.
     image_size : ImageSize
         Size of the image the logits were predicted for.
 
@@ -34,7 +34,7 @@ class MaskLogits:
 
     logits: Float32Array
     backend: PromptableBackend
-    weights_path: str
+    weights_name: str
     image_size: ImageSize
 
     def __post_init__(self) -> None:
@@ -44,7 +44,7 @@ class MaskLogits:
             raise ValueError("logits must be finite.")
         object.__setattr__(self, "logits", np.ascontiguousarray(self.logits, dtype=np.float32))
 
-    def is_compatible_with(self, backend: PromptableBackend, weights_path: str, image_size: ImageSize) -> bool:
+    def is_compatible_with(self, backend: PromptableBackend, weights_name: str, image_size: ImageSize) -> bool:
         """
         Check whether the logits can prompt a model on an image.
 
@@ -52,8 +52,8 @@ class MaskLogits:
         ----------
         backend : PromptableBackend
             Family of the model to prompt.
-        weights_path : str
-            Checkpoint of the model to prompt.
+        weights_name : str
+            Name of the weights of the model to prompt.
         image_size : ImageSize
             Size of the image to segment.
 
@@ -62,4 +62,4 @@ class MaskLogits:
         bool
             True if the logits come from the same checkpoint and image size.
         """
-        return self.backend is backend and self.weights_path == weights_path and self.image_size == image_size
+        return self.backend is backend and self.weights_name == weights_name and self.image_size == image_size

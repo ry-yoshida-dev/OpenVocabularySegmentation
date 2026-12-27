@@ -4,8 +4,8 @@
 
 Concrete implementations of every interface of the package. Each implementation takes the common settings of its
 interface, declares the backend it serves, checks the checkpoint's `model_type` before loading
-(`CheckpointConfig`) and runs its model through a `TorchRuntime`; SAM-family promptable segmenters run graphs of their
-model (`MaskDecoderTowers`), by PyTorch or by the runtime of an export.
+(`Checkpoint`) and runs its model through a `TorchRuntime`; SAM-family promptable segmenters run parts of their
+model (`MaskDecoderParts`), by PyTorch or by the runtime of an export.
 
 | Interface | SAM | SAM 2 | SAM 3 | EdgeTAM | Florence-2 |
 | --------- | --- | ----- | ----- | ------- | ---------- |
@@ -15,26 +15,33 @@ model (`MaskDecoderTowers`), by PyTorch or by the runtime of an export.
 | `ObjectTracker` | - | `MemoryObjectTracker` | `MemoryObjectTracker` | `MemoryObjectTracker` | - |
 | `ConceptTracker` | - | - | `Sam3ConceptTracker` | - | - |
 
-Nothing is imported eagerly: settings import only the sub-package of the requested backend, so importing
-`open_vocabulary_segmentation` loads no `transformers` model.
+Only the Enums naming the backends are imported eagerly: a loader imports the sub-package of the requested backend, so
+importing `open_vocabulary_segmentation` loads no `transformers` model.
 
-Export to ONNX Runtime and Triton sits with the code it exports. The exporters are imported from these sub-packages only,
-so that settings can be read and checkpoints run without what an export needs:
+Export to ONNX Runtime and Triton sits with the code it exports: `export/` opens exports, and its `onnx/` folder writes
+them. The exporters are imported from these folders only, so exports open and checkpoints run without what an export
+needs:
 
 | Exported | Exporter | Sub-package |
 | -------- | -------- | ----------- |
-| Promptable segmenters of the SAM families, also for box-prompted segmenters | `PromptableSegmenterOnnxExporter` | [mask_decoder/export/](./mask_decoder/export/README.md) |
-| SAM 3 concept segmentation | `Sam3ConceptOnnxExporter` | [sam3/concept_export/](./sam3/concept_export/README.md) |
-| Object trackers | `TrackerOnnxExporter` | [memory_tracker/export/](./memory_tracker/export/README.md) |
-| SAM 3 concept tracker | `ConceptTrackerOnnxExporter` | [sam3/concept_tracker_export/](./sam3/concept_tracker_export/README.md) |
+| Promptable segmenters of the SAM families, also for box-prompted segmenters | `PromptableSegmenterOnnxExporter` | [mask_decoder/export/onnx/](./mask_decoder/export/onnx/README.md) |
+| SAM 3 concept segmentation | `Sam3ConceptOnnxExporter` | [sam3/concept_export/onnx/](./sam3/concept_export/onnx/README.md) |
+| Object trackers | `TrackerOnnxExporter` | [memory_tracker/export/onnx/](./memory_tracker/export/onnx/README.md) |
+| SAM 3 concept tracker | `ConceptTrackerOnnxExporter` | [sam3/concept_tracker_export/onnx/](./sam3/concept_tracker_export/onnx/README.md) |
 
 ## Components
 
 | Component | Description |
 | --------- | ----------- |
-| [checkpoint_config.py](./checkpoint_config.py) | `CheckpointConfig`: that of OpenVocabularyDetector, which reads the `model_type` of a checkpoint, with a check that it is an expected one. |
-| [exported_model_weights.py](./exported_model_weights.py) | `ExportedModelWeights`: saves the configuration and the weights a model running exported graphs keeps, and assigns them to a model rebuilt on the meta device. |
-| [tracker_export/](./tracker_export/README.md) | `RecordedGraphs`: what the exporters of the object and concept trackers share, recording an example run to trace the graphs on. |
+| [segmenter.py](./segmenter.py) | `SegmenterBackend`: open-vocabulary segmentation backends, whether they need a box detector and whether they are exported. |
+| [promptable.py](./promptable.py) | `PromptableBackend`: promptable segmentation backends, the prompt elements each takes, its checkpoints, the catalog of those declared, and its segmenter class. |
+| [tracker.py](./tracker.py) | `TrackerBackend`: object tracking backends, their checkpoints and the catalog of those declared. |
+| [prompt_element.py](./prompt_element.py) | `PromptElement`: point, box, mask and appearance, the elements a promptable backend may take. |
+| [checkpoint.py](./checkpoint.py) | `Checkpoint`: a checkpoint or export directory whose use has been checked, with its license; checks its `model_type` and loads its model and processor. |
+| [parts/](./parts/README.md) | `SegmenterModule`, `ImageEncoderModule` and `ModelParts`: what the parts of every SAM-family model share. |
+| [export_manifest.py](./export_manifest.py) | `SegmenterExportManifest`: base of the manifests of the exports, which checks that an export was made for the runtime of the settings and opens its parts. |
+| [exported_model_weights.py](./exported_model_weights.py) | `ExportedModelWeights`: saves the configuration and the weights a model running exported parts keeps, and assigns them to a model rebuilt on the meta device. |
+| [tracker_export/](./tracker_export/README.md) | `RecordedParts` and `TrackerOnnxSource`: what the exporters of the object and concept trackers share, recording an example run to trace the parts on. |
 | [mask_decoder/](./mask_decoder/README.md) | `MaskDecoderSegmenter`: shared prompt grouping, decoding and scoring of SAM-family promptable segmenters. |
 | [box_prompted/](./box_prompted/README.md) | `BoxPromptedSegmenter`: open-vocabulary detector boxes masked by a promptable segmenter (Grounded-SAM). |
 | [sam/](./sam/README.md) | SAM promptable segmenter. |

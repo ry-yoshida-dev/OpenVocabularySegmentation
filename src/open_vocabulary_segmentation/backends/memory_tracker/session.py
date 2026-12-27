@@ -136,12 +136,12 @@ class MemoryTrackingSession(TrackingSession):
         pixel_values: torch.Tensor = self._runtime.to_model_input(inputs["pixel_values"][0])
         if not self._object_ids:
             self._inference_session.add_new_frame(pixel_values, frame_index)
-            self._prune(frame_index)
+            self._pruner.prune(self._inference_session, frame_index)
             return TrackedFrame.empty(frame_index, image_size)
         self._add_all_inputs(frame_index, prompts, image_size)
         output: MemoryTrackerOutput = self._run(frame_index, pixel_values)
         self._keep_as_conditioning(frame_index, prompts)
-        self._prune(frame_index)
+        self._pruner.prune(self._inference_session, frame_index)
         return self._tracked_frame_of(output, image_size)
 
     def _reset(self) -> None:
@@ -266,16 +266,3 @@ class MemoryTrackingSession(TrackingSession):
             tracking_outputs: dict[int, object] = outputs[HistoryPruner.NON_CONDITIONING_OUTPUTS_KEY]
             if frame_index in tracking_outputs:
                 outputs[HistoryPruner.CONDITIONING_OUTPUTS_KEY][frame_index] = tracking_outputs.pop(frame_index)
-
-    def _prune(self, frame_index: int) -> None:
-        output_dicts: dict[int, dict[str, dict[int, object]]] = self._inference_session.output_dict_per_obj
-        tracked_frames_per_object: dict[int, dict[int, object]] = self._inference_session.frames_tracked_per_obj
-        point_inputs: dict[int, dict[int, object]] = self._inference_session.point_inputs_per_obj
-        mask_inputs: dict[int, dict[int, object]] = self._inference_session.mask_inputs_per_obj
-        self._pruner.prune(
-            frame_index,
-            self._inference_session.processed_frames,
-            output_dicts,
-            tracked_frames_per_object,
-            (point_inputs, mask_inputs),
-        )

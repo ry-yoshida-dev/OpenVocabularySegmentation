@@ -6,7 +6,7 @@ from array_type import Float64Array, Int64Array
 from image_size import ImageSize
 from open_vocabulary_detector import Prompt
 
-from ...result import Segmentation, SegmentationResult
+from ...results import Segmentation, SegmentationResult
 from .instance import TrackedSegmentation
 
 

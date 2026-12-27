@@ -1,23 +1,23 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import ClassVar
 
 import numpy as np
 import torch
 from array_type import BoolArray
 from image_size import ImageSize
-from inference_engine import TorchRuntime
 from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 
+from ...backends import SegmenterBackend
 from ...exemplars import ImageExemplars
-from ...options import SegmenterBackend
-from ...result import SegmentationResult
+from ...results import SegmentationResult
 from ...segmenter import OpenVocabularySegmenter
-from ...settings import SegmenterSettings
 from .detected_region import DetectedRegion
 from .engine import Florence2Engine
 
 
+@dataclass(eq=False)
 class Florence2Segmenter(OpenVocabularySegmenter):
     """
     Florence-2 open-vocabulary instance segmenter.
@@ -27,29 +27,26 @@ class Florence2Segmenter(OpenVocabularySegmenter):
     writes the polygon of each box. Images are preprocessed once per mini-batch and shared by both steps. The model
     gives no score, so every instance has the confidence ``SEGMENTATION_CONFIDENCE``; a box whose polygon encloses
     no pixel is dropped.
+
+    Attributes
+    ----------
+    settings : SegmenterSettings
+        Batching and thresholds; device and precision are those of ``engine``.
+    license : LicenseExpression
+        License of the weights with the terms of their training datasets.
+    engine : Florence2Engine
+        Florence-2 model and its processor.
+
+    Raises
+    ------
+    ValueError
+        If the settings are for another backend.
     """
 
     BACKENDS: ClassVar[frozenset[SegmenterBackend]] = frozenset({SegmenterBackend.FLORENCE2})
     SEGMENTATION_CONFIDENCE: ClassVar[float] = 1.0
 
-    def __init__(self, settings: SegmenterSettings) -> None:
-        """
-        Load the Florence-2 engine.
-
-        Parameters
-        ----------
-        settings : SegmenterSettings
-            Florence-2 checkpoint, batching, device, precision and thresholds.
-
-        Raises
-        ------
-        ValueError
-            If the checkpoint is not a Florence-2 checkpoint.
-        """
-        super().__init__(settings)
-        self._engine: Florence2Engine = Florence2Engine(
-            settings.weights_path, TorchRuntime(settings.device, settings.precision)
-        )
+    engine: Florence2Engine
 
     @property
     def supported_prompt_kinds(self) -> frozenset[PromptKind]:
@@ -66,10 +63,10 @@ class Florence2Segmenter(OpenVocabularySegmenter):
     def _segment_mini_batch(
         self, images: Sequence[Image.Image], prompt: Prompt, exemplars: Sequence[ImageExemplars | None]
     ) -> list[SegmentationResult]:
-        pixel_values: torch.Tensor = self._engine.preprocess(images)
+        pixel_values: torch.Tensor = self.engine.preprocess(images)
         image_sizes: list[ImageSize] = [ImageSize.from_image(image) for image in images]
-        regions: list[DetectedRegion] = self._engine.detect_regions(pixel_values, prompt.query_texts)
-        region_masks: list[BoolArray] = self._engine.segment_regions(pixel_values, regions, image_sizes)
+        regions: list[DetectedRegion] = self.engine.detect_regions(pixel_values, prompt.query_texts)
+        region_masks: list[BoolArray] = self.engine.segment_regions(pixel_values, regions, image_sizes)
         results: list[SegmentationResult] = []
         for image_index, image_size in enumerate(image_sizes):
             region_indices: list[int] = [

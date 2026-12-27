@@ -11,6 +11,7 @@ masks for them. SAM was trained with mask prompts only next to points, so a mask
 
 | Component | Description |
 | --------- | ----------- |
+| [weights.py](./weights.py) | `SAM_WEIGHTS`: the checkpoints, pinned and verified, with their license. |
 | [segmenter.py](./segmenter.py) | `SamPromptableSegmenter`. |
-| [image_encoder.py](./image_encoder.py) | `SamImageEncoder`: image embedding graph. |
-| [mask_decoder_graph.py](./mask_decoder_graph.py) | `SamMaskDecoderGraph`: prompt encoder and mask decoder graph of one mask head. |
+| [image_encoder.py](./image_encoder.py) | `SamImageEncoder`: image embedding part. |
+| [mask_decoder.py](./mask_decoder.py) | `SamMaskDecoderModule`: prompt encoder and mask decoder part of one mask head. |

@@ -5,7 +5,7 @@ from image_container import ArrayImageContainer, ChannelOrder, ImageContainer, P
 from PIL import Image
 
 from open_vocabulary_segmentation import ImageSize, Prompt, Segmentation, SegmentationResult
-from open_vocabulary_segmentation.result import MaskContour
+from open_vocabulary_segmentation.results import MaskContour
 
 IMAGE_SIZE: ImageSize = ImageSize(width=12, height=10)
 

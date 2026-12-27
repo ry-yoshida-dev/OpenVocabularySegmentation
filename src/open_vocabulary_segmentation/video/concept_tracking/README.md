@@ -21,7 +21,8 @@ again under a new id.
 | --------- | ----------- |
 | [tracker.py](./tracker.py) | `ConceptTracker`: base holding the model; validates the prompt and frames and opens sessions. |
 | [session.py](./session.py) | `ConceptTrackingSession`: propagation passes, streaming, reset and track removal, independent of the model. |
-| [settings.py](./settings.py) | `ConceptTrackerSettings`: weights, score thresholds, parameters, the fields of `RuntimeSettings`, state placement and stream limits; builds the tracker on a checkpoint or an export directory. |
+| [settings.py](./settings.py) | `ConceptTrackerSettings`: weights, score thresholds, parameters, state placement, stream limits and how the model runs (`execution`). |
+| [loader.py](./loader.py) | `ConceptTrackerLoader`: loads the tracker of the settings from a checkpoint or an export directory. |
 | [parameters.py](./parameters.py) | `ConceptTrackingParameters`: overrides of the detection-tracking fusion; `None` keeps the checkpoint value. |
 | [frame.py](./frame.py) | `ConceptFrame`: instances of one frame with their track ids and tracker scores; lookup by track, class filter, track map. |
 | [instance.py](./instance.py) | `TrackedSegmentation`: one instance with its track id, frame index and tracker score. |
@@ -29,7 +30,9 @@ again under a new id.
 ## Examples
 
 ```python
-tracker = ConceptTrackerSettings(weights_path="facebook/sam3", confidence_threshold=0.5).build()
+tracker = ConceptTrackerLoader.load(
+    ConceptTrackerSettings(weights=WeightsSettings(name="facebook/sam3"), confidence_threshold=0.5)
+)
 session = tracker.start_session(frames, Prompt.from_texts({"person": ("person",), "car": ("car", "truck")}))
 for frame in session.propagate():
     for tracked in frame:
