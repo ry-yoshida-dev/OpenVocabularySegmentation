@@ -17,6 +17,7 @@ from transformers import (
 
 from ....backends import ObjectTrackerBackend
 from ....loading.checkpoint import Checkpoint
+from ....preprocessing import VideoFrameConverter
 from ....video.object_tracking import (
     ObjectTracker,
     ObjectTrackerSettings,
@@ -172,7 +173,7 @@ class MemoryObjectTracker(ObjectTracker):
     def _start_offline(self, frames: Sequence[Image.Image]) -> ObjectTrackingSession:
         frame_device: torch.device = self._device_of(self.settings.is_frame_storage_on_device)
         inference_session: MemoryInferenceSession = self.processor.init_video_session(
-            video=list(frames),
+            video=VideoFrameConverter.to_channels_first(frames),
             inference_device=self.device_placement.device,
             inference_state_device=self._device_of(self.settings.is_tracking_state_on_device),
             processing_device=frame_device,

@@ -282,3 +282,16 @@ def test_threads_segmenting_different_prompts_keep_their_own_encoding(
             assert list(pool.map(segmenter.is_every_encoding_own, prompts)) == [True, True]
     finally:
         sys.setswitchinterval(interval)
+
+
+def test_boxes_replacing_the_text_run_once_for_all_queries_of_their_class(
+    recorded: tuple[Sam3Segmenter, RecordingRuntime],
+) -> None:
+    segmenter, detector = recorded
+    exemplars: ImageExemplars = ImageExemplars(
+        {"car": BoxExemplars(positive_boxes=xyxy([[4.0, 6.0, 20.0, 24.0]]), is_text_ignored=True)}
+    )
+    prompt: Prompt = Prompt.from_texts({"car": ("car", "suv"), "dog": ("dog",)})
+    result: SegmentationResult = segmenter.segment(noise_image((40, 30), seed=0), prompt, exemplars)
+    assert len(detector.calls) == 2
+    assert set(result.query_ids.tolist()) <= {0, 2}

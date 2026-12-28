@@ -119,6 +119,8 @@ def test_tracked_frame_tools() -> None:
         image_size=FRAME_SIZE,
     )
     assert len(hidden.visible_objects()) == 0
+    assert frame.visible_objects(0.9).object_ids.tolist() == [7, 2]
+    assert len(frame.visible_objects(0.95)) == 0
     assert hidden.object(1).box is None
     with pytest.raises(ValueError, match="unique"):
         build_frame(0, [1, 1])

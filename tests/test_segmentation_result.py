@@ -48,6 +48,7 @@ def test_from_masks_drops_empty_masks_and_derives_boxes() -> None:
 def test_filter_and_sort() -> None:
     result: SegmentationResult = build_result()
     assert result.filter_by_confidence(0.65).confidences.tolist() == pytest.approx([0.9, 0.7])
+    assert result.filter_by_confidence(0.7).confidences.tolist() == pytest.approx([0.9, 0.7])
     assert result.sort_by_confidence().confidences.tolist() == pytest.approx([0.9, 0.7, 0.6, 0.3])
 
 
