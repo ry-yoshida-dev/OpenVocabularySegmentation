@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import ClassVar, Self, cast
 
@@ -6,9 +6,10 @@ import torch
 from array_type import BoolArray
 from image_tools import ImageSize
 from inference_engine import HostUploader, RuntimeSettings, TorchDevicePlacement
-from open_vocabulary_detector.backends.florence2 import LocationParser, TaskTextWriter, TokenGenerator
+from open_vocabulary_detector.backends.florence2 import LocationParser, TaskTextWriter
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Florence2ForConditionalGeneration, Florence2Processor
+from transformers.modeling_outputs import BaseModelOutput, BaseModelOutputWithPooling
 
 from ...loading.checkpoint import Checkpoint
 from .detected_region import DetectedRegion
@@ -26,6 +27,8 @@ class Florence2Engine:
     writing boxes or polygons as location tokens. ``<OPEN_VOCABULARY_DETECTION>`` writes the boxes of every instance
     of a phrase, ``<REGION_TO_SEGMENTATION>`` the polygon of a box, and ``<REFERRING_EXPRESSION_SEGMENTATION>`` the
     polygons of the single object a phrase refers to. Region generations are batched by ``REGION_CHUNK_SIZE``.
+    Every task reads the image features of ``encode_images``, so an image is encoded once for all its phrases and
+    boxes.
 
     Attributes
     ----------
@@ -100,14 +103,39 @@ class Florence2Engine:
         image_inputs: BatchFeature = self.processor.image_processor(images=list(images), return_tensors="pt")
         return self.device_placement.to_model_input(image_inputs["pixel_values"])
 
-    def detect_regions(self, pixel_values: torch.Tensor, query_texts: Sequence[str]) -> list[DetectedRegion]:
+    def encode_images(self, pixel_values: torch.Tensor) -> torch.Tensor:
         """
-        Detect every instance of every phrase, one generation per phrase over the images.
+        Encode preprocessed images into the features every task reads.
 
         Parameters
         ----------
         pixel_values : torch.Tensor
             Preprocessed images, shape (B, C, S, S).
+
+        Returns
+        -------
+        torch.Tensor
+            Features of each image as the language model embeds them, shape (B, F, D).
+
+        Raises
+        ------
+        TypeError
+            If the model returns no projected image features.
+        """
+        with torch.inference_mode():
+            outputs: object = cast(object, self.model.get_image_features(pixel_values))
+        if not isinstance(outputs, BaseModelOutputWithPooling) or outputs.pooler_output is None:
+            raise TypeError(f"unexpected image encoder output: {type(outputs)}")
+        return outputs.pooler_output
+
+    def detect_regions(self, image_features: torch.Tensor, query_texts: Sequence[str]) -> list[DetectedRegion]:
+        """
+        Detect every instance of every phrase, one generation per phrase over the images.
+
+        Parameters
+        ----------
+        image_features : torch.Tensor
+            Features of ``encode_images``, shape (B, F, D).
         query_texts : Sequence[str]
             Phrases in query-id order.
 
@@ -117,10 +145,10 @@ class Florence2Engine:
             Boxes with their image and query.
         """
         regions: list[DetectedRegion] = []
-        image_count: int = int(pixel_values.shape[0])
+        image_count: int = int(image_features.shape[0])
         for query_id, query_text in enumerate(query_texts):
             generated_texts: list[str] = self._generate(
-                pixel_values,
+                image_features,
                 [self._task_text_writer.write(self.DETECTION_TASK_TOKEN, query_text.strip())] * image_count,
             )
             for image_index, generated_text in enumerate(generated_texts):
@@ -132,7 +160,7 @@ class Florence2Engine:
 
     def segment_regions(
         self,
-        pixel_values: torch.Tensor,
+        image_features: torch.Tensor,
         regions: Sequence[DetectedRegion],
         image_sizes: Sequence[ImageSize],
         chunk_size: int | None = None,
@@ -142,8 +170,8 @@ class Florence2Engine:
 
         Parameters
         ----------
-        pixel_values : torch.Tensor
-            Preprocessed images, shape (B, C, S, S).
+        image_features : torch.Tensor
+            Features of ``encode_images``, shape (B, F, D).
         regions : Sequence[DetectedRegion]
             Boxes with their image.
         image_sizes : Sequence[ImageSize]
@@ -161,10 +189,10 @@ class Florence2Engine:
         for start in range(0, len(regions), regions_per_chunk):
             chunk: Sequence[DetectedRegion] = regions[start : start + regions_per_chunk]
             image_indices: torch.Tensor = HostUploader.tensor(
-                [region.image_index for region in chunk], torch.int64, pixel_values.device
+                [region.image_index for region in chunk], torch.int64, image_features.device
             )
             generated_texts: list[str] = self._generate(
-                pixel_values.index_select(0, image_indices),
+                image_features.index_select(0, image_indices),
                 [
                     self._task_text_writer.write(
                         self.REGION_SEGMENTATION_TASK_TOKEN, LocationTokenWriter.encode_box(region.normalized_xyxy)
@@ -179,15 +207,15 @@ class Florence2Engine:
         return masks
 
     def segment_referred(
-        self, pixel_values: torch.Tensor, query_texts: Sequence[str], image_sizes: Sequence[ImageSize]
+        self, image_features: torch.Tensor, query_texts: Sequence[str], image_sizes: Sequence[ImageSize]
     ) -> list[list[BoolArray]]:
         """
         Segment the single object each phrase refers to, one generation per phrase over the images.
 
         Parameters
         ----------
-        pixel_values : torch.Tensor
-            Preprocessed images, shape (B, C, S, S).
+        image_features : torch.Tensor
+            Features of ``encode_images``, shape (B, F, D).
         query_texts : Sequence[str]
             Referring phrases in query-id order.
         image_sizes : Sequence[ImageSize]
@@ -199,11 +227,11 @@ class Florence2Engine:
             For each image, the mask of each phrase in query-id order, shape (H, W) each; empty when the model
             writes no polygon.
         """
-        image_count: int = int(pixel_values.shape[0])
+        image_count: int = int(image_features.shape[0])
         masks: list[list[BoolArray]] = [[] for _ in range(image_count)]
         for query_text in query_texts:
             generated_texts: list[str] = self._generate(
-                pixel_values,
+                image_features,
                 [self._task_text_writer.write(self.REFERRING_SEGMENTATION_TASK_TOKEN, query_text.strip())]
                 * image_count,
             )
@@ -213,18 +241,44 @@ class Florence2Engine:
                 )
         return masks
 
-    def _generate(self, pixel_values: torch.Tensor, task_texts: Sequence[str]) -> list[str]:
+    def _generate(self, image_features: torch.Tensor, task_texts: Sequence[str]) -> list[str]:
         encoding: BatchEncoding = self.processor.tokenizer(
             list(task_texts), add_special_tokens=False, padding=True, return_tensors="pt"
         )
+        input_ids: torch.Tensor = self.device_placement.to_device(encoding["input_ids"])
+        attention_mask: torch.Tensor = self.device_placement.to_device(encoding["attention_mask"])
+        generate: Callable[..., torch.Tensor] = cast(
+            Callable[..., torch.Tensor], cast(torch.nn.Module, self.model).generate
+        )
         with torch.inference_mode():
-            generated_ids: torch.Tensor = cast(TokenGenerator, self.model).generate(
-                input_ids=self.device_placement.to_device(encoding["input_ids"]),
-                attention_mask=self.device_placement.to_device(encoding["attention_mask"]),
-                pixel_values=pixel_values,
+            generated_ids: torch.Tensor = generate(
+                input_ids=input_ids,
+                attention_mask=attention_mask,
+                encoder_outputs=self._encode_tasks(input_ids, attention_mask, image_features),
                 max_new_tokens=self.MAX_NEW_TOKENS,
                 num_beams=self.BEAM_COUNT,
                 do_sample=False,
             )
         generated_texts: list[str] = self.processor.tokenizer.batch_decode(generated_ids, skip_special_tokens=False)
         return generated_texts
+
+    def _encode_tasks(
+        self, input_ids: torch.Tensor, attention_mask: torch.Tensor, image_features: torch.Tensor
+    ) -> BaseModelOutput:
+        # ``generate`` given pixels would encode the images again for every phrase and box.
+        embeddings: torch.Tensor = self.model.get_input_embeddings()(input_ids)
+        is_placeholder: torch.Tensor = self.model.get_placeholder_mask(
+            cast(torch.LongTensor, input_ids),
+            inputs_embeds=cast(torch.FloatTensor, embeddings),
+            image_features=cast(torch.FloatTensor, image_features),
+        )
+        language_encoder: torch.nn.Module = cast(torch.nn.Module, self.model.get_encoder())
+        encoded: object = cast(
+            object,
+            language_encoder(
+                inputs_embeds=embeddings.masked_scatter(is_placeholder, image_features), attention_mask=attention_mask
+            ),
+        )
+        if not isinstance(encoded, BaseModelOutput):
+            raise TypeError(f"unexpected language encoder output: {type(encoded)}")
+        return encoded

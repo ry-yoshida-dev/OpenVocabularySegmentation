@@ -21,8 +21,8 @@ class EncodedImage:
     features : tuple[torch.Tensor, ...]
         Image features, each with batch size 1, where the image encoder left them, on its ``tensor_device``: in the
         precision of the model on its device with PyTorch, float32 on the GPU with ONNX Runtime on CUDA or TensorRT,
-        and float32 on the CPU with ONNX Runtime otherwise or Triton; one tensor for SAM, the multi-scale features for
-        SAM 2 and SAM 3.
+        and float32 on the CPU with ONNX Runtime otherwise or Triton; one tensor for SAM and Florence-2, the multi-scale
+        features for SAM 2 and SAM 3.
     placement : ModelInputPlacement
         Placement of the image inside the model input.
     backend : PromptableBackend

@@ -24,10 +24,10 @@ class Florence2PromptableSegmenter(PromptableSegmenter):
     """
     Florence-2 region segmentation of boxes (``<REGION_TO_SEGMENTATION>``).
 
-    Encoding an image only preprocesses it, since generation reads the pixels; each box is a beam search writing the
-    polygon of the object in it, ``settings.decode_batch_size`` boxes per generation. Florence-2 gives no score and no
-    logits: every mask has the score and stability ``GENERATED_SCORE`` and no mask logits. It writes one mask per box,
-    so the ``MaskOutput`` values choosing among several candidates are refused.
+    Encoding an image runs the vision encoder; each box is then a beam search writing the polygon of the object in it,
+    ``settings.decode_batch_size`` boxes per generation. Florence-2 gives no score and no logits: every mask has the
+    score and stability ``GENERATED_SCORE`` and no mask logits. It writes one mask per box, so the ``MaskOutput``
+    values choosing among several candidates are refused.
 
     Attributes
     ----------
@@ -84,9 +84,10 @@ class Florence2PromptableSegmenter(PromptableSegmenter):
     def _encode_mini_batch(self, images: Sequence[Image.Image]) -> list[EncodedImage]:
         pixel_values: torch.Tensor = self.engine.preprocess(images)
         input_size: int = int(pixel_values.shape[-1])
+        image_features: torch.Tensor = self.engine.encode_images(pixel_values)
         return [
             EncodedImage(
-                features=(pixel_values[index : index + 1],),
+                features=(image_features[index : index + 1],),
                 placement=ModelInputPlacement.stretched(ImageSize.from_image(image), input_size),
                 backend=self.BACKEND,
                 weights_name=self.weights_name,
