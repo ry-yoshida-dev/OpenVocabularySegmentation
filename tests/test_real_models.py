@@ -24,8 +24,10 @@ from open_vocabulary_segmentation import (
     ObjectAppearance,
     ObjectPrompt,
     ObjectSegmentationResult,
+    ObjectTrackerBackend,
     ObjectTrackerLoader,
     ObjectTrackerSettings,
+    ObjectTrackingSession,
     OpenVocabularySegmenter,
     Prompt,
     PromptableBackend,
@@ -40,8 +42,6 @@ from open_vocabulary_segmentation import (
     SegmenterSettings,
     SemanticSegmentationResult,
     TrackedFrame,
-    TrackerBackend,
-    TrackingSession,
 )
 from open_vocabulary_segmentation.backends.sam3 import Sam3Segmenter
 
@@ -242,12 +242,12 @@ def test_automatic_mask_generation_finds_the_circle() -> None:
 @pytest.mark.parametrize(
     ("backend", "weights_name"),
     [
-        (TrackerBackend.SAM2, "facebook/sam2.1-hiera-tiny"),
-        (TrackerBackend.SAM3, GATED_SAM3_WEIGHTS),
-        (TrackerBackend.EDGETAM, EDGETAM_WEIGHTS),
+        (ObjectTrackerBackend.SAM2, "facebook/sam2.1-hiera-tiny"),
+        (ObjectTrackerBackend.SAM3, GATED_SAM3_WEIGHTS),
+        (ObjectTrackerBackend.EDGETAM, EDGETAM_WEIGHTS),
     ],
 )
-def test_object_tracker_follows_a_moving_circle(backend: TrackerBackend, weights_name: str) -> None:
+def test_object_tracker_follows_a_moving_circle(backend: ObjectTrackerBackend, weights_name: str) -> None:
     skip_if_gated(weights_name)
     tracker = ObjectTrackerLoader.load(
         ObjectTrackerSettings(
@@ -255,7 +255,7 @@ def test_object_tracker_follows_a_moving_circle(backend: TrackerBackend, weights
         )
     )
     frames: list[Image.Image] = build_moving_frames(4)
-    session: TrackingSession = tracker.start_session(frames)
+    session: ObjectTrackingSession = tracker.start_session(frames)
     session.prompt_object(1, 7, ObjectPrompt.from_coordinates(positive_points=[(100, 120)]))
     tracked: dict[int, TrackedFrame] = {
         frame.frame_index: frame for frame in session.propagate(PropagationDirection.BIDIRECTIONAL)
@@ -272,7 +272,7 @@ def test_object_tracker_follows_a_moving_circle(backend: TrackerBackend, weights
         frame.frame_index for frame in session.propagate(PropagationDirection.BACKWARD, start_frame_index=2)
     ]
     assert backward == [2, 1, 0]
-    stream: TrackingSession = tracker.start_stream()
+    stream: ObjectTrackingSession = tracker.start_stream()
     stream.track_next(frames[0], {1: ObjectPrompt.from_coordinates(box_xyxy=(48, 88, 112, 152))})
     last: TrackedFrame = stream.track_next(frames[1])
     assert iou(last.object(1).mask, circle_mask(100, 120, 30)) >= MIN_IOU

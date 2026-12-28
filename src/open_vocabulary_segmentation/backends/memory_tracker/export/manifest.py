@@ -5,7 +5,7 @@ from ...export_manifest import SegmenterExportManifest
 
 
 @dataclass(frozen=True, kw_only=True)
-class TrackerExportManifest(SegmenterExportManifest):
+class ObjectTrackerExportManifest(SegmenterExportManifest):
     """
     What an export directory of a video tracker holds besides its parts, processor, model configuration and remaining
     weights, saved as ``MANIFEST_FILE``.

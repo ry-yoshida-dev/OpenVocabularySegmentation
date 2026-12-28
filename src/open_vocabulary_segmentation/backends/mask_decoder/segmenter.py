@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from array_type import BoolArray, Float32Array, Float64Array, Int64Array
 from geometry import Points2D
-from inference_engine import ModelRuntime, RuntimeKind, TorchRuntime
+from inference_engine import ModelRuntime, RuntimeKind, TorchDevicePlacement
 from PIL import Image
 from torch.nn import functional
 from transformers import ProcessorMixin
@@ -17,7 +17,7 @@ from ...object_prompt import MaskLogits, ObjectAppearance, ObjectPrompt
 from ...promptable import (
     EncodedImage,
     MaskOutput,
-    ModelFrame,
+    ModelInputPlacement,
     PromptableSegmenter,
     PromptableSegmenterSettings,
 )
@@ -110,7 +110,7 @@ class MaskDecoderSegmenter[ProcessorT: ProcessorMixin](PromptableSegmenter):
             weights_name=checkpoint.name,
             license=checkpoint.license,
             parts=cls.load_modules(checkpoint).to_runtime(
-                TorchRuntime(settings.execution.device, settings.execution.precision)
+                TorchDevicePlacement(settings.execution.device, settings.execution.precision)
             ),
             processor=cls.load_processor(checkpoint),
         )
@@ -180,7 +180,7 @@ class MaskDecoderSegmenter[ProcessorT: ProcessorMixin](PromptableSegmenter):
         """
 
     @abstractmethod
-    def _preprocess(self, images: Sequence[Image.Image]) -> tuple[torch.Tensor, list[ModelFrame]]:
+    def _preprocess(self, images: Sequence[Image.Image]) -> tuple[torch.Tensor, list[ModelInputPlacement]]:
         """
         Resize and normalize RGB images for the image encoder.
 
@@ -191,12 +191,12 @@ class MaskDecoderSegmenter[ProcessorT: ProcessorMixin](PromptableSegmenter):
 
         Returns
         -------
-        tuple[torch.Tensor, list[ModelFrame]]
+        tuple[torch.Tensor, list[ModelInputPlacement]]
             Pixel values on the CPU, shape (B, C, S, S), and the placement of each image inside the model input.
         """
 
     @abstractmethod
-    def _upscale(self, low_resolution_logits: torch.Tensor, frame: ModelFrame) -> torch.Tensor:
+    def _upscale(self, low_resolution_logits: torch.Tensor, placement: ModelInputPlacement) -> torch.Tensor:
         """
         Resize low-resolution logits to the source image without binarizing them.
 
@@ -204,7 +204,7 @@ class MaskDecoderSegmenter[ProcessorT: ProcessorMixin](PromptableSegmenter):
         ----------
         low_resolution_logits : torch.Tensor
             Logits as float32 on the CPU, shape (M, h, w).
-        frame : ModelFrame
+        placement : ModelInputPlacement
             Placement of the image inside the model input.
 
         Returns
@@ -214,7 +214,7 @@ class MaskDecoderSegmenter[ProcessorT: ProcessorMixin](PromptableSegmenter):
         """
 
     def _encode_mini_batch(self, images: Sequence[Image.Image]) -> list[EncodedImage]:
-        pixel_values, frames = self._preprocess(images)
+        pixel_values, placements = self._preprocess(images)
         encoder: ModelRuntime = self.parts.image_encoder
         outputs: dict[str, torch.Tensor] = encoder.run_tensors(
             encoder.select_inputs({"pixel_values": pixel_values.float()})
@@ -223,11 +223,11 @@ class MaskDecoderSegmenter[ProcessorT: ProcessorMixin](PromptableSegmenter):
         return [
             EncodedImage(
                 features=tuple(feature[index : index + 1] for feature in features),
-                frame=frame,
+                placement=placement,
                 backend=self.BACKEND,
                 weights_name=self.weights_name,
             )
-            for index, frame in enumerate(frames)
+            for index, placement in enumerate(placements)
         ]
 
     def decoder_inputs(self, encoding: EncodedImage, prompts: Sequence[ObjectPrompt]) -> dict[str, torch.Tensor]:
@@ -253,7 +253,7 @@ class MaskDecoderSegmenter[ProcessorT: ProcessorMixin](PromptableSegmenter):
             If the prompts cannot be decoded together (``PromptArrays.build``).
         """
         arrays: PromptArrays = PromptArrays.build(
-            prompts, encoding.frame, self._mask_input_size_of(encoding), encoding.features[-1], self.IS_BOX_PADDED
+            prompts, encoding.placement, self._mask_input_size_of(encoding), encoding.features[-1], self.IS_BOX_PADDED
         )
         features: dict[str, torch.Tensor] = dict(
             zip(self.parts.image_encoder.output_names, encoding.features, strict=True)
@@ -309,7 +309,7 @@ class MaskDecoderSegmenter[ProcessorT: ProcessorMixin](PromptableSegmenter):
         masks: list[BoolArray] = []
         stability_scores: list[Float64Array] = []
         for start in range(0, len(logits), self.UPSCALE_CHUNK_SIZE):
-            upscaled: torch.Tensor = self._upscale(logits[start : start + self.UPSCALE_CHUNK_SIZE], encoding.frame)
+            upscaled: torch.Tensor = self._upscale(logits[start : start + self.UPSCALE_CHUNK_SIZE], encoding.placement)
             masks.append((upscaled > self.MASK_THRESHOLD).numpy())
             stability_scores.append(self._stability_scores(upscaled))
         return ObjectSegmentationResult(
@@ -332,7 +332,7 @@ class MaskDecoderSegmenter[ProcessorT: ProcessorMixin](PromptableSegmenter):
 
     def _learn_appearance(self, encoding: EncodedImage, mask: BoolArray) -> ObjectAppearance:
         image_embedding: torch.Tensor = encoding.features[-1][0].float().cpu()
-        coverage: Float32Array = encoding.frame.to_mask_coverage(mask, int(image_embedding.shape[-1]))
+        coverage: Float32Array = encoding.placement.to_mask_coverage(mask, int(image_embedding.shape[-1]))
         weights: torch.Tensor = torch.from_numpy(coverage).flatten()
         embedding: torch.Tensor = image_embedding.flatten(1) @ weights / weights.sum()
         return ObjectAppearance(
@@ -353,7 +353,7 @@ class MaskDecoderSegmenter[ProcessorT: ProcessorMixin](PromptableSegmenter):
                 mode="bilinear",
                 align_corners=False,
             )[:, 0]
-            upscaled: torch.Tensor = self._upscale(similarity, encoding.frame).flatten(1)
+            upscaled: torch.Tensor = self._upscale(similarity, encoding.placement).flatten(1)
             highest_indices: Int64Array = upscaled.argmax(dim=1).numpy()
             lowest_indices: Int64Array = upscaled.argmin(dim=1).numpy()
             for offset in range(len(highest_indices)):

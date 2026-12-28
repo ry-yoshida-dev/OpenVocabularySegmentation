@@ -6,7 +6,7 @@ from license_kit import LicenseExpression
 from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 
-from ...image import ImageInput, RgbImage
+from ...image import ImageInput, RgbConverter
 from .session import ConceptTrackingSession
 from .settings import ConceptTrackerSettings
 
@@ -62,7 +62,7 @@ class ConceptTracker(ABC):
             Session over the video.
         """
         prompt.check_kinds(self.supported_prompt_kinds, type(self).__name__)
-        return self._start_offline(RgbImage.from_video(frames), prompt)
+        return self._start_offline(RgbConverter.from_video(frames), prompt)
 
     def start_stream(self, prompt: Prompt) -> ConceptTrackingSession:
         """

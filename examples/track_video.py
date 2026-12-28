@@ -27,14 +27,14 @@ from open_vocabulary_segmentation import (
     MaskOverlayRenderer,
     ObjectPrompt,
     ObjectTracker,
+    ObjectTrackerBackend,
     ObjectTrackerLoader,
     ObjectTrackerSettings,
+    ObjectTrackingSession,
     Precision,
     PropagationDirection,
     RuntimeSettings,
     TrackedFrame,
-    TrackerBackend,
-    TrackingSession,
 )
 
 OBJECT_SEPARATOR: str = ":"
@@ -186,7 +186,7 @@ def main() -> None:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--backend", type=TrackerBackend, choices=list(TrackerBackend), required=True)
+    parser.add_argument("--backend", type=ObjectTrackerBackend, choices=list(ObjectTrackerBackend), required=True)
     parser.add_argument("--weights", required=True)
     parser.add_argument("--frame", type=int, default=0)
     parser.add_argument("--object", dest="objects", action="append", required=True)
@@ -208,7 +208,7 @@ def main() -> None:
     rendered: dict[int, ArrayImageContainer] = {}
 
     if arguments.stream:
-        session: TrackingSession = tracker.start_stream()
+        session: ObjectTrackingSession = tracker.start_stream()
         for frame_index, frame in enumerate(read_frames(arguments.video)):
             tracked: TrackedFrame = session.track_next(frame, prompts if frame_index == arguments.frame else None)
             rendered[frame_index] = renderer.render_tracked(frame, tracked)

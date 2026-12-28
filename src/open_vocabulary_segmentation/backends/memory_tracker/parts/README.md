@@ -18,7 +18,7 @@ pointers, their temporal encoding, the prompt encoder and the small heads, and t
 - **Memory encoder**: the main features of a frame and the scaled mask probabilities of its objects in, the spatial
   memory and its position encoding out.
 
-The memory attention is exported inside `ExportableRotaryEncoding`, which replaces the rotary encoding functions of the
+The memory attention is exported inside `RotaryEncodingPatcher`, which replaces the rotary encoding functions of the
 `transformers` models by equal ones that `torch.export` traces with dynamic memory frame and pointer counts.
 
 ## Components
@@ -30,7 +30,7 @@ The memory attention is exported inside `ExportableRotaryEncoding`, which replac
 | [mask_decoder.py](./mask_decoder.py) | `TrackerMaskDecoderModule`: the mask decoder with one mask head. |
 | [attention.py](./attention.py) | `MemoryAttentionModule`: the memory attention, on memory split by frame. |
 | [encoder.py](./encoder.py) | `MemoryEncoderModule`: the memory encoder. |
-| [exportable_rotary_encoding.py](./exportable_rotary_encoding.py) | `ExportableRotaryEncoding`: the rotary encoding of the memory attention in a traceable form, during export. |
+| [rotary_encoding_patcher.py](./rotary_encoding_patcher.py) | `RotaryEncodingPatcher`: the rotary encoding of the memory attention in a traceable form, during export. |
 | [adapter.py](./adapter.py) | `RuntimeAdapter`: runs a part and returns its outputs on the device and in the dtype of the model. |
 | [image_features_adapter.py](./image_features_adapter.py) | `ImageFeaturesAdapter`: stands in for `get_image_features`. |
 | [image_features.py](./image_features.py) | `TrackerImageFeatures`: the image features as `get_image_features` returns them. |

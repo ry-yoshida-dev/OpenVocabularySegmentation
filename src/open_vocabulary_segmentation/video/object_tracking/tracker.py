@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from license_kit import LicenseExpression
 from PIL import Image
 
-from ...image import ImageInput, RgbImage
-from .session import TrackingSession
+from ...image import ImageInput, RgbConverter
+from .session import ObjectTrackingSession
 from .settings import ObjectTrackerSettings
 
 
@@ -15,7 +15,7 @@ class ObjectTracker(ABC):
     """
     Common base of video object trackers: segments the objects prompted on some frames in every frame of a video.
 
-    A tracker holds the model; each video is tracked in its own ``TrackingSession``. ``start_session`` takes a
+    A tracker holds the model; each video is tracked in its own ``ObjectTrackingSession``. ``start_session`` takes a
     whole video, so objects may be prompted on any frame and propagated in both directions; ``start_stream`` takes
     frames one by one as they arrive, e.g. from a camera, with bounded memory.
 
@@ -30,7 +30,7 @@ class ObjectTracker(ABC):
     settings: ObjectTrackerSettings
     license: LicenseExpression
 
-    def start_session(self, frames: Sequence[ImageInput]) -> TrackingSession:
+    def start_session(self, frames: Sequence[ImageInput]) -> ObjectTrackingSession:
         """
         Start tracking in a whole video.
 
@@ -46,24 +46,24 @@ class ObjectTracker(ABC):
 
         Returns
         -------
-        TrackingSession
+        ObjectTrackingSession
             Session over the video, without objects yet.
         """
-        return self._start_offline(RgbImage.from_video(frames))
+        return self._start_offline(RgbConverter.from_video(frames))
 
-    def start_stream(self) -> TrackingSession:
+    def start_stream(self) -> ObjectTrackingSession:
         """
         Start tracking frames that arrive one by one.
 
         Returns
         -------
-        TrackingSession
-            Streaming session without frames and objects; feed it with ``TrackingSession.track_next``.
+        ObjectTrackingSession
+            Streaming session without frames and objects; feed it with ``ObjectTrackingSession.track_next``.
         """
         return self._start_streaming()
 
     @abstractmethod
-    def _start_offline(self, frames: Sequence[Image.Image]) -> TrackingSession:
+    def _start_offline(self, frames: Sequence[Image.Image]) -> ObjectTrackingSession:
         """
         Preprocess a whole video and open a session over it.
 
@@ -74,17 +74,17 @@ class ObjectTracker(ABC):
 
         Returns
         -------
-        TrackingSession
+        ObjectTrackingSession
             Offline session.
         """
 
     @abstractmethod
-    def _start_streaming(self) -> TrackingSession:
+    def _start_streaming(self) -> ObjectTrackingSession:
         """
         Open a streaming session.
 
         Returns
         -------
-        TrackingSession
+        ObjectTrackingSession
             Streaming session.
         """

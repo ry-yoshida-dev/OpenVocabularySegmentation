@@ -6,10 +6,16 @@ from color.container import Hex
 from image_container import ArrayImageContainer, ChannelOrder, ImageContainerType
 from image_drawing import BoxStyle, Canvas, LineStyle, MaskStyle, PillowDrawer, PointStyle
 from image_drawing import ChannelOrder as DrawingChannelOrder
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ..object_prompt import ObjectPrompt
-from ..results import MaskContour, MaskGenerationResult, ObjectSegmentationResult, SegmentationResult, SourceImage
+from ..results import (
+    MaskContourTracer,
+    MaskGenerationResult,
+    ObjectSegmentationResult,
+    SegmentationResult,
+    SourceImageValidator,
+)
 from ..video import ConceptFrame, TrackedFrame
 
 
@@ -269,7 +275,7 @@ class MaskOverlayRenderer:
     def _open_canvas(image: ImageContainerType, image_size: ImageSize) -> Canvas[UInt8Array]:
         # Without supersampling, outlines and markers have hard edges in exactly the palette and point colors.
         drawer: PillowDrawer = PillowDrawer(supersampling=1)
-        pixels: UInt8Array = SourceImage.rgb_array(image, image_size)
+        pixels: UInt8Array = SourceImageValidator.rgb_array(image, image_size)
         return Canvas.open(pixels, channel_order=DrawingChannelOrder.RGB, drawer=drawer)
 
     def _colors_of(self, color_ids: Int64Array) -> UInt8Array:
@@ -283,7 +289,7 @@ class MaskOverlayRenderer:
         if self.contour_thickness == 0:
             return
         # Only outer boundaries are outlined, so pinholes of predicted masks do not clutter the image.
-        polygons: list[list[Float64Array]] = [MaskContour.polygons(masks[index]) for index in drawing_order]
+        polygons: list[list[Float64Array]] = [MaskContourTracer.polygons(masks[index]) for index in drawing_order]
         polygon_counts: Int64Array = np.array([len(mask_polygons) for mask_polygons in polygons], dtype=np.int64)
         canvas.draw_polylines(
             [polygon for mask_polygons in polygons for polygon in mask_polygons],

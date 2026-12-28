@@ -22,7 +22,7 @@ from open_vocabulary_segmentation.backends.mask_decoder import (
     PointLabel,
     PromptArrays,
 )
-from open_vocabulary_segmentation.promptable import ModelFrame
+from open_vocabulary_segmentation.promptable import ModelInputPlacement
 
 IMAGE_SIZE: ImageSize = ImageSize(width=40, height=20)
 IMAGE_EMBEDDING: torch.Tensor = torch.ones(1, 2, 2, 2)
@@ -111,17 +111,19 @@ def test_mask_logits_compatibility_and_validation() -> None:
 
 
 def test_padded_frame_maps_prompts_and_masks() -> None:
-    frame: ModelFrame = ModelFrame(image_size=IMAGE_SIZE, resized_size=ImageSize(width=16, height=8), input_size=16)
-    assert frame.scale_xy.tolist() == pytest.approx([0.4, 0.4])
-    assert frame.to_model_xy(np.array([[10.0, 10.0]]))[0].tolist() == pytest.approx([4.0, 4.0])
-    assert frame.to_model_xyxy(np.array([0.0, 0.0, 40.0, 20.0])).tolist() == pytest.approx([0, 0, 16, 8])
+    placement: ModelInputPlacement = ModelInputPlacement(
+        image_size=IMAGE_SIZE, resized_size=ImageSize(width=16, height=8), input_size=16
+    )
+    assert placement.scale_xy.tolist() == pytest.approx([0.4, 0.4])
+    assert placement.to_model_xy(np.array([[10.0, 10.0]]))[0].tolist() == pytest.approx([4.0, 4.0])
+    assert placement.to_model_xyxy(np.array([0.0, 0.0, 40.0, 20.0])).tolist() == pytest.approx([0, 0, 16, 8])
     mask: BoolArray = np.ones((20, 40), dtype=np.bool_)
-    logits: Float32Array = frame.to_mask_logits(mask, 8)
+    logits: Float32Array = placement.to_mask_logits(mask, 8)
     assert logits.shape == (8, 8)
-    assert float(logits[0, 0]) == pytest.approx(ModelFrame.MASK_PROMPT_LOGIT)
-    assert float(logits[7, 0]) == pytest.approx(-ModelFrame.MASK_PROMPT_LOGIT)
+    assert float(logits[0, 0]) == pytest.approx(ModelInputPlacement.MASK_PROMPT_LOGIT)
+    assert float(logits[7, 0]) == pytest.approx(-ModelInputPlacement.MASK_PROMPT_LOGIT)
     with pytest.raises(ValueError, match="must fit"):
-        ModelFrame(image_size=IMAGE_SIZE, resized_size=ImageSize(width=20, height=8), input_size=16)
+        ModelInputPlacement(image_size=IMAGE_SIZE, resized_size=ImageSize(width=20, height=8), input_size=16)
 
 
 def test_prompt_shape_decides_ambiguity_and_grouping() -> None:
@@ -146,12 +148,14 @@ BOTTOM_RIGHT: int = PointLabel.BOX_BOTTOM_RIGHT
     [(False, [TOP_LEFT, BOTTOM_RIGHT]), (True, [TOP_LEFT, BOTTOM_RIGHT, NOT_A_POINT])],
 )
 def test_prompt_arrays_lay_out_points_box_corners_and_padding(is_box_padded: bool, box_labels: list[int]) -> None:
-    frame: ModelFrame = ModelFrame(image_size=IMAGE_SIZE, resized_size=ImageSize(width=16, height=8), input_size=16)
+    placement: ModelInputPlacement = ModelInputPlacement(
+        image_size=IMAGE_SIZE, resized_size=ImageSize(width=16, height=8), input_size=16
+    )
     prompts: list[ObjectPrompt] = [
         ObjectPrompt.from_coordinates(positive_points=[(10, 10)], negative_points=[(20, 5)], box_xyxy=(0, 0, 40, 20)),
         ObjectPrompt.from_coordinates(positive_points=[(5, 5)], negative_points=[(6, 6)], box_xyxy=(0, 0, 20, 10)),
     ]
-    arrays: PromptArrays = PromptArrays.build(prompts, frame, 4, IMAGE_EMBEDDING, is_box_padded)
+    arrays: PromptArrays = PromptArrays.build(prompts, placement, 4, IMAGE_EMBEDDING, is_box_padded)
     assert arrays.labels[0, 0].tolist() == [POSITIVE, NEGATIVE, *box_labels]
     assert arrays.points[0, 1, 2:4].flatten().tolist() == pytest.approx([0, 0, 8, 4])
     assert arrays.points.dtype == np.float32 and arrays.labels.dtype == np.int64
@@ -160,12 +164,12 @@ def test_prompt_arrays_lay_out_points_box_corners_and_padding(is_box_padded: boo
     assert tuple(arrays.target_embedding.shape) == (1, 2, 1, 2) and not arrays.target_embedding.any()
     assert list(arrays.inputs) == list(PromptArrays.INPUT_NAMES)
     points_only: PromptArrays = PromptArrays.build(
-        [ObjectPrompt.from_coordinates(positive_points=[(10, 10)])], frame, 4, IMAGE_EMBEDDING, is_box_padded
+        [ObjectPrompt.from_coordinates(positive_points=[(10, 10)])], placement, 4, IMAGE_EMBEDDING, is_box_padded
     )
     assert points_only.labels.tolist() == [[[POSITIVE, NOT_A_POINT]]]
     mask_only: PromptArrays = PromptArrays.build(
         [ObjectPrompt(mask=BinaryImage(value=np.ones((20, 40), dtype=np.bool_)))],
-        frame,
+        placement,
         4,
         IMAGE_EMBEDDING,
         is_box_padded,
@@ -173,12 +177,12 @@ def test_prompt_arrays_lay_out_points_box_corners_and_padding(is_box_padded: boo
     assert mask_only.labels.tolist() == [[[NOT_A_POINT, NOT_A_POINT]]]
     assert mask_only.has_mask.tolist() == [1.0] and tuple(mask_only.mask_input.shape) == (1, 1, 4, 4)
     box_only: PromptArrays = PromptArrays.build(
-        [ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], frame, 4, IMAGE_EMBEDDING, is_box_padded
+        [ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], placement, 4, IMAGE_EMBEDDING, is_box_padded
     )
     assert box_only.labels.tolist() == [[box_labels]]
     with pytest.raises(ValueError, match="same elements and point count"):
         PromptArrays.build(
-            [prompts[0], ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], frame, 4, IMAGE_EMBEDDING, False
+            [prompts[0], ObjectPrompt.from_coordinates(box_xyxy=(0, 0, 4, 4))], placement, 4, IMAGE_EMBEDDING, False
         )
 
 
@@ -252,24 +256,28 @@ def test_appearance_guidance_follows_persam() -> None:
 
 
 def test_prompt_arrays_carry_the_guidance_of_appearances() -> None:
-    frame: ModelFrame = ModelFrame(image_size=IMAGE_SIZE, resized_size=ImageSize(width=16, height=16), input_size=16)
+    placement: ModelInputPlacement = ModelInputPlacement(
+        image_size=IMAGE_SIZE, resized_size=ImageSize(width=16, height=16), input_size=16
+    )
     prompts: list[ObjectPrompt] = [
         ObjectPrompt.from_coordinates(positive_points=[(1, 1)], appearance=build_appearance([1.0, 0.0])),
         ObjectPrompt.from_coordinates(positive_points=[(2, 2)], appearance=build_appearance([0.0, 1.0])),
     ]
-    arrays: PromptArrays = PromptArrays.build(prompts, frame, 8, IMAGE_EMBEDDING, True)
+    arrays: PromptArrays = PromptArrays.build(prompts, placement, 8, IMAGE_EMBEDDING, True)
     assert tuple(arrays.attention_similarity.shape) == (2, 1, 1, 4) and arrays.attention_similarity.any()
     assert arrays.target_embedding[0, :, 0].tolist() == [[1.0, 0.0], [0.0, 1.0]]
 
 
 def test_mask_coverage_keeps_the_covered_area() -> None:
-    frame: ModelFrame = ModelFrame(image_size=IMAGE_SIZE, resized_size=ImageSize(width=16, height=8), input_size=16)
+    placement: ModelInputPlacement = ModelInputPlacement(
+        image_size=IMAGE_SIZE, resized_size=ImageSize(width=16, height=8), input_size=16
+    )
     mask: BoolArray = np.zeros((20, 40), dtype=np.bool_)
     mask[:, :20] = True
-    coverage: Float32Array = frame.to_mask_coverage(mask, 2)
+    coverage: Float32Array = placement.to_mask_coverage(mask, 2)
     assert float(coverage.sum()) == pytest.approx(1.0)
     assert int(coverage.argmax()) == 0
     assert bool(((coverage >= 0.0) & (coverage <= 1.0)).all())
-    assert frame.to_mask_logits(mask, 2).flatten().tolist() == pytest.approx(
+    assert placement.to_mask_logits(mask, 2).flatten().tolist() == pytest.approx(
         (coverage.flatten() * 20.0 - 10.0).tolist()
     )

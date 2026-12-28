@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from types import MappingProxyType
 
-from inference_engine import ModelRuntime, OnnxModelSource, TorchRuntime
+from inference_engine import ModelRuntime, OnnxModelSource, TorchDevicePlacement
 
 from ..parts import ModelParts, SegmenterModule
 from .call_recorder import CallRecorder
@@ -15,18 +15,18 @@ class RecordedParts:
     ``recorders`` in the model in place of its parts, tracks an example video, and exports ``onnx_models``.
     """
 
-    def __init__(self, modules: ModelParts[SegmenterModule], runtime: TorchRuntime) -> None:
+    def __init__(self, modules: ModelParts[SegmenterModule], device_placement: TorchDevicePlacement) -> None:
         """
         Parameters
         ----------
         modules : ModelParts[SegmenterModule]
             Modules of the parts; the field of each is its role in the export.
-        runtime : TorchRuntime
+        device_placement : TorchDevicePlacement
             Device and precision of the example run and the export.
         """
         self._modules: Mapping[str, SegmenterModule] = modules.by_role()
         self._recorders: dict[str, CallRecorder] = {
-            role: CallRecorder(module.to_runtime(runtime)) for role, module in self._modules.items()
+            role: CallRecorder(module.to_runtime(device_placement)) for role, module in self._modules.items()
         }
 
     @property

@@ -4,9 +4,9 @@ import numpy as np
 from PIL import Image
 
 
-class NoiseFrames:
+class NoiseFrameGenerator:
     """
-    Frames of uniform noise that exporters track through to record the inputs of the tracking parts.
+    Generates frames of uniform noise that exporters track through to record the inputs of the tracking parts.
     """
 
     SEED: ClassVar[int] = 0

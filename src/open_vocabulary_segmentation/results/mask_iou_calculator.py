@@ -2,9 +2,9 @@ import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
 
 
-class MaskOverlap:
+class MaskIouCalculator:
     """
-    Pairwise intersection over union of binary masks.
+    Computes the pairwise intersection over union of binary masks.
 
     A mask lies inside its bounding box, so two masks can only intersect inside the intersection of their boxes;
     pixels are counted there only, and pairs with disjoint boxes are never compared. This keeps the cost

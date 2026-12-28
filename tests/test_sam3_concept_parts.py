@@ -6,7 +6,7 @@ import pytest
 import torch
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import Device, ModelRuntime, Precision, RuntimeSettings, TorchRuntime
+from inference_engine import Device, ModelRuntime, Precision, RuntimeSettings, TorchDevicePlacement
 from local_checkpoint import checkpoint_of
 from model_downloader import WeightsSettings
 from PIL import Image
@@ -68,7 +68,7 @@ def recorded(sam3_concept_checkpoint: Path) -> tuple[Sam3Segmenter, RecordingRun
     )
     parts: Sam3ConceptParts[ModelRuntime] = Sam3Segmenter.load_modules(
         checkpoint_of(sam3_concept_checkpoint)
-    ).to_runtime(TorchRuntime(Device.CPU, Precision.FLOAT32))
+    ).to_runtime(TorchDevicePlacement(Device.CPU, Precision.FLOAT32))
     detector: RecordingRuntime = RecordingRuntime(parts.detector)
     recorded_models: Sam3ConceptParts[ModelRuntime] = Sam3ConceptParts(
         vision=parts.vision, text=parts.text, geometry=parts.geometry, detector=detector
@@ -177,7 +177,7 @@ def test_visual_queries_read_the_geometry_of_their_reference_images(
     reference: VisualReference = VisualReference(image=reference_image, boxes=xyxy([[4.0, 6.0, 30.0, 34.0]]))
     parts: Sam3ConceptParts[ModelRuntime] = Sam3Segmenter.load_modules(
         checkpoint_of(sam3_concept_checkpoint)
-    ).to_runtime(TorchRuntime(Device.CPU, Precision.FLOAT32))
+    ).to_runtime(TorchDevicePlacement(Device.CPU, Precision.FLOAT32))
     encoding: PromptEncoding = PromptEncoder(parts, processor).encode(
         Prompt({"car": (TextQuery("car"), VisualQuery((reference,)))})
     )

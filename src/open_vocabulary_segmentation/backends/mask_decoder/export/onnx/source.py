@@ -49,7 +49,7 @@ class PromptableOnnxSource(OnnxCheckpointSource[PromptableExportManifest]):
             Models by their field of ``PromptableExportManifest``.
         """
         encoding: EncodedImage = self.segmenter.encode_images([Image.new("RGB", size) for size in self.IMAGE_SIZES])[0]
-        input_size: int = encoding.frame.input_size
+        input_size: int = encoding.placement.input_size
         decoder_inputs: dict[str, torch.Tensor] = self.segmenter.decoder_inputs(
             encoding,
             [

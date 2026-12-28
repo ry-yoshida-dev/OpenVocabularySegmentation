@@ -4,13 +4,13 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 from array_type import BoolArray, Float64Array, Int64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 from license_kit import LicenseExpression
 from PIL import Image
 from torchvision.ops import batched_nms
 
 from ..backends import PromptElement
-from ..image import ImageInput, RgbImage
+from ..image import ImageInput, RgbConverter
 from ..object_prompt import ObjectPrompt
 from ..promptable import EncodedImage, PromptableSegmenter
 from ..results import MaskGenerationResult, ObjectSegmentationResult
@@ -80,7 +80,7 @@ class AutomaticMaskGenerator:
         MaskGenerationResult
             Regions, unordered.
         """
-        rgb_image: Image.Image = RgbImage.from_input(image)
+        rgb_image: Image.Image = RgbConverter.from_input(image)
         image_size: ImageSize = ImageSize.from_image(rgb_image)
         crops: list[CropBox] = CropBox.layout(
             image_size, self.options.crop_layer_count, self.options.crop_overlap_ratio

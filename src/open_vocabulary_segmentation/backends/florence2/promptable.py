@@ -5,7 +5,7 @@ from typing import ClassVar, Self, override
 import numpy as np
 import torch
 from array_type import BoolArray, Float64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 from PIL import Image
 
 from ...backends import PromptableBackend
@@ -13,7 +13,7 @@ from ...object_prompt import ObjectPrompt
 from ...promptable import (
     EncodedImage,
     MaskOutput,
-    ModelFrame,
+    ModelInputPlacement,
     PromptableSegmenter,
     PromptableSegmenterSettings,
 )
@@ -91,7 +91,7 @@ class Florence2PromptableSegmenter(PromptableSegmenter):
         return [
             EncodedImage(
                 features=(pixel_values[index : index + 1],),
-                frame=ModelFrame.stretched(ImageSize.from_image(image), input_size),
+                placement=ModelInputPlacement.stretched(ImageSize.from_image(image), input_size),
                 backend=self.BACKEND,
                 weights_name=self.weights_name,
             )

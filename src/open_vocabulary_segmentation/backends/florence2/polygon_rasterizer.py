@@ -4,7 +4,7 @@ from typing import ClassVar
 
 import numpy as np
 from array_type import BoolArray, Float64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 from PIL import Image, ImageDraw
 
 

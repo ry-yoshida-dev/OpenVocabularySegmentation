@@ -4,7 +4,7 @@ from image_container import HighBitDepth, ImageInput, PILImageContainer
 from PIL import Image
 
 
-class RgbImage:
+class RgbConverter:
     """
     Converts the images given to segmenters and trackers into the RGB PIL images the models read, all by one policy.
 

@@ -6,12 +6,12 @@ from typing import TYPE_CHECKING, ClassVar, Self
 import numpy as np
 from array_type import BoolArray
 from image_container import BinaryImage
-from image_size import ImageSize
+from image_tools import ImageSize
 from license_kit import LicenseExpression
 from PIL import Image
 
 from ..backends import PromptableBackend, PromptElement
-from ..image import ImageInput, RgbImage
+from ..image import ImageInput, RgbConverter
 from ..object_prompt import MaskLogits, ObjectAppearance, ObjectPrompt
 from ..results import ObjectSegmentationResult
 from .encoded_image import EncodedImage
@@ -132,7 +132,7 @@ class PromptableSegmenter(ABC):
         encodings: list[EncodedImage] = []
         for start in range(0, len(images), self.settings.execution.batch_size):
             mini_batch: Sequence[ImageInput] = images[start : start + self.settings.execution.batch_size]
-            encodings.extend(self._encode_mini_batch([RgbImage.from_input(image) for image in mini_batch]))
+            encodings.extend(self._encode_mini_batch([RgbConverter.from_input(image) for image in mini_batch]))
         return encodings
 
     def learn_appearance(self, reference: PromptableInput, mask: BinaryImage) -> ObjectAppearance:
@@ -164,7 +164,7 @@ class PromptableSegmenter(ABC):
             reference_input = reference
             image_size = reference.image_size
         else:
-            reference_input = RgbImage.from_input(reference)
+            reference_input = RgbConverter.from_input(reference)
             image_size = ImageSize.from_image(reference_input)
         mask_value: BoolArray = np.asarray(mask.value, dtype=np.bool_)
         if mask_value.shape != (image_size.height, image_size.width):
@@ -380,7 +380,7 @@ class PromptableSegmenter(ABC):
             if isinstance(image, EncodedImage):
                 self._validate_encoding(image)
         raw_images: list[Image.Image] = [
-            RgbImage.from_input(image) for image in images if not isinstance(image, EncodedImage)
+            RgbConverter.from_input(image) for image in images if not isinstance(image, EncodedImage)
         ]
         encoded_raw: Iterator[EncodedImage] = iter(self._encode_mini_batch(raw_images) if raw_images else [])
         return [image if isinstance(image, EncodedImage) else next(encoded_raw) for image in images]

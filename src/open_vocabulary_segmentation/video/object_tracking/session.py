@@ -3,7 +3,7 @@ from collections.abc import Iterator, Mapping
 from types import MappingProxyType
 
 from image_container import BinaryImage
-from image_size import ImageSize
+from image_tools import ImageSize
 from PIL import Image
 
 from ...backends import PromptElement
@@ -14,7 +14,7 @@ from ..session import VideoSession
 from .frame import TrackedFrame
 
 
-class TrackingSession(VideoSession):
+class ObjectTrackingSession(VideoSession):
     """
     Tracking state of one video: the prompted objects and the memory of the frames processed so far.
 

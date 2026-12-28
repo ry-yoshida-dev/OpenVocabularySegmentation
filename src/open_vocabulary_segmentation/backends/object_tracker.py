@@ -3,7 +3,7 @@ from enum import StrEnum
 from model_downloader import ModelCatalog
 
 
-class TrackerBackend(StrEnum):
+class ObjectTrackerBackend(StrEnum):
     """
     Model family that tracks prompted objects through a video with a memory of past frames.
 
@@ -33,11 +33,11 @@ class TrackerBackend(StrEnum):
             Accepted ``model_type`` of the checkpoint's ``config.json``.
         """
         match self:
-            case TrackerBackend.SAM2:
+            case ObjectTrackerBackend.SAM2:
                 return frozenset({"sam2_video"})
-            case TrackerBackend.SAM3:
+            case ObjectTrackerBackend.SAM3:
                 return frozenset({"sam3_video", "sam3_tracker_video"})
-            case TrackerBackend.EDGETAM:
+            case ObjectTrackerBackend.EDGETAM:
                 return frozenset({"edgetam_video"})
 
     @property
@@ -51,15 +51,15 @@ class TrackerBackend(StrEnum):
             Checkpoints found by name or repository id; others load from the Hub or a folder.
         """
         match self:
-            case TrackerBackend.SAM2:
+            case ObjectTrackerBackend.SAM2:
                 from .sam2.weights import SAM2_WEIGHTS
 
                 return SAM2_WEIGHTS
-            case TrackerBackend.SAM3:
+            case ObjectTrackerBackend.SAM3:
                 from .sam3.weights import SAM3_WEIGHTS
 
                 return SAM3_WEIGHTS
-            case TrackerBackend.EDGETAM:
+            case ObjectTrackerBackend.EDGETAM:
                 from .edgetam.weights import EDGETAM_WEIGHTS
 
                 return EDGETAM_WEIGHTS

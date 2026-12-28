@@ -16,6 +16,7 @@ from open_vocabulary_segmentation import (
     DetectorSettings,
     Device,
     MaskGeneratorSettings,
+    ObjectTrackerBackend,
     ObjectTrackerSettings,
     OnnxAccelerator,
     OnnxRuntimeOptions,
@@ -28,7 +29,6 @@ from open_vocabulary_segmentation import (
     SegmenterBackend,
     SegmenterLoader,
     SegmenterSettings,
-    TrackerBackend,
     TritonProtocol,
 )
 
@@ -140,7 +140,7 @@ def test_family_presets_cover_every_backend() -> None:
         return {path.name for path in (PRESET_DIRECTORY / family).iterdir() if path.is_dir()}
 
     assert backends_of("promptable") == {backend.value for backend in PromptableBackend}
-    assert backends_of("tracker") == {backend.value for backend in TrackerBackend}
+    assert backends_of("tracker") == {backend.value for backend in ObjectTrackerBackend}
     assert backends_of("concept_tracker") == {"sam3"}
     assert backends_of("generation") == {
         backend.value for backend in PromptableBackend if backend is not PromptableBackend.FLORENCE2
@@ -158,7 +158,7 @@ def test_backend_capabilities() -> None:
     assert SegmenterBackend.SAM3.promptable_backend is None
     assert not PromptableBackend.SAM.is_mask_only_prompt_supported
     assert PromptableBackend.SAM3.is_mask_only_prompt_supported
-    assert "sam3_video" in TrackerBackend.SAM3.model_types
+    assert "sam3_video" in ObjectTrackerBackend.SAM3.model_types
     assert [backend for backend in SegmenterBackend if backend.is_exported] == [
         SegmenterBackend.SAM,
         SegmenterBackend.SAM2,

@@ -7,7 +7,7 @@ from inference_engine import OnnxCheckpointSource, OnnxModelSource, RuntimeKind
 from transformers import PreTrainedModel, ProcessorMixin
 
 from ..export_manifest import SegmenterExportManifest
-from ..exported_model_weights import ExportedModelWeights
+from ..model_weights_serializer import ModelWeightsSerializer
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -66,7 +66,7 @@ class TrackerOnnxSource[ManifestT: SegmenterExportManifest](OnnxCheckpointSource
             Name to record of every part, by role.
         """
         self.processor.save_pretrained(str(directory))
-        ExportedModelWeights.save(self.model, directory, self.removed_modules)
+        ModelWeightsSerializer.save(self.model, directory, self.removed_modules)
 
     @override
     def manifest(self, runtime: RuntimeKind, model_names: Mapping[str, str]) -> ManifestT:

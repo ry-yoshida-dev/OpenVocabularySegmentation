@@ -5,7 +5,7 @@ from stub_promptable import build_promptable_settings
 
 from open_vocabulary_segmentation import EncodedImage, ImageSize, MaskOutput, ObjectPrompt, PromptableBackend
 from open_vocabulary_segmentation.backends.florence2 import Florence2Engine, Florence2PromptableSegmenter
-from open_vocabulary_segmentation.promptable import ModelFrame
+from open_vocabulary_segmentation.promptable import ModelInputPlacement
 
 INPUT_SIZE: int = 16
 
@@ -20,7 +20,7 @@ def test_outputs_choosing_among_candidates_are_refused(mask_output: MaskOutput) 
     )
     encoding: EncodedImage = EncodedImage(
         features=(torch.zeros(1, 3, INPUT_SIZE, INPUT_SIZE),),
-        frame=ModelFrame.stretched(ImageSize(width=32, height=32), INPUT_SIZE),
+        placement=ModelInputPlacement.stretched(ImageSize(width=32, height=32), INPUT_SIZE),
         backend=PromptableBackend.FLORENCE2,
         weights_name="stub",
     )

@@ -8,9 +8,9 @@ Pinned to the commit read in December 2026, with the files ``from_pretrained`` r
 """
 
 from license_kit import DatasetTerms, License, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
 
-_YONIGOZLAN: TransformersPublisher = TransformersPublisher(
+_YONIGOZLAN: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="yonigozlan",
     origin=WorkOrigin(
         authors="Chong Zhou et al., Meta Reality Labs",

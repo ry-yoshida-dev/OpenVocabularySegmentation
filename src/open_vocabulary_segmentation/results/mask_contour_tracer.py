@@ -5,7 +5,7 @@ import numpy as np
 from array_type import BoolArray, Float64Array
 
 
-class MaskContour:
+class MaskContourTracer:
     """
     Traces the outer boundaries of a binary mask as polygons.
     """

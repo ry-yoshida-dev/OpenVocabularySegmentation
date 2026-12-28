@@ -1,7 +1,7 @@
 from abc import abstractmethod
 from collections.abc import Iterator
 
-from image_size import ImageSize
+from image_tools import ImageSize
 from open_vocabulary_detector import Prompt
 from PIL import Image
 

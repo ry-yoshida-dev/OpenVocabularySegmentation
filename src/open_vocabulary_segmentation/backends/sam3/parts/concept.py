@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from inference_engine import ModelRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchDevicePlacement
 
 from ...parts import ModelParts, SegmenterModule
 from ..model_outputs import Sam3ConceptModel
@@ -72,14 +72,14 @@ class Sam3ConceptParts[PartT: SegmenterModule | ModelRuntime](ModelParts[PartT])
         )
 
     def to_runtime(
-        self: "Sam3ConceptParts[SegmenterModule]", runtime: TorchRuntime
+        self: "Sam3ConceptParts[SegmenterModule]", device_placement: TorchDevicePlacement
     ) -> "Sam3ConceptParts[ModelRuntime]":
         """
         Run the modules with PyTorch, moving and casting them in place.
 
         Parameters
         ----------
-        runtime : TorchRuntime
+        device_placement : TorchDevicePlacement
             Device and precision to run on.
 
         Returns
@@ -87,4 +87,6 @@ class Sam3ConceptParts[PartT: SegmenterModule | ModelRuntime](ModelParts[PartT])
         Sam3ConceptParts[ModelRuntime]
             Parts run by PyTorch.
         """
-        return Sam3ConceptParts(**{role: module.to_runtime(runtime) for role, module in self.by_role().items()})
+        return Sam3ConceptParts(
+            **{role: module.to_runtime(device_placement) for role, module in self.by_role().items()}
+        )

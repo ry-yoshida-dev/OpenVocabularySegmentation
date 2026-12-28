@@ -5,7 +5,7 @@ from typing import ClassVar
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
 from geometry import Box2D, Box2DFormat
-from image_size import ImageSize
+from image_tools import ImageSize
 from license_kit import LicenseCombination, LicenseExpression
 from open_vocabulary_detector import (
     DetectionResult,

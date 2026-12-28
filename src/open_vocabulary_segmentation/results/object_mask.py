@@ -1,8 +1,8 @@
 from array_type import BoolArray, Float64Array
 from image_container import BinaryImage
-from image_size import ImageSize
+from image_tools import ImageSize
 
-from .mask_contour import MaskContour
+from .mask_contour_tracer import MaskContourTracer
 
 
 class ObjectMask:
@@ -63,4 +63,4 @@ class ObjectMask:
         list[Float64Array]
             Polygon vertices as ``(x, y)`` pixel coordinates, shape (P, 2) each; holes are not traced.
         """
-        return MaskContour.polygons(self.mask)
+        return MaskContourTracer.polygons(self.mask)

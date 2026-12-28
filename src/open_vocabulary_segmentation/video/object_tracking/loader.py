@@ -46,6 +46,6 @@ class ObjectTrackerLoader:
                     settings, Checkpoint.locate(settings.backend.catalog, settings.weights, model_downloader)
                 )
             case RuntimeKind.ONNX | RuntimeKind.TRITON:
-                from ...backends.memory_tracker.export import TrackerExportLoader
+                from ...backends.memory_tracker.export import ObjectTrackerExportLoader
 
-                return TrackerExportLoader.load(settings, model_downloader)
+                return ObjectTrackerExportLoader.load(settings, model_downloader)

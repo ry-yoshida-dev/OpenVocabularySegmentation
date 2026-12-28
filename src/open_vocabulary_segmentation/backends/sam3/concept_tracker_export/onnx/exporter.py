@@ -4,17 +4,17 @@ from typing import ClassVar
 import numpy as np
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from image_size import ImageSize
-from inference_engine import Device, ModelRuntime, OnnxExportSettings, Precision, TorchRuntime
+from image_tools import ImageSize
+from inference_engine import Device, ModelRuntime, OnnxExportSettings, Precision, TorchDevicePlacement
 from model_downloader import ModelDownloader
 from open_vocabulary_detector import Prompt, TextQuery, VisualQuery, VisualReference
 from PIL import Image
 
 from .....video.concept_tracking import ConceptTrackerSettings, ConceptTrackingParameters
 from ....checkpoint import Checkpoint
-from ....memory_tracker.parts import ExportableRotaryEncoding, MemoryTrackerParts
+from ....memory_tracker.parts import MemoryTrackerParts, RotaryEncodingPatcher
 from ....parts import SegmenterModule
-from ....tracker_export import NoiseFrames, RecordedParts, TrackerOnnxSource
+from ....tracker_export import NoiseFrameGenerator, RecordedParts, TrackerOnnxSource
 from ...concept_tracker import Sam3ConceptTracker
 from ...concept_tracking_session import Sam3ConceptTrackingSession
 from ...parts import Sam3ConceptParts, Sam3VideoParts
@@ -89,11 +89,11 @@ class ConceptTrackerOnnxExporter:
         settings.execution.check_exportable()
         checkpoint: Checkpoint = Checkpoint.locate(SAM3_WEIGHTS, settings.weights, model_downloader)
         model, processor = Sam3ConceptTracker.load_model(checkpoint, self.ATTENTION_IMPLEMENTATION)
-        runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
-        runtime.prepare_model(model)
+        device_placement: TorchDevicePlacement = TorchDevicePlacement(Device.CPU, Precision.FLOAT32)
+        device_placement.prepare_model(model)
         modules: Sam3VideoParts[SegmenterModule] = Sam3VideoParts.modules_of(model)
-        concept: RecordedParts = RecordedParts(modules.concept, runtime)
-        tracker: RecordedParts = RecordedParts(modules.tracker, runtime)
+        concept: RecordedParts = RecordedParts(modules.concept, device_placement)
+        tracker: RecordedParts = RecordedParts(modules.tracker, device_placement)
         parts: Sam3VideoParts[ModelRuntime] = Sam3VideoParts(
             concept=Sam3ConceptParts(**concept.recorders),
             tracker=MemoryTrackerParts(vision=None, **tracker.recorders),
@@ -102,14 +102,14 @@ class ConceptTrackerOnnxExporter:
         # The example detections must start tracks whatever the weights score on noise; the fusion thresholds are
         # attributes of the model, not of the configuration saved below.
         Sam3ConceptTracker.apply_parameters(model, self.EXAMPLE_PARAMETERS)
-        frames: list[Image.Image] = NoiseFrames.generate(self.EXAMPLE_FRAME_SIZE, self.EXAMPLE_FRAME_COUNT)
+        frames: list[Image.Image] = NoiseFrameGenerator.generate(self.EXAMPLE_FRAME_SIZE, self.EXAMPLE_FRAME_COUNT)
         session: Sam3ConceptTrackingSession = Sam3ConceptTrackingSession(
             model=model,
             processor=processor,
             inference_session=processor.init_video_session(
-                video=frames, inference_device=runtime.device, dtype=runtime.dtype
+                video=frames, inference_device=device_placement.device, dtype=device_placement.dtype
             ),
-            runtime=runtime,
+            device_placement=device_placement,
             prompt_encoding=PromptEncoder(parts.concept, processor).encode(self._example_prompt(frames[0])),
             settings=settings,
             image_size=ImageSize.from_image(frames[0]),
@@ -126,7 +126,7 @@ class ConceptTrackerOnnxExporter:
             processor=processor,
         )
         targets: OnnxExportSettings = OnnxExportSettings() if export_settings is None else export_settings
-        with ExportableRotaryEncoding():
+        with RotaryEncodingPatcher():
             return targets.exporter(directory, settings.weights.name).export_checkpoint(source)
 
     def _example_prompt(self, reference_image: Image.Image) -> Prompt:

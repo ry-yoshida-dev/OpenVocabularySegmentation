@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from inference_engine import Device, OnnxExportSettings, Precision, TorchRuntime
+from inference_engine import Device, OnnxExportSettings, Precision, TorchDevicePlacement
 from model_downloader import ModelDownloader
 from transformers import ProcessorMixin
 
@@ -68,7 +68,7 @@ class PromptableSegmenterOnnxExporter:
                 weights_name=checkpoint.name,
                 license=checkpoint.license,
                 processor=segmenter_class.load_processor(checkpoint),
-                parts=modules.to_runtime(TorchRuntime(Device.CPU, Precision.FLOAT32)),
+                parts=modules.to_runtime(TorchDevicePlacement(Device.CPU, Precision.FLOAT32)),
             ),
             modules=modules,
         )

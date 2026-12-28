@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 import torch
-from inference_engine import Device, ModelRuntime, Precision, TorchModelRuntime, TorchRuntime
+from inference_engine import Device, ModelRuntime, Precision, TorchDevicePlacement, TorchModelRuntime
 from PIL import Image
 
 from open_vocabulary_segmentation.backends.sam3.parts import (
@@ -63,18 +63,20 @@ class StubSam3:
         self.tokenizer: StubSam3 = self
         self.image_processor: StubSam3 = self
         self._geometry: StubGeometry = StubGeometry()
-        runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
+        device_placement: TorchDevicePlacement = TorchDevicePlacement(Device.CPU, Precision.FLOAT32)
         self.parts: Sam3ConceptParts[ModelRuntime] = Sam3ConceptParts(
-            vision=TorchModelRuntime(StubVision(), runtime, ("pixel_values",), Sam3VisionModule.OUTPUT_NAMES),
-            text=TorchModelRuntime(StubText(), runtime, Sam3TextModule.INPUT_NAMES, Sam3TextModule.OUTPUT_NAMES),
+            vision=TorchModelRuntime(StubVision(), device_placement, ("pixel_values",), Sam3VisionModule.OUTPUT_NAMES),
+            text=TorchModelRuntime(
+                StubText(), device_placement, Sam3TextModule.INPUT_NAMES, Sam3TextModule.OUTPUT_NAMES
+            ),
             geometry=TorchModelRuntime(
                 self._geometry,
-                runtime,
+                device_placement,
                 (*Sam3GeometryModule.BOX_INPUT_NAMES, *Sam3GeometryModule.FEATURE_NAMES),
                 Sam3GeometryModule.OUTPUT_NAMES,
             ),
             detector=TorchModelRuntime(
-                StubDetector(), runtime, Sam3DetectorModule.PROMPT_INPUT_NAMES, Sam3DetectorModule.OUTPUT_NAMES
+                StubDetector(), device_placement, Sam3DetectorModule.PROMPT_INPUT_NAMES, Sam3DetectorModule.OUTPUT_NAMES
             ),
         )
 

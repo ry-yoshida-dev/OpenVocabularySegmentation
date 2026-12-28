@@ -16,14 +16,14 @@ without the weights of the exported modules.
 
 | Component | Description |
 | --------- | ----------- |
-| [onnx/](./onnx/README.md) | `TrackerOnnxExporter`, which traces the parts of a video tracker and saves them with the processor, the rest of the model and the manifest. |
-| [loader.py](./loader.py) | `TrackerExportLoader`, which rebuilds the model of an export directory and creates its video tracker. |
-| [manifest.py](./manifest.py) | `TrackerExportManifest`, the runtime and part names of an export. |
+| [onnx/](./onnx/README.md) | `ObjectTrackerOnnxExporter`, which traces the parts of a video tracker and saves them with the processor, the rest of the model and the manifest. |
+| [loader.py](./loader.py) | `ObjectTrackerExportLoader`, which rebuilds the model of an export directory and creates its video tracker. |
+| [manifest.py](./manifest.py) | `ObjectTrackerExportManifest`, the runtime and part names of an export. |
 
 ## Examples
 
 ```python
-TrackerOnnxExporter().export(settings, Path("exports/sam2_tracker"))
+ObjectTrackerOnnxExporter().export(settings, Path("exports/sam2_tracker"))
 onnx = RuntimeSettings(runtime=RuntimeKind.ONNX)
 tracker = ObjectTrackerLoader.load(
     dataclasses.replace(settings, weights=WeightsSettings(name="exports/sam2_tracker"), execution=onnx)

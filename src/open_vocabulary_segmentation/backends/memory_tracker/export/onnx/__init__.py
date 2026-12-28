@@ -1,3 +1,3 @@
-from .exporter import TrackerOnnxExporter
+from .exporter import ObjectTrackerOnnxExporter
 
-__all__ = ["TrackerOnnxExporter"]
+__all__ = ["ObjectTrackerOnnxExporter"]

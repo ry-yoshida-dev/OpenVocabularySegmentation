@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping
 
 import torch
-from inference_engine import OnnxModelSource, TorchModelRuntime, TorchRuntime
+from inference_engine import OnnxModelSource, TorchDevicePlacement, TorchModelRuntime
 
 
 class SegmenterModule(torch.nn.Module, ABC):
@@ -50,13 +50,13 @@ class SegmenterModule(torch.nn.Module, ABC):
             Axis names by axis index, per input name.
         """
 
-    def to_runtime(self, runtime: TorchRuntime) -> TorchModelRuntime:
+    def to_runtime(self, device_placement: TorchDevicePlacement) -> TorchModelRuntime:
         """
         Run the module with PyTorch, moving and casting it in place.
 
         Parameters
         ----------
-        runtime : TorchRuntime
+        device_placement : TorchDevicePlacement
             Device and precision to run on.
 
         Returns
@@ -64,7 +64,7 @@ class SegmenterModule(torch.nn.Module, ABC):
         TorchModelRuntime
             Part taking ``input_names`` and returning ``output_names``.
         """
-        return TorchModelRuntime(self, runtime, self.input_names, self.output_names)
+        return TorchModelRuntime(self, device_placement, self.input_names, self.output_names)
 
     def onnx_source(self, example_inputs: Mapping[str, torch.Tensor], is_batched: bool) -> OnnxModelSource:
         """

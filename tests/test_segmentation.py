@@ -5,7 +5,7 @@ from image_container import ArrayImageContainer, ChannelOrder, ImageContainer, P
 from PIL import Image
 
 from open_vocabulary_segmentation import ImageSize, Prompt, Segmentation, SegmentationResult
-from open_vocabulary_segmentation.results import MaskContour
+from open_vocabulary_segmentation.results import MaskContourTracer
 
 IMAGE_SIZE: ImageSize = ImageSize(width=12, height=10)
 
@@ -82,7 +82,7 @@ def test_polygons_trace_every_region() -> None:
     mask[1:4, 1:4] = True
     mask[6:9, 7:11] = True
     mask[0, 11] = True
-    polygons: list[Float64Array] = MaskContour.polygons(mask)
+    polygons: list[Float64Array] = MaskContourTracer.polygons(mask)
     assert len(polygons) == 2
     bounds = sorted((polygon.min(axis=0).tolist(), polygon.max(axis=0).tolist()) for polygon in polygons)
     assert bounds == [([1.0, 1.0], [3.0, 3.0]), ([7.0, 6.0], [10.0, 8.0])]

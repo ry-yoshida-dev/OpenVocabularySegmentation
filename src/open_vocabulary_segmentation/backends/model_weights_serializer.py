@@ -6,7 +6,7 @@ import torch
 from transformers import PreTrainedModel
 
 
-class ExportedModelWeights:
+class ModelWeightsSerializer:
     """
     Saves and restores what an export directory needs of a ``transformers`` model besides its parts: its
     configuration and the weights it keeps.

@@ -8,7 +8,7 @@ from transformers.models.sam2_video import modeling_sam2_video
 from transformers.models.sam3_tracker_video import modeling_sam3_tracker_video
 
 
-class ExportableRotaryEncoding:
+class RotaryEncodingPatcher:
     """
     Context in which the memory attention of the ``transformers`` video models applies its rotary encoding to keys in a
     form ``torch.export`` traces with dynamic memory frame and pointer counts.

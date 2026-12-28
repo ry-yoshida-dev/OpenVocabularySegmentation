@@ -2,8 +2,8 @@ from dataclasses import fields
 from pathlib import Path
 
 import pytest
-from image_size import ImageSize
-from inference_engine import Device, ModelRuntime, Precision, TorchRuntime
+from image_tools import ImageSize
+from inference_engine import Device, ModelRuntime, Precision, TorchDevicePlacement
 from local_checkpoint import checkpoint_of
 from PIL import Image
 from recording_runtime import RecordingRuntime
@@ -21,11 +21,11 @@ from tracking_scenarios import (
 from open_vocabulary_segmentation import (
     ObjectPrompt,
     ObjectTracker,
+    ObjectTrackerBackend,
     ObjectTrackerLoader,
     ObjectTrackerSettings,
+    ObjectTrackingSession,
     TrackedFrame,
-    TrackerBackend,
-    TrackingSession,
 )
 from open_vocabulary_segmentation.backends.checkpoint import Checkpoint
 from open_vocabulary_segmentation.backends.memory_tracker import (
@@ -35,21 +35,23 @@ from open_vocabulary_segmentation.backends.memory_tracker import (
 from open_vocabulary_segmentation.backends.memory_tracker.parts import MemoryTrackerParts
 
 
-def plain_session(backend: TrackerBackend, checkpoint: Path, frames: list[Image.Image] | None) -> TrackingSession:
+def plain_session(
+    backend: ObjectTrackerBackend, checkpoint: Path, frames: list[Image.Image] | None
+) -> ObjectTrackingSession:
     """Session of the ``transformers`` model itself, without parts."""
-    runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
+    device_placement: TorchDevicePlacement = TorchDevicePlacement(Device.CPU, Precision.FLOAT32)
     settings: ObjectTrackerSettings = settings_of(backend, checkpoint)
     model, processor = MemoryObjectTracker.load_model(backend, checkpoint_of(checkpoint))
-    runtime.prepare_model(model)
+    device_placement.prepare_model(model)
     return MemoryTrackingSession(
         model=model,
         processor=processor,
         inference_session=processor.init_video_session(
-            video=frames, inference_device=runtime.device, dtype=runtime.dtype
+            video=frames, inference_device=device_placement.device, dtype=device_placement.dtype
         )
         if frames is not None
-        else processor.init_video_session(inference_device=runtime.device, dtype=runtime.dtype),
-        runtime=runtime,
+        else processor.init_video_session(inference_device=device_placement.device, dtype=device_placement.dtype),
+        device_placement=device_placement,
         image_size=None if frames is None else ImageSize.from_image(frames[0]),
         frame_count=0 if frames is None else len(frames),
         conditioning_frame_limit=settings.stream_conditioning_frame_limit,
@@ -57,13 +59,13 @@ def plain_session(backend: TrackerBackend, checkpoint: Path, frames: list[Image.
 
 
 def recorded_tracker(
-    backend: TrackerBackend, checkpoint: Path
+    backend: ObjectTrackerBackend, checkpoint: Path
 ) -> tuple[MemoryObjectTracker, dict[str, RecordingRuntime]]:
-    runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
+    device_placement: TorchDevicePlacement = TorchDevicePlacement(Device.CPU, Precision.FLOAT32)
     located: Checkpoint = checkpoint_of(checkpoint)
     model, processor = MemoryObjectTracker.load_model(backend, located)
-    runtime.prepare_model(model)
-    parts: MemoryTrackerParts[ModelRuntime] = MemoryTrackerParts.modules_of(model).to_runtime(runtime)
+    device_placement.prepare_model(model)
+    parts: MemoryTrackerParts[ModelRuntime] = MemoryTrackerParts.modules_of(model).to_runtime(device_placement)
     recordings: dict[str, RecordingRuntime] = {
         field.name: RecordingRuntime(getattr(parts, field.name)) for field in fields(MemoryTrackerParts)
     }
@@ -74,7 +76,7 @@ def recorded_tracker(
         license=located.license,
         model=model,
         processor=processor,
-        runtime=runtime,
+        device_placement=device_placement,
     ), recordings
 
 
@@ -86,7 +88,7 @@ EDGETAM_MASK_FAILURE: pytest.MarkDecorator = pytest.mark.xfail(
 
 
 def assert_offline_tracking_matches(
-    backend: TrackerBackend, checkpoint: Path, added_prompt: ObjectPrompt
+    backend: ObjectTrackerBackend, checkpoint: Path, added_prompt: ObjectPrompt
 ) -> dict[str, RecordingRuntime]:
     frames: list[Image.Image] = noise_frames(FRAME_COUNT)
     tracker, recordings = recorded_tracker(backend, checkpoint)
@@ -97,9 +99,9 @@ def assert_offline_tracking_matches(
     return recordings
 
 
-@pytest.mark.parametrize("backend", list(TrackerBackend))
+@pytest.mark.parametrize("backend", list(ObjectTrackerBackend))
 def test_offline_tracking_on_parts_matches_the_transformers_model(
-    backend: TrackerBackend, tracker_checkpoints: dict[TrackerBackend, Path]
+    backend: ObjectTrackerBackend, tracker_checkpoints: dict[ObjectTrackerBackend, Path]
 ) -> None:
     recordings: dict[str, RecordingRuntime] = assert_offline_tracking_matches(
         backend, tracker_checkpoints[backend], BOX_PROMPT
@@ -109,17 +111,21 @@ def test_offline_tracking_on_parts_matches_the_transformers_model(
 
 @pytest.mark.parametrize(
     "backend",
-    [TrackerBackend.SAM2, TrackerBackend.SAM3, pytest.param(TrackerBackend.EDGETAM, marks=EDGETAM_MASK_FAILURE)],
+    [
+        ObjectTrackerBackend.SAM2,
+        ObjectTrackerBackend.SAM3,
+        pytest.param(ObjectTrackerBackend.EDGETAM, marks=EDGETAM_MASK_FAILURE),
+    ],
 )
 def test_mask_prompts_on_parts_match_the_transformers_model(
-    backend: TrackerBackend, tracker_checkpoints: dict[TrackerBackend, Path]
+    backend: ObjectTrackerBackend, tracker_checkpoints: dict[ObjectTrackerBackend, Path]
 ) -> None:
     assert_offline_tracking_matches(backend, tracker_checkpoints[backend], MASK_PROMPT)
 
 
-@pytest.mark.parametrize("backend", list(TrackerBackend))
+@pytest.mark.parametrize("backend", list(ObjectTrackerBackend))
 def test_streaming_on_parts_matches_the_transformers_model(
-    backend: TrackerBackend, tracker_checkpoints: dict[TrackerBackend, Path]
+    backend: ObjectTrackerBackend, tracker_checkpoints: dict[ObjectTrackerBackend, Path]
 ) -> None:
     frames: list[Image.Image] = noise_frames(FRAME_COUNT)
     tracker: ObjectTracker = ObjectTrackerLoader.load(settings_of(backend, tracker_checkpoints[backend]))
@@ -128,8 +134,8 @@ def test_streaming_on_parts_matches_the_transformers_model(
     assert_same_frames(actual, expected)
 
 
-def test_memory_attention_takes_whole_memory_frames(tracker_checkpoints: dict[TrackerBackend, Path]) -> None:
-    tracker, recordings = recorded_tracker(TrackerBackend.SAM2, tracker_checkpoints[TrackerBackend.SAM2])
+def test_memory_attention_takes_whole_memory_frames(tracker_checkpoints: dict[ObjectTrackerBackend, Path]) -> None:
+    tracker, recordings = recorded_tracker(ObjectTrackerBackend.SAM2, tracker_checkpoints[ObjectTrackerBackend.SAM2])
     track_offline(tracker.start_session(noise_frames(FRAME_COUNT)), BOX_PROMPT)
     for inputs, _ in recordings["memory_attention"].calls:
         frame_count, token_count, batch_size, channels = inputs["spatial_memory"].shape
@@ -140,12 +146,12 @@ def test_memory_attention_takes_whole_memory_frames(tracker_checkpoints: dict[Tr
     assert len(frame_counts) > 1
 
 
-def test_parts_require_every_image_feature(tracker_checkpoints: dict[TrackerBackend, Path]) -> None:
+def test_parts_require_every_image_feature(tracker_checkpoints: dict[ObjectTrackerBackend, Path]) -> None:
     model, _ = MemoryObjectTracker.load_model(
-        TrackerBackend.SAM2, checkpoint_of(tracker_checkpoints[TrackerBackend.SAM2])
+        ObjectTrackerBackend.SAM2, checkpoint_of(tracker_checkpoints[ObjectTrackerBackend.SAM2])
     )
     parts: MemoryTrackerParts[ModelRuntime] = MemoryTrackerParts.modules_of(model).to_runtime(
-        TorchRuntime(Device.CPU, Precision.FLOAT32)
+        TorchDevicePlacement(Device.CPU, Precision.FLOAT32)
     )
     decoder: ModelRuntime = parts.single_mask_decoder
     with pytest.raises(ValueError, match="every image feature"):

@@ -5,8 +5,8 @@ from typing import ClassVar, Self
 import numpy as np
 import torch
 from array_type import BoolArray, Float32Array, Float64Array, Int64Array
-from image_size import ImageSize
-from inference_engine import HostUpload, ModelRuntime, TorchRuntime
+from image_tools import ImageSize
+from inference_engine import HostUploader, ModelRuntime, TorchDevicePlacement
 from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 from transformers import Sam3LiteTextModel, Sam3Model, Sam3Processor
@@ -22,7 +22,7 @@ from ..checkpoint import Checkpoint
 from ..parts import SegmenterModule
 from .model_outputs import Sam3ConceptModel
 from .parts import Sam3ConceptParts, Sam3DetectorModule
-from .prediction import Sam3Prediction
+from .prediction_accumulator import Sam3PredictionAccumulator
 from .prompt_encoder import PromptEncoder
 from .prompt_encoding import PromptEncoding
 from .prompt_tokens import PromptTokens
@@ -112,7 +112,7 @@ class Sam3Segmenter(OpenVocabularySegmenter):
             license=checkpoint.license,
             processor=checkpoint.load_processor(Sam3Processor),
             parts=cls.load_modules(checkpoint).to_runtime(
-                TorchRuntime(settings.execution.device, settings.execution.precision)
+                TorchDevicePlacement(settings.execution.device, settings.execution.precision)
             ),
         )
 
@@ -243,15 +243,17 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         prompt: Prompt,
         exemplars: Sequence[ImageExemplars | None],
         is_semantic_requested: bool,
-    ) -> Sam3Prediction:
+    ) -> Sam3PredictionAccumulator:
         encoding: PromptEncoding = self._encoding_of(prompt)
         image_sizes: list[ImageSize] = [ImageSize.from_image(image) for image in images]
-        prediction: Sam3Prediction = Sam3Prediction.start(prompt, image_sizes, is_semantic_requested)
+        accumulator: Sam3PredictionAccumulator = Sam3PredictionAccumulator.start(
+            prompt, image_sizes, is_semantic_requested
+        )
         features: dict[str, torch.Tensor] = self._prompt_encoder.encode_images(images)
         for query_id, class_id in enumerate(prompt.query_class_ids):
             for rows in self._prompt_rows(features, image_sizes, query_id, encoding, exemplars):
-                self._detect(features, rows, query_id, class_id, prediction)
-        return prediction
+                self._detect(features, rows, query_id, class_id, accumulator)
+        return accumulator
 
     def _prompt_rows(
         self,
@@ -294,16 +296,16 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         rows: Mapping[int, PromptTokens],
         query_id: int,
         class_id: int,
-        prediction: Sam3Prediction,
+        accumulator: Sam3PredictionAccumulator,
     ) -> None:
         image_indices: list[int] = list(rows)
         prompt_features, prompt_mask = PromptEncoding.padded_rows(list(rows.values()))
         detector: ModelRuntime = self.parts.detector
-        inputs: dict[str, torch.Tensor] = self._select_images(features, image_indices, len(prediction.image_sizes))
+        inputs: dict[str, torch.Tensor] = self._select_images(features, image_indices, len(accumulator.image_sizes))
         inputs.update(prompt_features=prompt_features, prompt_mask=prompt_mask)
         outputs: dict[str, torch.Tensor] = detector.run_tensors(detector.select_inputs(inputs))
         segmentation: Sam3ImageSegmentationOutput = Sam3DetectorModule.model_output(outputs)
-        self._collect(segmentation, image_indices, query_id, class_id, prediction)
+        self._collect(segmentation, image_indices, query_id, class_id, accumulator)
 
     def _collect(
         self,
@@ -311,9 +313,9 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         indices: Sequence[int],
         query_id: int,
         class_id: int,
-        prediction: Sam3Prediction,
+        accumulator: Sam3PredictionAccumulator,
     ) -> None:
-        image_sizes: tuple[ImageSize, ...] = prediction.image_sizes
+        image_sizes: tuple[ImageSize, ...] = accumulator.image_sizes
         target_sizes: list[tuple[int, int]] = [
             (image_sizes[index].height, image_sizes[index].width) for index in indices
         ]
@@ -331,8 +333,8 @@ class Sam3Segmenter(OpenVocabularySegmenter):
                 else np.zeros((0, height, width), dtype=np.bool_)
             )
             query_ids: Int64Array = np.full(len(confidences), query_id, dtype=np.int64)
-            prediction.add_instances(image_index, masks, confidences, query_ids)
-        if prediction.is_semantic_requested:
+            accumulator.add_instances(image_index, masks, confidences, query_ids)
+        if accumulator.is_semantic_requested:
             semantics: list[object] = self.processor.post_process_semantic_segmentation(
                 outputs, target_sizes=target_sizes, return_segmentation_scores=True
             )
@@ -346,7 +348,7 @@ class Sam3Segmenter(OpenVocabularySegmenter):
                     .numpy()
                     .reshape(image_sizes[image_index].height, image_sizes[image_index].width)
                 )
-                prediction.add_semantic(image_index, class_id, probabilities)
+                accumulator.add_semantic(image_index, class_id, probabilities)
 
     @staticmethod
     def _select_images(
@@ -355,7 +357,7 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         if list(indices) == list(range(image_count)):
             return dict(features)
         return {
-            name: values.index_select(0, HostUpload.tensor(indices, torch.int64, values.device))
+            name: values.index_select(0, HostUploader.tensor(indices, torch.int64, values.device))
             for name, values in features.items()
         }
 

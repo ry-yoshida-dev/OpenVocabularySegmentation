@@ -7,7 +7,7 @@ import pytest
 import torch
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from inference_engine import ModelRuntime, RuntimeSettings, TorchRuntime
+from inference_engine import ModelRuntime, RuntimeSettings, TorchDevicePlacement
 from inference_engine.testing import InProcessTritonServer
 from local_checkpoint import checkpoint_of
 from model_downloader import WeightsSettings
@@ -139,7 +139,7 @@ def expected(sam3_concept_checkpoint: Path) -> tuple[list[SemanticSegmentationRe
     settings: SegmenterSettings = torch_settings(sam3_concept_checkpoint)
     parts: Sam3ConceptParts[ModelRuntime] = Sam3Segmenter.load_modules(
         checkpoint_of(sam3_concept_checkpoint)
-    ).to_runtime(TorchRuntime(Device.CPU, Precision.FLOAT32))
+    ).to_runtime(TorchDevicePlacement(Device.CPU, Precision.FLOAT32))
     segmenter, detector = recorded_segmenter(settings, parts)
     return run_everything(segmenter), detector
 

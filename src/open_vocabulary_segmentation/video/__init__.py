@@ -12,9 +12,9 @@ from .object_tracking import (
     ObjectTrackerLoader,
     ObjectTrackerSettings,
     ObjectTrackingParameters,
+    ObjectTrackingSession,
     TrackedFrame,
     TrackedObject,
-    TrackingSession,
 )
 from .propagation_direction import PropagationDirection
 
@@ -29,9 +29,9 @@ __all__ = [
     "ObjectTrackerLoader",
     "ObjectTrackerSettings",
     "ObjectTrackingParameters",
+    "ObjectTrackingSession",
     "PropagationDirection",
     "TrackedFrame",
     "TrackedObject",
     "TrackedSegmentation",
-    "TrackingSession",
 ]

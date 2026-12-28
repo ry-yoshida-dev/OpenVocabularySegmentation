@@ -4,15 +4,15 @@ from typing import ClassVar, Self, cast
 
 import torch
 from array_type import BoolArray
-from image_size import ImageSize
-from inference_engine import HostUpload, RuntimeSettings, TorchRuntime
-from open_vocabulary_detector.backends.florence2 import LocationParser, TaskText, TokenGenerator
+from image_tools import ImageSize
+from inference_engine import HostUploader, RuntimeSettings, TorchDevicePlacement
+from open_vocabulary_detector.backends.florence2 import LocationParser, TaskTextWriter, TokenGenerator
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Florence2ForConditionalGeneration, Florence2Processor
 
 from ..checkpoint import Checkpoint
 from .detected_region import DetectedRegion
-from .location_tokens import LocationTokens
+from .location_token_writer import LocationTokenWriter
 from .polygon_parser import PolygonParser
 from .polygon_rasterizer import PolygonRasterizer
 
@@ -30,10 +30,10 @@ class Florence2Engine:
     Attributes
     ----------
     model : Florence2ForConditionalGeneration
-        Model prepared by ``runtime``.
+        Model prepared by ``device_placement``.
     processor : Florence2Processor
         Processor of the checkpoint of the model.
-    runtime : TorchRuntime
+    device_placement : TorchDevicePlacement
         Device and dtype the model runs with.
     """
 
@@ -47,11 +47,11 @@ class Florence2Engine:
 
     model: Florence2ForConditionalGeneration
     processor: Florence2Processor
-    runtime: TorchRuntime
-    _task_text: TaskText = field(init=False, repr=False)
+    device_placement: TorchDevicePlacement
+    _task_text_writer: TaskTextWriter = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        self._task_text = TaskText(self.processor)
+        self._task_text_writer = TaskTextWriter(self.processor)
 
     @classmethod
     def from_checkpoint(cls, checkpoint: Checkpoint, execution: RuntimeSettings) -> Self:
@@ -76,10 +76,12 @@ class Florence2Engine:
             If the checkpoint is not one of ``MODEL_TYPES``.
         """
         checkpoint.require_model_type(cls.MODEL_TYPES)
-        runtime: TorchRuntime = TorchRuntime(execution.device, execution.precision)
+        device_placement: TorchDevicePlacement = TorchDevicePlacement(execution.device, execution.precision)
         model: Florence2ForConditionalGeneration = checkpoint.load_model(Florence2ForConditionalGeneration)
-        runtime.prepare_model(model)
-        return cls(model=model, processor=checkpoint.load_processor(Florence2Processor), runtime=runtime)
+        device_placement.prepare_model(model)
+        return cls(
+            model=model, processor=checkpoint.load_processor(Florence2Processor), device_placement=device_placement
+        )
 
     def preprocess(self, images: Sequence[Image.Image]) -> torch.Tensor:
         """
@@ -93,10 +95,10 @@ class Florence2Engine:
         Returns
         -------
         torch.Tensor
-            Pixel values on the runtime device and dtype, shape (B, C, S, S).
+            Pixel values on the device of the placement and dtype, shape (B, C, S, S).
         """
         image_inputs: BatchFeature = self.processor.image_processor(images=list(images), return_tensors="pt")
-        return self.runtime.to_model_input(image_inputs["pixel_values"])
+        return self.device_placement.to_model_input(image_inputs["pixel_values"])
 
     def detect_regions(self, pixel_values: torch.Tensor, query_texts: Sequence[str]) -> list[DetectedRegion]:
         """
@@ -118,7 +120,8 @@ class Florence2Engine:
         image_count: int = int(pixel_values.shape[0])
         for query_id, query_text in enumerate(query_texts):
             generated_texts: list[str] = self._generate(
-                pixel_values, [self._task_text.write(self.DETECTION_TASK_TOKEN, query_text.strip())] * image_count
+                pixel_values,
+                [self._task_text_writer.write(self.DETECTION_TASK_TOKEN, query_text.strip())] * image_count,
             )
             for image_index, generated_text in enumerate(generated_texts):
                 regions.extend(
@@ -157,14 +160,14 @@ class Florence2Engine:
         masks: list[BoolArray] = []
         for start in range(0, len(regions), regions_per_chunk):
             chunk: Sequence[DetectedRegion] = regions[start : start + regions_per_chunk]
-            image_indices: torch.Tensor = HostUpload.tensor(
+            image_indices: torch.Tensor = HostUploader.tensor(
                 [region.image_index for region in chunk], torch.int64, pixel_values.device
             )
             generated_texts: list[str] = self._generate(
                 pixel_values.index_select(0, image_indices),
                 [
-                    self._task_text.write(
-                        self.REGION_SEGMENTATION_TASK_TOKEN, LocationTokens.encode_box(region.normalized_xyxy)
+                    self._task_text_writer.write(
+                        self.REGION_SEGMENTATION_TASK_TOKEN, LocationTokenWriter.encode_box(region.normalized_xyxy)
                     )
                     for region in chunk
                 ],
@@ -201,7 +204,8 @@ class Florence2Engine:
         for query_text in query_texts:
             generated_texts: list[str] = self._generate(
                 pixel_values,
-                [self._task_text.write(self.REFERRING_SEGMENTATION_TASK_TOKEN, query_text.strip())] * image_count,
+                [self._task_text_writer.write(self.REFERRING_SEGMENTATION_TASK_TOKEN, query_text.strip())]
+                * image_count,
             )
             for image_index, generated_text in enumerate(generated_texts):
                 masks[image_index].append(
@@ -215,8 +219,8 @@ class Florence2Engine:
         )
         with torch.inference_mode():
             generated_ids: torch.Tensor = cast(TokenGenerator, self.model).generate(
-                input_ids=self.runtime.to_device(encoding["input_ids"]),
-                attention_mask=self.runtime.to_device(encoding["attention_mask"]),
+                input_ids=self.device_placement.to_device(encoding["input_ids"]),
+                attention_mask=self.device_placement.to_device(encoding["attention_mask"]),
                 pixel_values=pixel_values,
                 max_new_tokens=self.MAX_NEW_TOKENS,
                 num_beams=self.BEAM_COUNT,

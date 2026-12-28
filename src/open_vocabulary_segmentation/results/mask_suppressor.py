@@ -1,10 +1,10 @@
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
 
-from .mask_overlap import MaskOverlap
+from .mask_iou_calculator import MaskIouCalculator
 
 
-class MaskSuppression:
+class MaskSuppressor:
     """
     Greedy non-maximum suppression of binary masks by mask IoU.
     """
@@ -51,7 +51,7 @@ class MaskSuppression:
             raise ValueError(f"scores must have shape ({mask_count},). got {scores.shape}")
         if not mask_count:
             return np.zeros((0,), dtype=np.int64)
-        overlaps: Float64Array = MaskOverlap.pairwise_iou(masks, pixel_xyxy)
+        overlaps: Float64Array = MaskIouCalculator.pairwise_iou(masks, pixel_xyxy)
         if group_ids is not None:
             if group_ids.shape != (mask_count,):
                 raise ValueError(f"group_ids must have shape ({mask_count},). got {group_ids.shape}")

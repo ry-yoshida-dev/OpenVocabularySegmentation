@@ -12,11 +12,11 @@ from open_vocabulary_segmentation import (
     ConceptFrame,
     ConceptTrackerSettings,
     ObjectPrompt,
+    ObjectTrackerBackend,
     ObjectTrackerSettings,
+    ObjectTrackingSession,
     PropagationDirection,
     TrackedFrame,
-    TrackerBackend,
-    TrackingSession,
 )
 
 FRAME_SIZE: tuple[int, int] = (64, 48)
@@ -37,7 +37,7 @@ def box_mask(x_min: int, y_min: int, x_max: int, y_max: int) -> BinaryImage:
     return BinaryImage(value=mask)
 
 
-def settings_of(backend: TrackerBackend, checkpoint: Path) -> ObjectTrackerSettings:
+def settings_of(backend: ObjectTrackerBackend, checkpoint: Path) -> ObjectTrackerSettings:
     return ObjectTrackerSettings(
         backend=backend, weights=WeightsSettings(name=str(checkpoint)), execution=RuntimeSettings(device=Device.CPU)
     )
@@ -47,7 +47,7 @@ BOX_PROMPT: ObjectPrompt = ObjectPrompt.from_coordinates(box_xyxy=(4.0, 24.0, 28
 MASK_PROMPT: ObjectPrompt = ObjectPrompt(mask=box_mask(4, 24, 28, 46))
 
 
-def track_offline(session: TrackingSession, added_prompt: ObjectPrompt) -> list[TrackedFrame]:
+def track_offline(session: ObjectTrackingSession, added_prompt: ObjectPrompt) -> list[TrackedFrame]:
     tracked: list[TrackedFrame] = [
         session.prompt_objects(
             0,
@@ -63,7 +63,7 @@ def track_offline(session: TrackingSession, added_prompt: ObjectPrompt) -> list[
     return tracked
 
 
-def track_stream(session: TrackingSession, frames: list[Image.Image]) -> list[TrackedFrame]:
+def track_stream(session: ObjectTrackingSession, frames: list[Image.Image]) -> list[TrackedFrame]:
     tracked: list[TrackedFrame] = [
         session.track_next(frames[0], {1: ObjectPrompt.from_coordinates(positive_points=[(12.0, 10.0)])})
     ]

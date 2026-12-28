@@ -12,4 +12,4 @@ The recording of the example run is shared by the trackers, in
 
 | Component | Description |
 | --------- | ----------- |
-| [exporter.py](./exporter.py) | `TrackerOnnxExporter`: loads the checkpoint of the settings of a video tracker with PyTorch and exports it. |
+| [exporter.py](./exporter.py) | `ObjectTrackerOnnxExporter`: loads the checkpoint of the settings of a video tracker with PyTorch and exports it. |

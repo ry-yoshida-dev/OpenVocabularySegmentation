@@ -4,18 +4,18 @@ from typing import ClassVar
 import numpy as np
 import torch
 from array_type import BoolArray, Float32Array, Float64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 from torch.nn import functional
 
 
 @dataclass(frozen=True)
-class ModelFrame:
+class ModelInputPlacement:
     """
     Placement of a source image inside the square input of a promptable model.
 
     The image is resized to ``resized_size`` and placed at the top-left corner of a ``input_size`` square, padded
     below and to the right: SAM keeps the aspect ratio and pads, SAM 2 and SAM 3 stretch the image over the whole
-    square. Prompts are mapped from image pixels into this frame.
+    square. Prompts are mapped from image pixels into the model input.
 
     Attributes
     ----------
@@ -46,9 +46,9 @@ class ModelFrame:
             )
 
     @classmethod
-    def stretched(cls, image_size: ImageSize, input_size: int) -> "ModelFrame":
+    def stretched(cls, image_size: ImageSize, input_size: int) -> "ModelInputPlacement":
         """
-        Frame of an image stretched over the whole square, as every family but SAM preprocesses it.
+        Placement of an image stretched over the whole square, as every family but SAM preprocesses it.
 
         Parameters
         ----------
@@ -59,8 +59,8 @@ class ModelFrame:
 
         Returns
         -------
-        ModelFrame
-            Frame without padding.
+        ModelInputPlacement
+            Placement without padding.
         """
         return cls(
             image_size=image_size,
@@ -120,7 +120,7 @@ class ModelFrame:
 
     def to_mask_logits(self, mask: BoolArray, mask_input_size: int) -> Float32Array:
         """
-        Turn a binary mask of the image into low-resolution mask logits in the model input frame.
+        Turn a binary mask of the image into low-resolution mask logits in the model input.
 
         Inside pixels of the ``to_mask_coverage`` grid map to ``+MASK_PROMPT_LOGIT``, outside pixels to
         ``-MASK_PROMPT_LOGIT``, with a smooth transition along the boundary.

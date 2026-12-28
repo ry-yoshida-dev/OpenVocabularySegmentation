@@ -3,14 +3,14 @@ from dataclasses import dataclass
 
 import numpy as np
 from array_type import BoolArray, Float32Array, Float64Array, Int64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 from open_vocabulary_detector import Prompt
 
 from ...results import SegmentationResult, SemanticSegmentationResult
 
 
 @dataclass(frozen=True, eq=False)
-class Sam3Prediction:
+class Sam3PredictionAccumulator:
     """
     Accumulates the instances and semantic probabilities of a mini-batch while SAM 3 runs query by query.
 
@@ -41,7 +41,9 @@ class Sam3Prediction:
     class_probabilities: tuple[Float32Array, ...]
 
     @classmethod
-    def start(cls, prompt: Prompt, image_sizes: Sequence[ImageSize], is_semantic_requested: bool) -> "Sam3Prediction":
+    def start(
+        cls, prompt: Prompt, image_sizes: Sequence[ImageSize], is_semantic_requested: bool
+    ) -> "Sam3PredictionAccumulator":
         """
         Create an empty accumulator.
 
@@ -56,7 +58,7 @@ class Sam3Prediction:
 
         Returns
         -------
-        Sam3Prediction
+        Sam3PredictionAccumulator
             Accumulator without instances and with zero probabilities.
         """
         class_count: int = len(prompt.class_names) if is_semantic_requested else 0

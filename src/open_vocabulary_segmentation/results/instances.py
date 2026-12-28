@@ -5,11 +5,11 @@ import numpy as np
 from array_type import BoolArray, Float64Array, FloatArray, Int64Array
 from geometry import Box2DFormat, Boxes2D
 from image_container import BinaryImage
-from image_size import ImageSize
+from image_tools import ImageSize
 from open_vocabulary_detector import Prompt, PromptQuery
 
 from .mask_stack import MaskStack
-from .mask_suppression import MaskSuppression
+from .mask_suppressor import MaskSuppressor
 from .segmentation import Segmentation
 
 
@@ -378,7 +378,7 @@ class SegmentationResult(MaskStack):
             raise ValueError(f"iou_threshold must be in [0, 1]. got {iou_threshold}")
         if not len(self):
             return self
-        kept_indices: Int64Array = MaskSuppression.kept_indices(
+        kept_indices: Int64Array = MaskSuppressor.kept_indices(
             self.masks,
             self.pixel_xyxy,
             self.confidences,

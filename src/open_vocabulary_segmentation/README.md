@@ -21,7 +21,7 @@ detector settings are the types of `open_vocabulary_detector`, and runtimes and 
 | [video/](./video/README.md) | `ObjectTracker` and `ConceptTracker`: offline and streaming video tracking. |
 | [results/](./results/README.md) | Result types of every interface and the mask tools they share. |
 | [visualization/](./visualization/README.md) | `MaskOverlayRenderer`: draws every result type over its source image. |
-| [image/](./image/README.md) | `ImageInput` and `RgbImage`: accepted image types and their conversion. |
+| [image/](./image/README.md) | `ImageInput` and `RgbConverter`: accepted image types and their conversion. |
 | [config/](./config/README.md) | YAML presets of every backend and interface. |
 | [backends/](./backends/README.md) | The Enums of the backends to choose from, and the implementations of every interface for SAM, SAM 2, SAM 3, EdgeTAM and Florence-2, and their export to ONNX Runtime and Triton. |
 

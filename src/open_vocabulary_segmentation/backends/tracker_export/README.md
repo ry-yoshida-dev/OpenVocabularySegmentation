@@ -15,4 +15,4 @@ records what each part receives and traces the part on it. In a Triton repositor
 | [onnx_source.py](./onnx_source.py) | `TrackerOnnxSource`, base of what the tracker exporters give InferenceEngine: the parts, and the processor and rest of the model saved with them. |
 | [recorded_parts.py](./recorded_parts.py) | `RecordedParts`, which records the parts of a video model during the example run and gives them with example inputs. |
 | [call_recorder.py](./call_recorder.py) | `CallRecorder`, which runs a part, records its inputs and gives the largest call, repeated along the dynamic axes, to trace it on. |
-| [noise_frames.py](./noise_frames.py) | `NoiseFrames`, the reproducible noise frames of the example run. |
+| [noise_frame_generator.py](./noise_frame_generator.py) | `NoiseFrameGenerator`, the reproducible noise frames of the example run. |

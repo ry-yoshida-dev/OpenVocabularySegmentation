@@ -8,7 +8,7 @@ from image_container.types import UInt8Image
 from open_vocabulary_detector import PromptQuery
 
 from .object_mask import ObjectMask
-from .source_image import SourceImage
+from .source_image_validator import SourceImageValidator
 
 
 @dataclass(frozen=True, eq=False)
@@ -73,7 +73,7 @@ class Segmentation(ObjectMask):
         ImageContainerType
             Crop of the same container type and channel order.
         """
-        SourceImage.validate(image, self.image_size)
+        SourceImageValidator.validate(image, self.image_size)
         return image.crop(self.crop_slice)
 
     def cutout(self, image: ImageContainerType, background_value: int = 0) -> ArrayImageContainer:
@@ -99,7 +99,7 @@ class Segmentation(ObjectMask):
         """
         if not 0 <= background_value <= 255:
             raise ValueError(f"background_value must be in [0, 255]. got {background_value}")
-        pixels: UInt8Image = SourceImage.rgb_array(image, self.image_size)
+        pixels: UInt8Image = SourceImageValidator.rgb_array(image, self.image_size)
         crop_slice: tuple[slice, slice] = self.crop_slice
         cutout: UInt8Image = pixels[crop_slice].copy()
         cutout[~self.mask[crop_slice]] = background_value

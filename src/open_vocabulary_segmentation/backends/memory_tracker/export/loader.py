@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import torch
-from inference_engine import ModelRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchDevicePlacement
 from model_downloader import ModelDownloader
 from transformers import (
     EdgeTamVideoConfig,
@@ -16,17 +16,17 @@ from transformers import (
     Sam3TrackerVideoProcessor,
 )
 
-from ....backends import TrackerBackend
+from ....backends import ObjectTrackerBackend
 from ....video.object_tracking import ObjectTrackerSettings
 from ...checkpoint import Checkpoint
-from ...exported_model_weights import ExportedModelWeights
+from ...model_weights_serializer import ModelWeightsSerializer
 from ..model_types import MemoryTrackerModel, MemoryTrackerProcessor
 from ..parts import MemoryTrackerParts
 from ..tracker import MemoryObjectTracker
-from .manifest import TrackerExportManifest
+from .manifest import ObjectTrackerExportManifest
 
 
-class TrackerExportLoader:
+class ObjectTrackerExportLoader:
     """
     Creates the video tracker of an export directory, its parts run by ONNX Runtime or by a Triton server.
 
@@ -64,23 +64,29 @@ class TrackerExportLoader:
             If the export was made for another runtime or another backend.
         """
         directory: Path = Path(settings.weights.name)
-        manifest: TrackerExportManifest = TrackerExportManifest.read(directory)
+        manifest: ObjectTrackerExportManifest = ObjectTrackerExportManifest.read(directory)
         parts: MemoryTrackerParts[ModelRuntime] = MemoryTrackerParts(
             **manifest.open_models(settings.execution, directory)
         )
         checkpoint: Checkpoint = Checkpoint.of_export(
             settings.backend.catalog, settings.weights, manifest.source_weights_path, model_downloader
         )
-        runtime: TorchRuntime = TorchRuntime(settings.execution.device, settings.execution.precision)
+        device_placement: TorchDevicePlacement = TorchDevicePlacement(
+            settings.execution.device, settings.execution.precision
+        )
         model, processor = cls._rebuild(settings.backend, checkpoint, parts)
-        runtime.prepare_model(model)
+        device_placement.prepare_model(model)
         return MemoryObjectTracker(
-            settings=settings, license=checkpoint.license, model=model, processor=processor, runtime=runtime
+            settings=settings,
+            license=checkpoint.license,
+            model=model,
+            processor=processor,
+            device_placement=device_placement,
         )
 
     @classmethod
     def _rebuild(
-        cls, backend: TrackerBackend, checkpoint: Checkpoint, parts: MemoryTrackerParts[ModelRuntime]
+        cls, backend: ObjectTrackerBackend, checkpoint: Checkpoint, parts: MemoryTrackerParts[ModelRuntime]
     ) -> tuple[MemoryTrackerModel, MemoryTrackerProcessor]:
         checkpoint.require_model_type(backend.model_types)
         model: MemoryTrackerModel
@@ -88,21 +94,21 @@ class TrackerExportLoader:
         # The model is built without memory on the meta device; the weights it keeps are assigned below and the
         # modules the parts replace are never materialized.
         match backend:
-            case TrackerBackend.SAM2:
+            case ObjectTrackerBackend.SAM2:
                 sam2_config: Sam2VideoConfig = Sam2VideoConfig.from_pretrained(**checkpoint.keywords)
                 with torch.device("meta"):
                     model = Sam2VideoModel(sam2_config)
                 processor = checkpoint.load_processor(Sam2VideoProcessor)
-            case TrackerBackend.SAM3:
+            case ObjectTrackerBackend.SAM3:
                 sam3_config: Sam3TrackerVideoConfig = Sam3TrackerVideoConfig.from_pretrained(**checkpoint.keywords)
                 with torch.device("meta"):
                     model = Sam3TrackerVideoModel(sam3_config)
                 processor = checkpoint.load_processor(Sam3TrackerVideoProcessor)
-            case TrackerBackend.EDGETAM:
+            case ObjectTrackerBackend.EDGETAM:
                 edgetam_config: EdgeTamVideoConfig = EdgeTamVideoConfig.from_pretrained(**checkpoint.keywords)
                 with torch.device("meta"):
                     model = EdgeTamVideoModel(edgetam_config)
                 processor = checkpoint.load_processor(Sam2VideoProcessor)
         parts.install(model)
-        ExportedModelWeights.load(model, Path(checkpoint.location), cls.REMOVED_MODULES)
+        ModelWeightsSerializer.load(model, Path(checkpoint.location), cls.REMOVED_MODULES)
         return model, processor

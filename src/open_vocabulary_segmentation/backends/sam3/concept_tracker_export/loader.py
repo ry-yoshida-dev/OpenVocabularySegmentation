@@ -3,14 +3,14 @@ from pathlib import Path
 from typing import ClassVar
 
 import torch
-from inference_engine import ModelRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchDevicePlacement
 from model_downloader import ModelDownloader
 from transformers import Sam3VideoConfig, Sam3VideoModel, Sam3VideoProcessor
 
 from ....video.concept_tracking import ConceptTrackerSettings
 from ...checkpoint import Checkpoint
-from ...exported_model_weights import ExportedModelWeights
 from ...memory_tracker.parts import MemoryTrackerParts
+from ...model_weights_serializer import ModelWeightsSerializer
 from ..concept_tracker import Sam3ConceptTracker
 from ..parts import Sam3ConceptParts, Sam3VideoParts
 from ..prompt_encoder import PromptEncoder
@@ -77,15 +77,17 @@ class ConceptTrackerExportLoader:
         checkpoint: Checkpoint = Checkpoint.of_export(
             SAM3_WEIGHTS, settings.weights, manifest.source_weights_path, model_downloader
         )
-        runtime: TorchRuntime = TorchRuntime(settings.execution.device, settings.execution.precision)
+        device_placement: TorchDevicePlacement = TorchDevicePlacement(
+            settings.execution.device, settings.execution.precision
+        )
         model, processor = cls._rebuild(checkpoint, parts)
-        runtime.prepare_model(model)
+        device_placement.prepare_model(model)
         return Sam3ConceptTracker(
             settings=settings,
             license=checkpoint.license,
             model=model,
             processor=processor,
-            runtime=runtime,
+            device_placement=device_placement,
             prompt_encoder=PromptEncoder(parts.concept, processor),
         )
 
@@ -101,5 +103,5 @@ class ConceptTrackerExportLoader:
             model: Sam3VideoModel = Sam3VideoModel(config)
         processor: Sam3VideoProcessor = checkpoint.load_processor(Sam3VideoProcessor)
         parts.install(model)
-        ExportedModelWeights.load(model, Path(checkpoint.location), cls.REMOVED_MODULES)
+        ModelWeightsSerializer.load(model, Path(checkpoint.location), cls.REMOVED_MODULES)
         return model, processor

@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from typing import ClassVar, Self
 
 import torch
-from image_size import ImageSize
-from inference_engine import Device, ModelRuntime, TorchRuntime
+from image_tools import ImageSize
+from inference_engine import Device, ModelRuntime, TorchDevicePlacement
 from PIL import Image
 from transformers import (
     EdgeTamVideoModel,
@@ -15,8 +15,13 @@ from transformers import (
     Sam3TrackerVideoProcessor,
 )
 
-from ...backends import TrackerBackend
-from ...video.object_tracking import ObjectTracker, ObjectTrackerSettings, ObjectTrackingParameters, TrackingSession
+from ...backends import ObjectTrackerBackend
+from ...video.object_tracking import (
+    ObjectTracker,
+    ObjectTrackerSettings,
+    ObjectTrackingParameters,
+    ObjectTrackingSession,
+)
 from ..checkpoint import Checkpoint
 from .model_types import MemoryInferenceSession, MemoryTrackerModel, MemoryTrackerProcessor
 from .parts import MemoryTrackerParts
@@ -44,10 +49,10 @@ class MemoryObjectTracker(ObjectTracker):
     license : LicenseExpression
         License of the weights with the terms of their training datasets.
     model : MemoryTrackerModel
-        Video model prepared by ``runtime``, with its parts installed.
+        Video model prepared by ``device_placement``, with its parts installed.
     processor : MemoryTrackerProcessor
         Processor of the checkpoint of the model.
-    runtime : TorchRuntime
+    device_placement : TorchDevicePlacement
         Device and dtype the model runs with outside its parts.
 
     Raises
@@ -60,7 +65,7 @@ class MemoryObjectTracker(ObjectTracker):
 
     model: MemoryTrackerModel
     processor: MemoryTrackerProcessor
-    runtime: TorchRuntime
+    device_placement: TorchDevicePlacement
 
     def __post_init__(self) -> None:
         self._apply(self.settings.parameters)
@@ -87,29 +92,31 @@ class MemoryObjectTracker(ObjectTracker):
         ValueError
             If the checkpoint has another architecture, or the overrides do not fit the checkpoint.
         """
-        runtime: TorchRuntime = TorchRuntime(settings.execution.device, settings.execution.precision)
+        device_placement: TorchDevicePlacement = TorchDevicePlacement(
+            settings.execution.device, settings.execution.precision
+        )
         model, processor = cls.load_model(settings.backend, checkpoint)
-        runtime.prepare_model(model)
-        parts: MemoryTrackerParts[ModelRuntime] = MemoryTrackerParts.modules_of(model).to_runtime(runtime)
+        device_placement.prepare_model(model)
+        parts: MemoryTrackerParts[ModelRuntime] = MemoryTrackerParts.modules_of(model).to_runtime(device_placement)
         parts.install(model)
         return cls(
             settings=settings,
             license=checkpoint.license,
             model=model,
             processor=processor,
-            runtime=runtime,
+            device_placement=device_placement,
         )
 
     @staticmethod
     def load_model(
-        backend: TrackerBackend, checkpoint: Checkpoint
+        backend: ObjectTrackerBackend, checkpoint: Checkpoint
     ) -> tuple[MemoryTrackerModel, MemoryTrackerProcessor]:
         """
         Check the checkpoint and load the ``transformers`` video model and its processor, in float32 on the CPU.
 
         Parameters
         ----------
-        backend : TrackerBackend
+        backend : ObjectTrackerBackend
             Model family.
         checkpoint : Checkpoint
             Checkpoint to load.
@@ -126,17 +133,17 @@ class MemoryObjectTracker(ObjectTracker):
         """
         checkpoint.require_model_type(backend.model_types)
         match backend:
-            case TrackerBackend.SAM2:
+            case ObjectTrackerBackend.SAM2:
                 return (
                     checkpoint.load_model(Sam2VideoModel),
                     checkpoint.load_processor(Sam2VideoProcessor),
                 )
-            case TrackerBackend.SAM3:
+            case ObjectTrackerBackend.SAM3:
                 return (
                     checkpoint.load_model(Sam3TrackerVideoModel),
                     checkpoint.load_processor(Sam3TrackerVideoProcessor),
                 )
-            case TrackerBackend.EDGETAM:
+            case ObjectTrackerBackend.EDGETAM:
                 return (
                     checkpoint.load_model(EdgeTamVideoModel),
                     checkpoint.load_processor(Sam2VideoProcessor),
@@ -162,39 +169,39 @@ class MemoryObjectTracker(ObjectTracker):
                 + "multimask_minimum_point_count and multimask_maximum_point_count together."
             )
 
-    def _start_offline(self, frames: Sequence[Image.Image]) -> TrackingSession:
+    def _start_offline(self, frames: Sequence[Image.Image]) -> ObjectTrackingSession:
         frame_device: torch.device = self._device_of(self.settings.is_frame_storage_on_device)
         inference_session: MemoryInferenceSession = self.processor.init_video_session(
             video=list(frames),
-            inference_device=self.runtime.device,
+            inference_device=self.device_placement.device,
             inference_state_device=self._device_of(self.settings.is_tracking_state_on_device),
             processing_device=frame_device,
             video_storage_device=frame_device,
-            dtype=self.runtime.dtype,
+            dtype=self.device_placement.dtype,
         )
         return MemoryTrackingSession(
             model=self.model,
             processor=self.processor,
             inference_session=inference_session,
-            runtime=self.runtime,
+            device_placement=self.device_placement,
             image_size=ImageSize.from_image(frames[0]),
             frame_count=len(frames),
             conditioning_frame_limit=self.settings.stream_conditioning_frame_limit,
         )
 
-    def _start_streaming(self) -> TrackingSession:
+    def _start_streaming(self) -> ObjectTrackingSession:
         inference_session: MemoryInferenceSession = self.processor.init_video_session(
-            inference_device=self.runtime.device, dtype=self.runtime.dtype
+            inference_device=self.device_placement.device, dtype=self.device_placement.dtype
         )
         return MemoryTrackingSession(
             model=self.model,
             processor=self.processor,
             inference_session=inference_session,
-            runtime=self.runtime,
+            device_placement=self.device_placement,
             image_size=None,
             frame_count=0,
             conditioning_frame_limit=self.settings.stream_conditioning_frame_limit,
         )
 
     def _device_of(self, is_on_device: bool) -> torch.device:
-        return self.runtime.device if is_on_device else torch.device(Device.CPU)
+        return self.device_placement.device if is_on_device else torch.device(Device.CPU)

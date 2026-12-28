@@ -7,8 +7,8 @@ import numpy as np
 import torch
 from array_type import FloatArray
 from geometry import Box2DFormat, Boxes2D
-from image_size import ImageSize
-from inference_engine import Device, OnnxCheckpointSource, OnnxModelSource, Precision, RuntimeKind, TorchRuntime
+from image_tools import ImageSize
+from inference_engine import Device, OnnxCheckpointSource, OnnxModelSource, Precision, RuntimeKind, TorchDevicePlacement
 from open_vocabulary_detector import Prompt
 from PIL import Image
 from transformers import BatchEncoding, Sam3Processor
@@ -62,7 +62,7 @@ class ConceptOnnxSource(OnnxCheckpointSource[ConceptExportManifest]):
             Models by their field of ``ConceptExportManifest``.
         """
         encoder: PromptEncoder = PromptEncoder(
-            self.modules.to_runtime(TorchRuntime(Device.CPU, Precision.FLOAT32)), self.processor
+            self.modules.to_runtime(TorchDevicePlacement(Device.CPU, Precision.FLOAT32)), self.processor
         )
         images: list[Image.Image] = [Image.new("RGB", size) for size in self.IMAGE_SIZES]
         image_size: ImageSize = ImageSize.from_image(images[0])

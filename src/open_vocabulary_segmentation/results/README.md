@@ -37,13 +37,13 @@ with its prompts; `prompt_indices` maps each mask to its prompt, three per promp
 | [mask_generation.py](./mask_generation.py) | `MaskGenerationResult`: regions of automatic mask generation with scores, prompting points and crops. |
 | [generated_mask.py](./generated_mask.py) | `GeneratedMask`: one generated region. |
 | [semantic.py](./semantic.py) | `SemanticSegmentationResult`: per-class probability maps, class masks and class map. |
-| [mask_bounds.py](./mask_bounds.py) | `MaskBounds`: pixel bounding boxes of masks. |
-| [mask_suppression.py](./mask_suppression.py) | `MaskSuppression`: greedy mask NMS, optionally per group. |
+| [mask_bounds_calculator.py](./mask_bounds_calculator.py) | `MaskBoundsCalculator`: pixel bounding boxes of masks. |
+| [mask_suppressor.py](./mask_suppressor.py) | `MaskSuppressor`: greedy mask NMS, optionally per group. |
 | [instances.py](./instances.py) | `SegmentationResult`: masks, confidences and matched query ids for one image with their `Prompt`; selection, mask NMS, class and union masks, label maps and counts. |
 | [segmentation.py](./segmentation.py) | `Segmentation`: one instance (mask, `geometry.Box2D`, confidence, class, matched query), yielded by iterating a result; crops, cutouts and polygons. |
-| [mask_overlap.py](./mask_overlap.py) | `MaskOverlap`: pairwise mask IoU restricted to box intersections. |
-| [mask_contour.py](./mask_contour.py) | `MaskContour`: outer boundaries of a mask as polygons. |
-| [source_image.py](./source_image.py) | `SourceImage`: checks that an `ImageContainer` matches the mask size and reads it as RGB. |
+| [mask_iou_calculator.py](./mask_iou_calculator.py) | `MaskIouCalculator`: pairwise mask IoU restricted to box intersections. |
+| [mask_contour_tracer.py](./mask_contour_tracer.py) | `MaskContourTracer`: outer boundaries of a mask as polygons. |
+| [source_image_validator.py](./source_image_validator.py) | `SourceImageValidator`: checks that an `ImageContainer` matches the mask size and reads it as RGB. |
 
 ## Examples
 

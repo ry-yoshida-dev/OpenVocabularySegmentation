@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from typing import ClassVar, Self
 
 import torch
-from image_size import ImageSize
-from inference_engine import Device, ModelRuntime, TorchRuntime
+from image_tools import ImageSize
+from inference_engine import Device, ModelRuntime, TorchDevicePlacement
 from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 from transformers import Sam3VideoModel, Sam3VideoProcessor
@@ -45,10 +45,10 @@ class Sam3ConceptTracker(ConceptTracker):
     license : LicenseExpression
         License of the weights with the terms of their training datasets.
     model : Sam3VideoModel
-        Video model prepared by ``runtime``, with its parts installed.
+        Video model prepared by ``device_placement``, with its parts installed.
     processor : Sam3VideoProcessor
         Processor of the checkpoint of the model.
-    runtime : TorchRuntime
+    device_placement : TorchDevicePlacement
         Device and dtype the model runs with outside its parts.
     prompt_encoder : PromptEncoder
         Encoder of the prompts on the concept parts of the model.
@@ -63,7 +63,7 @@ class Sam3ConceptTracker(ConceptTracker):
 
     model: Sam3VideoModel
     processor: Sam3VideoProcessor
-    runtime: TorchRuntime
+    device_placement: TorchDevicePlacement
     prompt_encoder: PromptEncoder
 
     def __post_init__(self) -> None:
@@ -91,17 +91,19 @@ class Sam3ConceptTracker(ConceptTracker):
         ValueError
             If the checkpoint has another architecture, or the overrides do not fit the checkpoint.
         """
-        runtime: TorchRuntime = TorchRuntime(settings.execution.device, settings.execution.precision)
+        device_placement: TorchDevicePlacement = TorchDevicePlacement(
+            settings.execution.device, settings.execution.precision
+        )
         model, processor = cls.load_model(checkpoint)
-        runtime.prepare_model(model)
-        parts: Sam3VideoParts[ModelRuntime] = Sam3VideoParts.modules_of(model).to_runtime(runtime)
+        device_placement.prepare_model(model)
+        parts: Sam3VideoParts[ModelRuntime] = Sam3VideoParts.modules_of(model).to_runtime(device_placement)
         parts.install(model)
         return cls(
             settings=settings,
             license=checkpoint.license,
             model=model,
             processor=processor,
-            runtime=runtime,
+            device_placement=device_placement,
             prompt_encoder=PromptEncoder(parts.concept, processor),
         )
 
@@ -207,17 +209,17 @@ class Sam3ConceptTracker(ConceptTracker):
         frame_device: torch.device = self._device_of(self.settings.is_frame_storage_on_device)
         inference_session: Sam3VideoInferenceSession = self.processor.init_video_session(
             video=list(frames),
-            inference_device=self.runtime.device,
+            inference_device=self.device_placement.device,
             inference_state_device=self._device_of(self.settings.is_tracking_state_on_device),
             processing_device=frame_device,
             video_storage_device=frame_device,
-            dtype=self.runtime.dtype,
+            dtype=self.device_placement.dtype,
         )
         return self._session_of(inference_session, prompt, ImageSize.from_image(frames[0]), len(frames))
 
     def _start_streaming(self, prompt: Prompt) -> ConceptTrackingSession:
         inference_session: Sam3VideoInferenceSession = self.processor.init_video_session(
-            inference_device=self.runtime.device, dtype=self.runtime.dtype
+            inference_device=self.device_placement.device, dtype=self.device_placement.dtype
         )
         return self._session_of(inference_session, prompt, None, 0)
 
@@ -232,7 +234,7 @@ class Sam3ConceptTracker(ConceptTracker):
             model=self.model,
             processor=self.processor,
             inference_session=inference_session,
-            runtime=self.runtime,
+            device_placement=self.device_placement,
             prompt_encoding=self.prompt_encoder.encode(prompt),
             settings=self.settings,
             image_size=image_size,
@@ -240,4 +242,4 @@ class Sam3ConceptTracker(ConceptTracker):
         )
 
     def _device_of(self, is_on_device: bool) -> torch.device:
-        return self.runtime.device if is_on_device else torch.device(Device.CPU)
+        return self.device_placement.device if is_on_device else torch.device(Device.CPU)

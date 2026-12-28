@@ -5,7 +5,7 @@ from typing import ClassVar
 import numpy as np
 import torch
 from array_type import BoolArray
-from image_size import ImageSize
+from image_tools import ImageSize
 from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 

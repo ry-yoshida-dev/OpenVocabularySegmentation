@@ -1,4 +1,4 @@
-from image_size import ImageSize
+from image_tools import ImageSize
 from inference_engine import (
     CoreMLOptions,
     CudaOptions,
@@ -26,7 +26,7 @@ from open_vocabulary_detector import (
     VisualReference,
 )
 
-from .backends import PromptableBackend, PromptElement, SegmenterBackend, TrackerBackend
+from .backends import ObjectTrackerBackend, PromptableBackend, PromptElement, SegmenterBackend
 from .exemplars import BoxExemplars, ImageExemplars
 from .generation import AutomaticMaskGenerator, MaskGenerationOptions, MaskGeneratorLoader, MaskGeneratorSettings
 from .image import ImageInput
@@ -62,11 +62,11 @@ from .video import (
     ObjectTrackerLoader,
     ObjectTrackerSettings,
     ObjectTrackingParameters,
+    ObjectTrackingSession,
     PropagationDirection,
     TrackedFrame,
     TrackedObject,
     TrackedSegmentation,
-    TrackingSession,
 )
 from .visualization import MaskOverlayRenderer
 
@@ -103,9 +103,11 @@ __all__ = [
     "ObjectSegmentation",
     "ObjectSegmentationResult",
     "ObjectTracker",
+    "ObjectTrackerBackend",
     "ObjectTrackerLoader",
     "ObjectTrackerSettings",
     "ObjectTrackingParameters",
+    "ObjectTrackingSession",
     "OnnxAccelerator",
     "OnnxExecutionProvider",
     "OnnxExportSettings",
@@ -135,8 +137,6 @@ __all__ = [
     "TrackedFrame",
     "TrackedObject",
     "TrackedSegmentation",
-    "TrackerBackend",
-    "TrackingSession",
     "TritonModelConfig",
     "TritonProtocol",
     "VisualQuery",

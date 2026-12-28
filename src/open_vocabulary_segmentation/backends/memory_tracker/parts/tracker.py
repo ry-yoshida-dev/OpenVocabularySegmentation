@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from inference_engine import ModelRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchDevicePlacement
 from transformers import EdgeTamVideoModel
 
 from ...parts import ModelParts, SegmenterModule
@@ -83,14 +83,14 @@ class MemoryTrackerParts[PartT: SegmenterModule | ModelRuntime](ModelParts[PartT
         )
 
     def to_runtime(
-        self: "MemoryTrackerParts[SegmenterModule]", runtime: TorchRuntime
+        self: "MemoryTrackerParts[SegmenterModule]", device_placement: TorchDevicePlacement
     ) -> "MemoryTrackerParts[ModelRuntime]":
         """
         Run the modules with PyTorch, moving and casting them in place.
 
         Parameters
         ----------
-        runtime : TorchRuntime
+        device_placement : TorchDevicePlacement
             Device and precision to run on.
 
         Returns
@@ -99,11 +99,11 @@ class MemoryTrackerParts[PartT: SegmenterModule | ModelRuntime](ModelParts[PartT
             Parts run by PyTorch.
         """
         return MemoryTrackerParts(
-            vision=None if self.vision is None else self.vision.to_runtime(runtime),
-            single_mask_decoder=self.single_mask_decoder.to_runtime(runtime),
-            multi_mask_decoder=self.multi_mask_decoder.to_runtime(runtime),
-            memory_attention=self.memory_attention.to_runtime(runtime),
-            memory_encoder=self.memory_encoder.to_runtime(runtime),
+            vision=None if self.vision is None else self.vision.to_runtime(device_placement),
+            single_mask_decoder=self.single_mask_decoder.to_runtime(device_placement),
+            multi_mask_decoder=self.multi_mask_decoder.to_runtime(device_placement),
+            memory_attention=self.memory_attention.to_runtime(device_placement),
+            memory_encoder=self.memory_encoder.to_runtime(device_placement),
         )
 
     def install(self: "MemoryTrackerParts[ModelRuntime]", model: MemoryTrackerModel) -> None:

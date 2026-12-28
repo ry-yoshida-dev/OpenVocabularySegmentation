@@ -2,12 +2,12 @@ from collections.abc import Callable, Sequence
 from typing import ClassVar, cast
 
 import torch
-from image_size import ImageSize
+from image_tools import ImageSize
 from PIL import Image
 from transformers import BatchEncoding, Sam2Model, Sam2Processor, Sam3TrackerProcessor
 
 from ...backends import PromptableBackend
-from ...promptable import ModelFrame
+from ...promptable import ModelInputPlacement
 from ..checkpoint import Checkpoint
 from ..mask_decoder import MaskDecoderParts, MaskDecoderSegmenter
 from ..parts import SegmenterModule
@@ -61,15 +61,19 @@ class Sam2PromptableSegmenter(MaskDecoderSegmenter[Sam2FamilyProcessor]):
         """
         return checkpoint.load_model(Sam2Model)
 
-    def _preprocess(self, images: Sequence[Image.Image]) -> tuple[torch.Tensor, list[ModelFrame]]:
+    def _preprocess(self, images: Sequence[Image.Image]) -> tuple[torch.Tensor, list[ModelInputPlacement]]:
         inputs: BatchEncoding = self.processor(images=list(images), return_tensors="pt")
         pixel_values: torch.Tensor = inputs["pixel_values"]
         input_size: int = int(pixel_values.shape[-1])
-        return pixel_values, [ModelFrame.stretched(ImageSize.from_image(image), input_size) for image in images]
+        return pixel_values, [
+            ModelInputPlacement.stretched(ImageSize.from_image(image), input_size) for image in images
+        ]
 
-    def _upscale(self, low_resolution_logits: torch.Tensor, frame: ModelFrame) -> torch.Tensor:
+    def _upscale(self, low_resolution_logits: torch.Tensor, placement: ModelInputPlacement) -> torch.Tensor:
         post_process = cast(Callable[..., list[torch.Tensor]], self.processor.post_process_masks)
         upscaled: list[torch.Tensor] = post_process(
-            [low_resolution_logits[:, None]], [[frame.image_size.height, frame.image_size.width]], binarize=False
+            [low_resolution_logits[:, None]],
+            [[placement.image_size.height, placement.image_size.width]],
+            binarize=False,
         )
         return upscaled[0][:, 0].float()

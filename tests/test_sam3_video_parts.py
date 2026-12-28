@@ -1,8 +1,8 @@
 from dataclasses import fields
 from pathlib import Path
 
-from image_size import ImageSize
-from inference_engine import Device, ModelRuntime, Precision, TorchRuntime
+from image_tools import ImageSize
+from inference_engine import Device, ModelRuntime, Precision, TorchDevicePlacement
 from local_checkpoint import checkpoint_of
 from open_vocabulary_detector import Prompt
 from PIL import Image
@@ -28,22 +28,22 @@ PROMPT: Prompt = Prompt.from_class_names(("car",))
 
 def plain_session(checkpoint: Path, frames: list[Image.Image] | None) -> ConceptTrackingSession:
     """Session of the ``transformers`` video model itself; only the prompt encoder runs the detector as parts."""
-    runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
+    device_placement: TorchDevicePlacement = TorchDevicePlacement(Device.CPU, Precision.FLOAT32)
     settings: ConceptTrackerSettings = concept_settings_of(checkpoint)
     model, processor = Sam3ConceptTracker.load_model(checkpoint_of(checkpoint))
-    runtime.prepare_model(model)
+    device_placement.prepare_model(model)
     concept: Sam3ConceptParts[ModelRuntime] = Sam3ConceptParts.modules_of(Sam3VideoParts.detector_of(model)).to_runtime(
-        runtime
+        device_placement
     )
     return Sam3ConceptTrackingSession(
         model=model,
         processor=processor,
         inference_session=processor.init_video_session(
-            video=frames, inference_device=runtime.device, dtype=runtime.dtype
+            video=frames, inference_device=device_placement.device, dtype=device_placement.dtype
         )
         if frames is not None
-        else processor.init_video_session(inference_device=runtime.device, dtype=runtime.dtype),
-        runtime=runtime,
+        else processor.init_video_session(inference_device=device_placement.device, dtype=device_placement.dtype),
+        device_placement=device_placement,
         prompt_encoding=PromptEncoder(concept, processor).encode(PROMPT),
         settings=settings,
         image_size=None if frames is None else ImageSize.from_image(frames[0]),
@@ -52,11 +52,11 @@ def plain_session(checkpoint: Path, frames: list[Image.Image] | None) -> Concept
 
 
 def recorded_tracker(checkpoint: Path) -> tuple[Sam3ConceptTracker, dict[str, RecordingRuntime]]:
-    runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
+    device_placement: TorchDevicePlacement = TorchDevicePlacement(Device.CPU, Precision.FLOAT32)
     located: Checkpoint = checkpoint_of(checkpoint)
     model, processor = Sam3ConceptTracker.load_model(located)
-    runtime.prepare_model(model)
-    parts: Sam3VideoParts[ModelRuntime] = Sam3VideoParts.modules_of(model).to_runtime(runtime)
+    device_placement.prepare_model(model)
+    parts: Sam3VideoParts[ModelRuntime] = Sam3VideoParts.modules_of(model).to_runtime(device_placement)
     recordings: dict[str, RecordingRuntime] = {
         field.name: RecordingRuntime(getattr(parts.tracker, field.name))
         for field in fields(MemoryTrackerParts)
@@ -75,7 +75,7 @@ def recorded_tracker(checkpoint: Path) -> tuple[Sam3ConceptTracker, dict[str, Re
         license=located.license,
         model=model,
         processor=processor,
-        runtime=runtime,
+        device_placement=device_placement,
         prompt_encoder=PromptEncoder(recorded.concept, processor),
     ), recordings | concept_recordings
 

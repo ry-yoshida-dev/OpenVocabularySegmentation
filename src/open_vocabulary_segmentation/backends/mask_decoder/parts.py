@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from inference_engine import ModelRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchDevicePlacement
 
 from ..parts import ModelParts, SegmenterModule
 
@@ -37,14 +37,14 @@ class MaskDecoderParts[PartT: SegmenterModule | ModelRuntime](ModelParts[PartT])
                 raise ValueError(f"the mask decoders must take every image feature. missing {sorted(missing)}")
 
     def to_runtime(
-        self: "MaskDecoderParts[SegmenterModule]", runtime: TorchRuntime
+        self: "MaskDecoderParts[SegmenterModule]", device_placement: TorchDevicePlacement
     ) -> "MaskDecoderParts[ModelRuntime]":
         """
         Run the modules with PyTorch, moving and casting them in place.
 
         Parameters
         ----------
-        runtime : TorchRuntime
+        device_placement : TorchDevicePlacement
             Device and precision to run on.
 
         Returns
@@ -52,4 +52,6 @@ class MaskDecoderParts[PartT: SegmenterModule | ModelRuntime](ModelParts[PartT])
         MaskDecoderParts[ModelRuntime]
             Parts run by PyTorch.
         """
-        return MaskDecoderParts(**{role: module.to_runtime(runtime) for role, module in self.by_role().items()})
+        return MaskDecoderParts(
+            **{role: module.to_runtime(device_placement) for role, module in self.by_role().items()}
+        )

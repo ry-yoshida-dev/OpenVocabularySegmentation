@@ -17,13 +17,13 @@ frame at a time with bounded memory, e.g. from a camera.
 | --------- | ----------- |
 | [session.py](./session.py) | `VideoSession`: base of both sessions: the frames known so far and the checks of the calls reading them. |
 | [propagation_direction.py](./propagation_direction.py) | `PropagationDirection`: forward, backward or both ways from the start frame. |
-| [object_tracking/](./object_tracking/README.md) | `ObjectTracker`, `TrackingSession` and their results `TrackedFrame` and `TrackedObject`. |
+| [object_tracking/](./object_tracking/README.md) | `ObjectTracker`, `ObjectTrackingSession` and their results `TrackedFrame` and `TrackedObject`. |
 | [concept_tracking/](./concept_tracking/README.md) | `ConceptTracker`, `ConceptTrackingSession` and their result `ConceptFrame`. |
 
 ## Examples
 
 ```python
-settings = ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights=WeightsSettings(name="sam2.1-hiera-tiny"))
+settings = ObjectTrackerSettings(backend=ObjectTrackerBackend.SAM2, weights=WeightsSettings(name="sam2.1-hiera-tiny"))
 session = ObjectTrackerLoader.load(settings).start_session(frames)
 session.prompt_object(0, 1, ObjectPrompt.from_coordinates(positive_points=[(420, 310)]))
 for frame in session.propagate():

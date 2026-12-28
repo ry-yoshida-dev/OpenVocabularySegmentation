@@ -1,6 +1,6 @@
 from .concept_tracker import Sam3ConceptTracker
 from .concept_tracking_session import Sam3ConceptTrackingSession
-from .prediction import Sam3Prediction
+from .prediction_accumulator import Sam3PredictionAccumulator
 from .prompt_encoder import PromptEncoder
 from .prompt_encoding import PromptEncoding
 from .prompt_tokens import PromptTokens
@@ -13,7 +13,7 @@ __all__ = [
     "PromptTokens",
     "Sam3ConceptTracker",
     "Sam3ConceptTrackingSession",
-    "Sam3Prediction",
+    "Sam3PredictionAccumulator",
     "Sam3PromptableSegmenter",
     "Sam3Segmenter",
 ]

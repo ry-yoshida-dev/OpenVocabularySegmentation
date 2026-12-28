@@ -20,7 +20,7 @@ from open_vocabulary_segmentation.backends.mask_decoder import (
     PromptArrays,
 )
 from open_vocabulary_segmentation.backends.parts import SegmenterModule
-from open_vocabulary_segmentation.promptable import ModelFrame
+from open_vocabulary_segmentation.promptable import ModelInputPlacement
 
 INPUT_SIZE: int = 16
 EMBEDDING_SIZE: int = 4
@@ -85,7 +85,7 @@ class StubImageEncoder(ModelRuntime):
 class StubMaskDecoder(ModelRuntime):
     """
     Mask decoder painting the mask prompt, boxes and 3x3 squares around positive points into its logits, so masks are
-    predictable; the low-resolution logits are the 16x16 input frame itself. With the three-mask head the candidates
+    predictable; the low-resolution logits are the 16x16 model input itself. With the three-mask head the candidates
     get the scores of ``CANDIDATE_SCORES``.
     """
 
@@ -189,13 +189,17 @@ class StubPromptableSegmenter(MaskDecoderSegmenter[StubProcessor]):
     def load_modules(cls, checkpoint: Checkpoint) -> MaskDecoderParts[SegmenterModule]:
         raise NotImplementedError("the stub has no modules.")
 
-    def _preprocess(self, images: Sequence[Image.Image]) -> tuple[torch.Tensor, list[ModelFrame]]:
-        frames: list[ModelFrame] = [ModelFrame.stretched(ImageSize.from_image(image), INPUT_SIZE) for image in images]
-        return torch.zeros(len(images), 3, INPUT_SIZE, INPUT_SIZE), frames
+    def _preprocess(self, images: Sequence[Image.Image]) -> tuple[torch.Tensor, list[ModelInputPlacement]]:
+        placements: list[ModelInputPlacement] = [
+            ModelInputPlacement.stretched(ImageSize.from_image(image), INPUT_SIZE) for image in images
+        ]
+        return torch.zeros(len(images), 3, INPUT_SIZE, INPUT_SIZE), placements
 
-    def _upscale(self, low_resolution_logits: torch.Tensor, frame: ModelFrame) -> torch.Tensor:
+    def _upscale(self, low_resolution_logits: torch.Tensor, placement: ModelInputPlacement) -> torch.Tensor:
         return functional.interpolate(
-            low_resolution_logits[:, None], size=(frame.image_size.height, frame.image_size.width), mode="nearest"
+            low_resolution_logits[:, None],
+            size=(placement.image_size.height, placement.image_size.width),
+            mode="nearest",
         )[:, 0]
 
 

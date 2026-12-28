@@ -29,7 +29,7 @@ from open_vocabulary_segmentation import (
     VisualQuery,
     VisualReference,
 )
-from open_vocabulary_segmentation.backends.exported_model_weights import ExportedModelWeights
+from open_vocabulary_segmentation.backends.model_weights_serializer import ModelWeightsSerializer
 from open_vocabulary_segmentation.backends.sam3.concept_tracker_export import ConceptTrackerExportManifest
 from open_vocabulary_segmentation.backends.sam3.concept_tracker_export.onnx import ConceptTrackerOnnxExporter
 
@@ -97,7 +97,7 @@ def test_onnx_export_writes_the_parts_and_the_rest_of_the_model(sam3_video_check
     )
     assert (onnx_export / "processor_config.json").is_file()
     assert (onnx_export / "config.json").is_file()
-    weights: dict[str, torch.Tensor] = torch.load(onnx_export / ExportedModelWeights.WEIGHTS_FILE, weights_only=True)
+    weights: dict[str, torch.Tensor] = torch.load(onnx_export / ModelWeightsSerializer.WEIGHTS_FILE, weights_only=True)
     assert {name.split(".")[0] for name in weights} == {"tracker_model"}
     replaced: tuple[str, ...] = tuple(
         f"tracker_model.{module}." for module in ("vision_encoder", "memory_attention", "memory_encoder")

@@ -10,7 +10,7 @@ from inference_engine import Array
 
 from ...backends import PromptElement
 from ...object_prompt import MaskLogits, MaskPrompt, ObjectAppearance, ObjectPrompt
-from ...promptable import ModelFrame
+from ...promptable import ModelInputPlacement
 from .appearance_guidance import AppearanceGuidance
 from .point_label import PointLabel
 
@@ -18,7 +18,7 @@ from .point_label import PointLabel
 @dataclass(frozen=True, eq=False)
 class PromptArrays:
     """
-    Object prompts of one signature in the model input frame, as the inputs of a mask decoder part.
+    Object prompts of one signature in the model input, as the inputs of a mask decoder part.
 
     Every input is always present, so one part serves every signature: points, box corners and padding tokens form
     one token sequence told apart by ``PointLabel``, a missing mask is a zero mask with ``has_mask`` 0, and a missing
@@ -60,13 +60,13 @@ class PromptArrays:
     def build(
         cls,
         prompts: Sequence[ObjectPrompt],
-        frame: ModelFrame,
+        placement: ModelInputPlacement,
         mask_input_size: int,
         image_embedding: torch.Tensor,
         is_box_padded: bool,
     ) -> "PromptArrays":
         """
-        Map prompts of one signature into the model input frame.
+        Map prompts of one signature into the model input.
 
         The tokens of a prompt are its points (or one ``NOT_A_POINT`` stand-in without points and box), then the two
         corners of its box, then a ``NOT_A_POINT`` padding token when it has no box or ``is_box_padded``, as the
@@ -76,7 +76,7 @@ class PromptArrays:
         ----------
         prompts : Sequence[ObjectPrompt]
             Prompts with the same elements and point count, validated for the image.
-        frame : ModelFrame
+        placement : ModelInputPlacement
             Placement of the image inside the model input.
         mask_input_size : int
             Side of the model's mask prompt.
@@ -107,13 +107,13 @@ class PromptArrays:
         token_xy: list[Float64Array] = []
         token_labels: list[Int64Array] = []
         if point_count:
-            token_xy.append(np.stack([frame.to_model_xy(prompt.point_xy) for prompt in prompts]))
+            token_xy.append(np.stack([placement.to_model_xy(prompt.point_xy) for prompt in prompts]))
             token_labels.append(np.stack([PointLabel.of_points(prompt.is_point_positive) for prompt in prompts]))
         elif PromptElement.BOX not in elements:
             token_xy.append(np.zeros((prompt_count, 1, 2)))
             token_labels.append(np.full((prompt_count, 1), int(PointLabel.NOT_A_POINT), dtype=np.int64))
         if PromptElement.BOX in elements:
-            xyxy: Float64Array = np.stack([frame.to_model_xyxy(cls._xyxy_of(prompt)) for prompt in prompts])
+            xyxy: Float64Array = np.stack([placement.to_model_xyxy(cls._xyxy_of(prompt)) for prompt in prompts])
             token_xy.append(xyxy.reshape(prompt_count, 2, 2))
             token_labels.append(
                 np.tile(
@@ -127,7 +127,7 @@ class PromptArrays:
         if PromptElement.MASK in elements:
             if prompt_count != 1:
                 raise ValueError(f"prompts with a mask are decoded one at a time. got {prompt_count}")
-            mask_input = cls._mask_logits_of(cls._mask_of(prompts[0]), frame, mask_input_size)[None, None]
+            mask_input = cls._mask_logits_of(cls._mask_of(prompts[0]), placement, mask_input_size)[None, None]
         channel_count: int = int(image_embedding.shape[1])
         location_count: int = int(image_embedding.shape[2] * image_embedding.shape[3])
         attention_similarity: Float32Array = np.zeros((prompt_count, 1, 1, location_count), dtype=np.float32)
@@ -186,7 +186,7 @@ class PromptArrays:
         return prompt.appearance
 
     @staticmethod
-    def _mask_logits_of(mask: MaskPrompt, frame: ModelFrame, mask_input_size: int) -> Float32Array:
+    def _mask_logits_of(mask: MaskPrompt, placement: ModelInputPlacement, mask_input_size: int) -> Float32Array:
         match mask:
             case MaskLogits(logits=logits):
                 if logits.shape != (mask_input_size, mask_input_size):
@@ -195,4 +195,4 @@ class PromptArrays:
                     )
                 return logits
             case BinaryImage(value=value):
-                return frame.to_mask_logits(np.asarray(value, dtype=np.bool_), mask_input_size)
+                return placement.to_mask_logits(np.asarray(value, dtype=np.bool_), mask_input_size)

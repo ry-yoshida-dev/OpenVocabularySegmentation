@@ -3,11 +3,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ..object_prompt import MaskLogits, ObjectPrompt
 from .mask_stack import MaskStack
-from .mask_suppression import MaskSuppression
+from .mask_suppressor import MaskSuppressor
 from .object import ObjectSegmentation
 
 
@@ -281,7 +281,7 @@ class ObjectSegmentationResult(MaskStack):
         ObjectSegmentationResult
             Kept masks ordered by descending predicted IoU.
         """
-        return self.select(MaskSuppression.kept_indices(self.masks, self.pixel_xyxy, self.scores, iou_threshold))
+        return self.select(MaskSuppressor.kept_indices(self.masks, self.pixel_xyxy, self.scores, iou_threshold))
 
     def instance_map(self) -> Int64Array:
         """

@@ -4,8 +4,8 @@ from typing import ClassVar, cast
 import numpy as np
 import torch
 from array_type import BoolArray, Float64Array, Int64Array
-from image_size import ImageSize
-from inference_engine import TorchRuntime
+from image_tools import ImageSize
+from inference_engine import TorchDevicePlacement
 from PIL import Image
 from transformers import BatchEncoding, Sam3VideoModel, Sam3VideoProcessor
 from transformers.models.sam3_video.modeling_sam3_video import (
@@ -50,7 +50,7 @@ class Sam3ConceptTrackingSession(ConceptTrackingSession):
         model: Sam3VideoModel,
         processor: Sam3VideoProcessor,
         inference_session: Sam3VideoInferenceSession,
-        runtime: TorchRuntime,
+        device_placement: TorchDevicePlacement,
         prompt_encoding: PromptEncoding,
         settings: ConceptTrackerSettings,
         image_size: ImageSize | None,
@@ -65,7 +65,7 @@ class Sam3ConceptTrackingSession(ConceptTrackingSession):
             Processor of the model.
         inference_session : Sam3VideoInferenceSession
             ``transformers`` session, holding a whole video or empty for a stream.
-        runtime : TorchRuntime
+        device_placement : TorchDevicePlacement
             Device and dtype of the model.
         prompt_encoding : PromptEncoding
             Tracked classes and the encoded features of their queries.
@@ -85,7 +85,7 @@ class Sam3ConceptTrackingSession(ConceptTrackingSession):
         self._model: Sam3VideoModel = model
         self._processor: Sam3VideoProcessor = processor
         self._inference_session: Sam3VideoInferenceSession = inference_session
-        self._runtime: TorchRuntime = runtime
+        self._device_placement: TorchDevicePlacement = device_placement
         self._settings: ConceptTrackerSettings = settings
         self._prompt_encoding: PromptEncoding = prompt_encoding
         self._query_ids_by_key: dict[str, int] = {
@@ -130,7 +130,7 @@ class Sam3ConceptTrackingSession(ConceptTrackingSession):
 
     def _track_next(self, frame: Image.Image, frame_index: int) -> ConceptFrame:
         inputs: BatchEncoding = self._processor(images=frame, return_tensors="pt")
-        pixel_values: torch.Tensor = self._runtime.to_model_input(inputs["pixel_values"][0])
+        pixel_values: torch.Tensor = self._device_placement.to_model_input(inputs["pixel_values"][0])
         with torch.inference_mode():
             output: Sam3VideoSegmentationOutput = self._model(
                 inference_session=self._inference_session, frame_idx=frame_index, frame=pixel_values

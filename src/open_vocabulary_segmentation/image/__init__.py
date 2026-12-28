@@ -1,8 +1,8 @@
 from image_container import ImageInput
 
-from .rgb import RgbImage
+from .rgb_converter import RgbConverter
 
 __all__ = [
     "ImageInput",
-    "RgbImage",
+    "RgbConverter",
 ]

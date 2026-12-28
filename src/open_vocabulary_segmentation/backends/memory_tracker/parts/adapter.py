@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 
 import torch
-from inference_engine import HostUpload, ModelRuntime
+from inference_engine import HostUploader, ModelRuntime
 
 
 class RuntimeAdapter(torch.nn.Module):
@@ -33,6 +33,6 @@ class RuntimeAdapter(torch.nn.Module):
         """
         outputs: dict[str, torch.Tensor] = part.run_tensors(inputs)
         return {
-            name: HostUpload.move(tensor, like.device, like.dtype if tensor.is_floating_point() else None)
+            name: HostUploader.move(tensor, like.device, like.dtype if tensor.is_floating_point() else None)
             for name, tensor in outputs.items()
         }

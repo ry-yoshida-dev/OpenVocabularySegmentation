@@ -46,5 +46,5 @@ Video object tracking with the SAM 3 tracker is in [memory_tracker/](../memory_t
 | [prompt_encoder.py](./prompt_encoder.py) | `PromptEncoder`: encodes images, text and visual queries, and the geometry of boxes on an image, caching the geometry of reference images. |
 | [prompt_encoding.py](./prompt_encoding.py) | `PromptEncoding`: prompt features of every query of a prompt, reused across image batches; pads prompt rows to the longest. |
 | [prompt_tokens.py](./prompt_tokens.py) | `PromptTokens`: tokens of the detector prompt with their attention mask: a text, the boxes of one image, or parts joined into one prompt row. |
-| [prediction.py](./prediction.py) | `Sam3Prediction`: instances and semantic probabilities accumulated query by query. |
+| [prediction_accumulator.py](./prediction_accumulator.py) | `Sam3PredictionAccumulator`: instances and semantic probabilities accumulated query by query. |
 | [model_outputs.py](./model_outputs.py) | Type aliases of the detectors `Sam3Model` and `Sam3LiteTextModel` and of their vision and segmentation outputs. |

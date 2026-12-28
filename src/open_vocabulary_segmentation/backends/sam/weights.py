@@ -8,9 +8,9 @@ Pinned to the commits read in December 2026, with the files ``from_pretrained`` 
 """
 
 from license_kit import License, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
 
-_META: TransformersPublisher = TransformersPublisher(
+_META: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="facebook",
     origin=WorkOrigin(
         authors="Alexander Kirillov et al., Meta AI",

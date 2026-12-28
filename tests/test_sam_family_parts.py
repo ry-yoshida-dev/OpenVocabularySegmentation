@@ -46,7 +46,7 @@ TOLERANCE: float = 1e-5
 
 @dataclass(frozen=True)
 class ReferencePrompts:
-    """Prompts in the model input frame as ``transformers`` models take them; None leaves an input out."""
+    """Prompts in the model input as ``transformers`` models take them; None leaves an input out."""
 
     points: list[list[list[float]]] | None = None
     labels: list[list[int]] | None = None

@@ -1,9 +1,9 @@
 from image_container import ChannelOrder, ImageContainerType
 from image_container.types import UInt8Image
-from image_size import ImageSize
+from image_tools import ImageSize
 
 
-class SourceImage:
+class SourceImageValidator:
     """
     Checks that an image is the one a segmentation result refers to before its pixels are combined with masks.
     """

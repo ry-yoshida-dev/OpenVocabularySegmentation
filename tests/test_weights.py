@@ -24,6 +24,7 @@ from open_vocabulary_segmentation import (
     Device,
     MaskGeneratorLoader,
     MaskGeneratorSettings,
+    ObjectTrackerBackend,
     ObjectTrackerLoader,
     PromptableBackend,
     PromptableSegmenter,
@@ -32,7 +33,6 @@ from open_vocabulary_segmentation import (
     RuntimeKind,
     RuntimeSettings,
     SegmenterBackend,
-    TrackerBackend,
 )
 from open_vocabulary_segmentation.backends.mask_decoder.export.onnx import PromptableSegmenterOnnxExporter
 
@@ -62,7 +62,7 @@ def local_settings(checkpoint: Path, license: License | None = None) -> Promptab
 
 @pytest.mark.parametrize("family", ["promptable", "tracker"])
 def test_presets_of_a_backend_name_every_checkpoint_it_declares(family: str) -> None:
-    for backend in PromptableBackend if family == "promptable" else TrackerBackend:
+    for backend in PromptableBackend if family == "promptable" else ObjectTrackerBackend:
         names: set[str] = {
             yaml.safe_load(path.read_text(encoding="utf-8"))[
                 "promptable_segmenter" if family == "promptable" else "object_tracker"
@@ -89,22 +89,22 @@ def test_catalogs_give_the_license_with_the_known_training_datasets() -> None:
         return catalog.license_of(WeightsSettings(name=name))
 
     assert license_of(PromptableBackend.SAM.catalog, "facebook/sam-vit-base") is License.APACHE_2_0
-    assert license_of(TrackerBackend.SAM2.catalog, "sam2.1-hiera-tiny") is License.APACHE_2_0
-    assert license_of(TrackerBackend.EDGETAM.catalog, "edgetam-hf") == LicenseCombination(
+    assert license_of(ObjectTrackerBackend.SAM2.catalog, "sam2.1-hiera-tiny") is License.APACHE_2_0
+    assert license_of(ObjectTrackerBackend.EDGETAM.catalog, "edgetam-hf") == LicenseCombination(
         parts=(License.APACHE_2_0, DatasetTerms.IMAGENET_1K)
     )
-    assert license_of(TrackerBackend.SAM3.catalog, "facebook/sam3") is UNDECLARED_LICENSE
+    assert license_of(ObjectTrackerBackend.SAM3.catalog, "facebook/sam3") is UNDECLARED_LICENSE
 
 
 def test_loaded_models_show_the_license_of_their_weights(
     sam_checkpoints: dict[PromptableBackend, Path],
-    tracker_checkpoints: dict[TrackerBackend, Path],
+    tracker_checkpoints: dict[ObjectTrackerBackend, Path],
     sam3_video_checkpoint: Path,
 ) -> None:
     settings: PromptableSegmenterSettings = local_settings(sam_checkpoints[PromptableBackend.SAM2], License.MIT)
     assert PromptableSegmenterLoader.load(settings, COMMERCIAL_USE).license is License.MIT
     assert MaskGeneratorLoader.load(MaskGeneratorSettings(segmenter=settings)).license is License.MIT
-    tracker_settings = settings_of(TrackerBackend.SAM2, tracker_checkpoints[TrackerBackend.SAM2])
+    tracker_settings = settings_of(ObjectTrackerBackend.SAM2, tracker_checkpoints[ObjectTrackerBackend.SAM2])
     assert ObjectTrackerLoader.load(tracker_settings).license is UNDECLARED_LICENSE
     assert ConceptTrackerLoader.load(concept_settings_of(sam3_video_checkpoint)).license is UNDECLARED_LICENSE
 

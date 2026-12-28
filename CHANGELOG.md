@@ -9,6 +9,38 @@ the API.
 
 ### Changed
 
+- **Breaking:** classes are named after what they do, and their modules with them. What they do, the settings and the
+  directories exported before are unchanged.
+
+  | In `open_vocabulary_segmentation` | Before | After |
+  | --------------------------------- | ------ | ----- |
+  | top level, `backends` | `TrackerBackend` | `ObjectTrackerBackend` |
+  | top level, `video` | `TrackingSession` | `ObjectTrackingSession` |
+  | `image` | `RgbImage` | `RgbConverter` |
+  | `promptable` | `ModelFrame` | `ModelInputPlacement` |
+  | `results` | `MaskBounds` | `MaskBoundsCalculator` |
+  | `results` | `MaskContour` | `MaskContourTracer` |
+  | `results` | `MaskOverlap` | `MaskIouCalculator` |
+  | `results` | `MaskSuppression` | `MaskSuppressor` |
+  | `results` | `SourceImage` | `SourceImageValidator` |
+  | `backends.florence2` | `LocationTokens` | `LocationTokenWriter` |
+  | `backends.memory_tracker.export` | `TrackerExportLoader` | `ObjectTrackerExportLoader` |
+  | `backends.memory_tracker.export` | `TrackerExportManifest` | `ObjectTrackerExportManifest` |
+  | `backends.memory_tracker.export.onnx` | `TrackerOnnxExporter` | `ObjectTrackerOnnxExporter` |
+  | `backends.memory_tracker.parts` | `ExportableRotaryEncoding` | `RotaryEncodingPatcher` |
+  | `backends.model_weights_serializer` | `ExportedModelWeights` | `ModelWeightsSerializer` |
+  | `backends.sam3` | `Sam3Prediction` | `Sam3PredictionAccumulator` |
+  | `backends.tracker_export` | `NoiseFrames` | `NoiseFrameGenerator` |
+
+  Fields and parameters holding one of them, or a `TorchDevicePlacement` of `inference_engine`, follow:
+
+  | Before | After |
+  | ------ | ----- |
+  | `EncodedImage.frame`, `frame` of `PromptArrays.build` | `placement` |
+  | `runtime` of `Florence2Engine`, `MemoryObjectTracker`, `MemoryTrackingSession`, `Sam3ConceptTracker`, `Sam3ConceptTrackingSession`, `RecordedParts` and the `to_runtime` methods | `device_placement` |
+
+- **Breaking:** `ImageSize` is that of the `image-tools` package, which replaces `image-size` as a dependency. It is still
+  importable from `open_vocabulary_segmentation`.
 - **Breaking:** settings are plain values, and a loader per settings class loads what they describe, in
   place of `build()`:
 

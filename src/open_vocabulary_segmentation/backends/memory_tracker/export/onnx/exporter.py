@@ -1,23 +1,23 @@
 from pathlib import Path
 from typing import ClassVar
 
-from image_size import ImageSize
-from inference_engine import Device, OnnxExportSettings, Precision, TorchRuntime
+from image_tools import ImageSize
+from inference_engine import Device, OnnxExportSettings, Precision, TorchDevicePlacement
 from model_downloader import ModelDownloader
 from PIL import Image
 
 from .....object_prompt import ObjectPrompt
 from .....video.object_tracking import ObjectTrackerSettings
 from ....checkpoint import Checkpoint
-from ....tracker_export import NoiseFrames, RecordedParts, TrackerOnnxSource
-from ...parts import ExportableRotaryEncoding, MemoryTrackerParts
+from ....tracker_export import NoiseFrameGenerator, RecordedParts, TrackerOnnxSource
+from ...parts import MemoryTrackerParts, RotaryEncodingPatcher
 from ...session import MemoryTrackingSession
 from ...tracker import MemoryObjectTracker
-from ..loader import TrackerExportLoader
-from ..manifest import TrackerExportManifest
+from ..loader import ObjectTrackerExportLoader
+from ..manifest import ObjectTrackerExportManifest
 
 
-class TrackerOnnxExporter:
+class ObjectTrackerOnnxExporter:
     """
     Exports the image encoder, the two mask decoder heads, the memory attention and the memory encoder of a video
     tracker to ONNX, for ONNX Runtime or a Triton server.
@@ -42,7 +42,7 @@ class TrackerOnnxExporter:
         export_settings: OnnxExportSettings | None = None,
         *,
         model_downloader: ModelDownloader | None = None,
-    ) -> TrackerExportManifest:
+    ) -> ObjectTrackerExportManifest:
         """
         Export the checkpoint of ``settings``, which needs the ``onnx`` extra.
 
@@ -60,7 +60,7 @@ class TrackerOnnxExporter:
 
         Returns
         -------
-        TrackerExportManifest
+        ObjectTrackerExportManifest
             Manifest saved with the parts.
 
         Raises
@@ -73,18 +73,18 @@ class TrackerOnnxExporter:
         settings.execution.check_exportable()
         checkpoint: Checkpoint = Checkpoint.locate(settings.backend.catalog, settings.weights, model_downloader)
         model, processor = MemoryObjectTracker.load_model(settings.backend, checkpoint)
-        runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
-        runtime.prepare_model(model)
-        recorded: RecordedParts = RecordedParts(MemoryTrackerParts.modules_of(model), runtime)
+        device_placement: TorchDevicePlacement = TorchDevicePlacement(Device.CPU, Precision.FLOAT32)
+        device_placement.prepare_model(model)
+        recorded: RecordedParts = RecordedParts(MemoryTrackerParts.modules_of(model), device_placement)
         MemoryTrackerParts(**recorded.recorders).install(model)
-        frames: list[Image.Image] = NoiseFrames.generate(self.EXAMPLE_FRAME_SIZE, self.EXAMPLE_FRAME_COUNT)
+        frames: list[Image.Image] = NoiseFrameGenerator.generate(self.EXAMPLE_FRAME_SIZE, self.EXAMPLE_FRAME_COUNT)
         session: MemoryTrackingSession = MemoryTrackingSession(
             model=model,
             processor=processor,
             inference_session=processor.init_video_session(
-                video=frames, inference_device=runtime.device, dtype=runtime.dtype
+                video=frames, inference_device=device_placement.device, dtype=device_placement.dtype
             ),
-            runtime=runtime,
+            device_placement=device_placement,
             image_size=ImageSize.from_image(frames[0]),
             frame_count=len(frames),
             conditioning_frame_limit=settings.stream_conditioning_frame_limit,
@@ -98,14 +98,14 @@ class TrackerOnnxExporter:
         )
         for _ in session.propagate():
             pass
-        source: TrackerOnnxSource[TrackerExportManifest] = TrackerOnnxSource(
-            manifest_class=TrackerExportManifest,
+        source: TrackerOnnxSource[ObjectTrackerExportManifest] = TrackerOnnxSource(
+            manifest_class=ObjectTrackerExportManifest,
             source_weights_path=settings.weights.name,
             onnx_models=recorded.onnx_models(),
             model=model,
-            removed_modules=TrackerExportLoader.REMOVED_MODULES,
+            removed_modules=ObjectTrackerExportLoader.REMOVED_MODULES,
             processor=processor,
         )
         targets: OnnxExportSettings = OnnxExportSettings() if export_settings is None else export_settings
-        with ExportableRotaryEncoding():
+        with RotaryEncodingPatcher():
             return targets.exporter(directory, settings.weights.name).export_checkpoint(source)

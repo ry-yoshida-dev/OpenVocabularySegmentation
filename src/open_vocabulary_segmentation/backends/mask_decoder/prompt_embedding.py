@@ -43,7 +43,7 @@ class PromptEmbedding(torch.nn.Module):
         Parameters
         ----------
         points : torch.Tensor
-            Token coordinates in the model input frame, shape (1, N, T, 2).
+            Token coordinates in the model input, shape (1, N, T, 2).
         labels : torch.Tensor
             ``PointLabel`` of every token, shape (1, N, T).
         mask_input : torch.Tensor

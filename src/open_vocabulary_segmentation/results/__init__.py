@@ -1,31 +1,31 @@
 from .generated_mask import GeneratedMask
 from .instances import SegmentationResult
-from .mask_bounds import MaskBounds
-from .mask_contour import MaskContour
+from .mask_bounds_calculator import MaskBoundsCalculator
+from .mask_contour_tracer import MaskContourTracer
 from .mask_generation import MaskGenerationResult
-from .mask_overlap import MaskOverlap
+from .mask_iou_calculator import MaskIouCalculator
 from .mask_stack import MaskStack
-from .mask_suppression import MaskSuppression
+from .mask_suppressor import MaskSuppressor
 from .object import ObjectSegmentation
 from .object_mask import ObjectMask
 from .objects import ObjectSegmentationResult
 from .segmentation import Segmentation
 from .semantic import SemanticSegmentationResult
-from .source_image import SourceImage
+from .source_image_validator import SourceImageValidator
 
 __all__ = [
     "GeneratedMask",
-    "MaskBounds",
-    "MaskContour",
+    "MaskBoundsCalculator",
+    "MaskContourTracer",
     "MaskGenerationResult",
-    "MaskOverlap",
+    "MaskIouCalculator",
     "MaskStack",
-    "MaskSuppression",
+    "MaskSuppressor",
     "ObjectMask",
     "ObjectSegmentation",
     "ObjectSegmentationResult",
     "Segmentation",
     "SegmentationResult",
     "SemanticSegmentationResult",
-    "SourceImage",
+    "SourceImageValidator",
 ]

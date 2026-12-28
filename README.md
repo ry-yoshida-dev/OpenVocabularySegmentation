@@ -165,9 +165,9 @@ segmenter = SegmenterLoader.load(
 Video tracking:
 
 ```python
-from open_vocabulary_segmentation import ObjectTrackerLoader, ObjectTrackerSettings, TrackerBackend
+from open_vocabulary_segmentation import ObjectTrackerLoader, ObjectTrackerSettings, ObjectTrackerBackend
 
-settings = ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights=WeightsSettings(name="sam2.1-hiera-tiny"))
+settings = ObjectTrackerSettings(backend=ObjectTrackerBackend.SAM2, weights=WeightsSettings(name="sam2.1-hiera-tiny"))
 tracker = ObjectTrackerLoader.load(settings)
 session = tracker.start_session(frames)
 session.prompt_object(0, 1, ObjectPrompt.from_coordinates(box_xyxy=(50, 60, 300, 400)))
@@ -175,13 +175,13 @@ for frame in session.propagate():
     print(frame.frame_index, frame.object(1).area)
 ```
 
-`TrackerOnnxExporter` exports trackers the same way: the image encoder, mask decoder heads, memory attention and memory
+`ObjectTrackerOnnxExporter` exports trackers the same way: the image encoder, mask decoder heads, memory attention and memory
 encoder become parts, and the export directory keeps the processor and the small rest of the model:
 
 ```python
-from open_vocabulary_segmentation.backends.memory_tracker.export.onnx import TrackerOnnxExporter
+from open_vocabulary_segmentation.backends.memory_tracker.export.onnx import ObjectTrackerOnnxExporter
 
-TrackerOnnxExporter().export(settings, Path("exports/sam2_tracker"))
+ObjectTrackerOnnxExporter().export(settings, Path("exports/sam2_tracker"))
 tracker = ObjectTrackerLoader.load(
     dataclasses.replace(settings, weights=WeightsSettings(name="exports/sam2_tracker"), execution=onnx)
 )

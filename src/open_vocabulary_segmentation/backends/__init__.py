@@ -3,9 +3,9 @@ Model families the settings choose from, and their implementations, which are im
 loading one backend does not load the others.
 """
 
+from .object_tracker import ObjectTrackerBackend
 from .prompt_element import PromptElement
 from .promptable import PromptableBackend
 from .segmenter import SegmenterBackend
-from .tracker import TrackerBackend
 
-__all__ = ["PromptElement", "PromptableBackend", "SegmenterBackend", "TrackerBackend"]
+__all__ = ["ObjectTrackerBackend", "PromptElement", "PromptableBackend", "SegmenterBackend"]

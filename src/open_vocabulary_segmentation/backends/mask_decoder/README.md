@@ -20,7 +20,7 @@ serves every kind of prompt: `PromptArrays` lays points, box corners and padding
 model's prompt encoder does (SAM 2, the SAM 3 tracker and EdgeTAM follow every box with a padding token, SAM does not),
 and gives a missing mask or appearance as zeros, which `PromptEmbedding` and the decoder treat exactly as absent.
 
-Points, boxes and binary masks are mapped into the model input frame by `ModelFrame`; a binary mask becomes logits of
+Points, boxes and binary masks are mapped into the model input by `ModelInputPlacement`; a binary mask becomes logits of
 ±10 at the mask prompt resolution (4x the main embedding side: 256 for SAM and SAM 2, 288 for SAM 3).
 
 ## Components
@@ -32,7 +32,7 @@ Points, boxes and binary masks are mapped into the model input frame by `ModelFr
 | [export/](./export/README.md) | Export of SAM-family promptable segmenters to ONNX Runtime and Triton, and loading of the exports. |
 | [module.py](./module.py) | `MaskDecoderModule`: base of the decoder parts, image features and `PromptArrays` in, `masks` and `iou_scores` out, with dynamic prompt and token counts. |
 | [prompt_embedding.py](./prompt_embedding.py) | `PromptEmbedding`: sparse and dense embeddings of a `transformers` prompt encoder computed from `PromptArrays`, identical to the encoder's own for every kind of prompt. |
-| [prompt_arrays.py](./prompt_arrays.py) | `PromptArrays`: prompts of the same elements and point count in the model frame as the decoder inputs, every input present: one token sequence of points, box corners and padding, a mask with a presence flag, and appearance guidance or zeros. |
+| [prompt_arrays.py](./prompt_arrays.py) | `PromptArrays`: prompts of the same elements and point count in the model input as the decoder inputs, every input present: one token sequence of points, box corners and padding, a mask with a presence flag, and appearance guidance or zeros. |
 | [appearance_guidance.py](./appearance_guidance.py) | `AppearanceGuidance`: similarity of appearances to an image embedding, as attention bias and target embedding. |
 | [point_label.py](./point_label.py) | `PointLabel`: positive, negative, not-a-point and box corner labels of the prompt tokens, shared by the segmenters and the video trackers. |
 | [decoded_masks.py](./decoded_masks.py) | `DecodedMasks`: logits and predicted IoU of one pass, with best-candidate selection. |

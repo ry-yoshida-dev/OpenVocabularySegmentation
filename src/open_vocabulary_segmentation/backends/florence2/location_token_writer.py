@@ -4,7 +4,7 @@ import numpy as np
 from array_type import Float64Array, Int64Array
 
 
-class LocationTokens:
+class LocationTokenWriter:
     """
     Writes a box as the location tokens Florence-2 reads in region tasks (``<loc_8><loc_114><loc_497><loc_990>``).
 

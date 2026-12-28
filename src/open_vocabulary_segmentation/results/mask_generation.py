@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from array_type import BoolArray, Float64Array, FloatArray, Int64Array
 from geometry import Box2DFormat, Boxes2D
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from .generated_mask import GeneratedMask
 from .mask_stack import MaskStack

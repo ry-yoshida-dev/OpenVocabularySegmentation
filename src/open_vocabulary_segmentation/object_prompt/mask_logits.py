@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from array_type import Float32Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ..backends import PromptableBackend
 
@@ -18,7 +18,7 @@ class MaskLogits:
     Attributes
     ----------
     logits : Float32Array
-        Logits over the model input frame, shape (h, w), e.g. (256, 256) for SAM and SAM 2, (288, 288) for SAM 3.
+        Logits over the model input, shape (h, w), e.g. (256, 256) for SAM and SAM 2, (288, 288) for SAM 3.
     backend : PromptableBackend
         Family of the model that predicted the logits.
     weights_name : str

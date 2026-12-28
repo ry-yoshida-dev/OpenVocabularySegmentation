@@ -2,12 +2,12 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 import torch
-from image_size import ImageSize
+from image_tools import ImageSize
 from PIL import Image
 from transformers import BatchEncoding, SamModel, SamProcessor
 
 from ...backends import PromptableBackend
-from ...promptable import ModelFrame
+from ...promptable import ModelInputPlacement
 from ..checkpoint import Checkpoint
 from ..mask_decoder import MaskDecoderParts, MaskDecoderSegmenter
 from ..parts import SegmenterModule
@@ -40,13 +40,13 @@ class SamPromptableSegmenter(MaskDecoderSegmenter[SamProcessor]):
             multi_mask_decoder=SamMaskDecoderModule(model, is_multimask=True),
         )
 
-    def _preprocess(self, images: Sequence[Image.Image]) -> tuple[torch.Tensor, list[ModelFrame]]:
+    def _preprocess(self, images: Sequence[Image.Image]) -> tuple[torch.Tensor, list[ModelInputPlacement]]:
         inputs: BatchEncoding = self.processor(images=list(images), images_kwargs={"return_tensors": "pt"})
         pixel_values: torch.Tensor = inputs["pixel_values"]
         original_sizes: list[list[int]] = inputs["original_sizes"].tolist()
         reshaped_sizes: list[list[int]] = inputs["reshaped_input_sizes"].tolist()
         return pixel_values, [
-            ModelFrame(
+            ModelInputPlacement(
                 image_size=ImageSize(width=original[1], height=original[0]),
                 resized_size=ImageSize(width=reshaped[1], height=reshaped[0]),
                 input_size=int(pixel_values.shape[-1]),
@@ -54,12 +54,12 @@ class SamPromptableSegmenter(MaskDecoderSegmenter[SamProcessor]):
             for original, reshaped in zip(original_sizes, reshaped_sizes, strict=True)
         ]
 
-    def _upscale(self, low_resolution_logits: torch.Tensor, frame: ModelFrame) -> torch.Tensor:
+    def _upscale(self, low_resolution_logits: torch.Tensor, placement: ModelInputPlacement) -> torch.Tensor:
         upscaled: list[torch.Tensor] = self.processor.post_process_masks(
             [low_resolution_logits[:, None]],
-            [[frame.image_size.height, frame.image_size.width]],
-            [[frame.resized_size.height, frame.resized_size.width]],
+            [[placement.image_size.height, placement.image_size.width]],
+            [[placement.resized_size.height, placement.resized_size.width]],
             binarize=False,
-            pad_size={"height": frame.input_size, "width": frame.input_size},
+            pad_size={"height": placement.input_size, "width": placement.input_size},
         )
         return upscaled[0][:, 0].float()

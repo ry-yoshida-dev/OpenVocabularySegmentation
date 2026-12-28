@@ -4,14 +4,14 @@ from typing import ClassVar
 import numpy as np
 import torch
 from array_type import Float64Array, Int64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 from inference_engine import ModelRuntime
 from open_vocabulary_detector import Prompt, TextQuery, VisualQuery, VisualReference
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Sam3Processor, Sam3VideoProcessor
 
 from ...exemplars import BoxExemplars
-from ...image import RgbImage
+from ...image import RgbConverter
 from .parts import Sam3ConceptParts, Sam3TextModule
 from .prompt_encoding import PromptEncoding
 from .prompt_tokens import PromptTokens
@@ -185,7 +185,7 @@ class PromptEncoder:
         cached: PromptTokens | None = self._geometries.get(reference)
         if cached is not None:
             return cached
-        image: Image.Image = RgbImage.from_input(reference.image)
+        image: Image.Image = RgbConverter.from_input(reference.image)
         return self.geometry(
             self.encode_images([image]), 0, BoxExemplars(positive_boxes=reference.boxes), ImageSize.from_image(image)
         )

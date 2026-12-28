@@ -24,7 +24,7 @@ image, with positive and negative points at the most and least similar pixels an
 | [loader.py](./loader.py) | `PromptableSegmenterLoader`: loads the segmenter of the settings from a checkpoint or an export directory. |
 | [mask_output.py](./mask_output.py) | `MaskOutput`: which masks of the decoder a prompt gives. |
 | [encoded_image.py](./encoded_image.py) | `EncodedImage`: image embedding reusable for any number of prompts of the same segmenter. |
-| [model_frame.py](./model_frame.py) | `ModelFrame`: placement of the image in the square model input; maps points, boxes and binary masks (as logits or grid coverage) into it. |
+| [model_input_placement.py](./model_input_placement.py) | `ModelInputPlacement`: placement of the image in the square model input; maps points, boxes and binary masks (as logits or grid coverage) into it. |
 | [input.py](./input.py) | `PromptableInput`: type alias of a raw image or an `EncodedImage`. |
 
 ## Examples

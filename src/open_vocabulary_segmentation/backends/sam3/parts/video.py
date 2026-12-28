@@ -2,7 +2,7 @@ import dataclasses
 from dataclasses import dataclass
 from typing import cast
 
-from inference_engine import ModelRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchDevicePlacement
 from transformers import Sam3Model, Sam3TrackerVideoModel, Sam3VideoModel
 
 from ...memory_tracker.parts import MemoryTrackerParts, TrackerVisionModule
@@ -73,13 +73,15 @@ class Sam3VideoParts[PartT: SegmenterModule | ModelRuntime]:
             tracker=MemoryTrackerParts.modules_of(Sam3VideoParts.tracker_of(model)),
         )
 
-    def to_runtime(self: "Sam3VideoParts[SegmenterModule]", runtime: TorchRuntime) -> "Sam3VideoParts[ModelRuntime]":
+    def to_runtime(
+        self: "Sam3VideoParts[SegmenterModule]", device_placement: TorchDevicePlacement
+    ) -> "Sam3VideoParts[ModelRuntime]":
         """
         Run the modules with PyTorch, moving and casting them in place.
 
         Parameters
         ----------
-        runtime : TorchRuntime
+        device_placement : TorchDevicePlacement
             Device and precision to run on.
 
         Returns
@@ -87,7 +89,9 @@ class Sam3VideoParts[PartT: SegmenterModule | ModelRuntime]:
         Sam3VideoParts[ModelRuntime]
             Parts run by PyTorch.
         """
-        return Sam3VideoParts(concept=self.concept.to_runtime(runtime), tracker=self.tracker.to_runtime(runtime))
+        return Sam3VideoParts(
+            concept=self.concept.to_runtime(device_placement), tracker=self.tracker.to_runtime(device_placement)
+        )
 
     def install(self: "Sam3VideoParts[ModelRuntime]", model: Sam3VideoModel) -> None:
         """

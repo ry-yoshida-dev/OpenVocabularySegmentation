@@ -45,7 +45,7 @@ def box_mask(x_min: int, y_min: int, x_max: int, y_max: int) -> BoolArray:
     return mask
 
 
-def test_box_prompts_are_mapped_into_the_model_frame_and_back(segmenter: StubPromptableSegmenter) -> None:
+def test_box_prompts_are_mapped_into_the_model_input_and_back(segmenter: StubPromptableSegmenter) -> None:
     result: ObjectSegmentationResult = segmenter.segment(
         build_image(), [ObjectPrompt.from_coordinates(box_xyxy=(8, 8, 24, 24))]
     )

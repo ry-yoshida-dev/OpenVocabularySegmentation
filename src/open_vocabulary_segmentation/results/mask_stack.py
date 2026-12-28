@@ -4,9 +4,9 @@ import numpy as np
 from array_type import BoolArray, Int64Array
 from geometry import Box2D, Box2DFormat
 from image_container import BinaryImage
-from image_size import ImageSize
+from image_tools import ImageSize
 
-from .mask_bounds import MaskBounds
+from .mask_bounds_calculator import MaskBoundsCalculator
 
 
 class MaskStack:
@@ -62,7 +62,7 @@ class MaskStack:
             )
         if self.masks.dtype != np.bool_:
             raise ValueError(f"masks must be boolean. got {self.masks.dtype}")
-        object.__setattr__(self, "pixel_xyxy", MaskBounds.pixel_xyxy(self.masks))
+        object.__setattr__(self, "pixel_xyxy", MaskBoundsCalculator.pixel_xyxy(self.masks))
 
     def _box_at(self, index: int) -> Box2D:
         return Box2D.register(value=self.pixel_xyxy[index].astype(np.float64), box2d_format=Box2DFormat.XYXY)

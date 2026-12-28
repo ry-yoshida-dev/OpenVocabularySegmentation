@@ -7,7 +7,7 @@ import pytest
 import torch
 from array_type import BoolArray
 from image_container import BinaryImage
-from inference_engine import Device, Precision, TorchRuntime
+from inference_engine import Device, Precision, TorchDevicePlacement
 from license_kit import License
 from model_downloader import WeightsSettings
 from PIL import Image
@@ -24,15 +24,15 @@ from open_vocabulary_segmentation import (
     ObjectAppearance,
     ObjectPrompt,
     ObjectTracker,
+    ObjectTrackerBackend,
     ObjectTrackerSettings,
     ObjectTrackingParameters,
+    ObjectTrackingSession,
     Prompt,
     PromptableBackend,
     PropagationDirection,
     SegmentationResult,
     TrackedFrame,
-    TrackerBackend,
-    TrackingSession,
 )
 from open_vocabulary_segmentation.backends.memory_tracker import MemoryObjectTracker, MemoryTrackerModel
 from open_vocabulary_segmentation.backends.memory_tracker.history_pruner import HistoryPruner
@@ -53,7 +53,7 @@ def build_frame(frame_index: int, object_ids: Sequence[int]) -> TrackedFrame:
     )
 
 
-class StubTrackingSession(TrackingSession):
+class StubObjectTrackingSession(ObjectTrackingSession):
     def __init__(self, image_size: ImageSize | None, frame_count: int) -> None:
         super().__init__(image_size=image_size, frame_count=frame_count, is_streaming=image_size is None)
         self.prompted: list[tuple[int, list[int]]] = []
@@ -83,16 +83,16 @@ class StubTrackingSession(TrackingSession):
 
 
 class StubObjectTracker(ObjectTracker):
-    def _start_offline(self, frames: Sequence[Image.Image]) -> TrackingSession:
-        return StubTrackingSession(ImageSize.from_image(frames[0]), len(frames))
+    def _start_offline(self, frames: Sequence[Image.Image]) -> ObjectTrackingSession:
+        return StubObjectTrackingSession(ImageSize.from_image(frames[0]), len(frames))
 
-    def _start_streaming(self) -> TrackingSession:
-        return StubTrackingSession(None, 0)
+    def _start_streaming(self) -> ObjectTrackingSession:
+        return StubObjectTrackingSession(None, 0)
 
 
 def build_tracker() -> StubObjectTracker:
     return StubObjectTracker(
-        ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights=WeightsSettings(name="stub")), License.MIT
+        ObjectTrackerSettings(backend=ObjectTrackerBackend.SAM2, weights=WeightsSettings(name="stub")), License.MIT
     )
 
 
@@ -125,7 +125,7 @@ def test_tracked_frame_tools() -> None:
 
 
 def test_offline_session_prompts_and_propagates_in_both_directions() -> None:
-    session: TrackingSession = build_tracker().start_session(frames(4))
+    session: ObjectTrackingSession = build_tracker().start_session(frames(4))
     assert not session.is_streaming and session.frame_count == 4 and session.image_size == FRAME_SIZE
     first: TrackedFrame = session.prompt_objects(
         1,
@@ -139,14 +139,14 @@ def test_offline_session_prompts_and_propagates_in_both_directions() -> None:
     assert session.object_ids == (3, 9)
     propagated: list[int] = [frame.frame_index for frame in session.propagate(PropagationDirection.BIDIRECTIONAL)]
     assert propagated == [1, 2, 3, 0]
-    assert isinstance(session, StubTrackingSession)
+    assert isinstance(session, StubObjectTrackingSession)
     assert [is_reverse for is_reverse, _, _ in session.passes] == [False, True]
     session.reset()
     assert len(session.object_ids) == 0 and session.reset_count == 1
 
 
 def test_offline_session_rejects_invalid_requests() -> None:
-    session: TrackingSession = build_tracker().start_session(frames(2))
+    session: ObjectTrackingSession = build_tracker().start_session(frames(2))
     with pytest.raises(ValueError, match="prompt at least one object"):
         list(session.propagate())
     with pytest.raises(ValueError, match="frame_index must be in"):
@@ -185,7 +185,7 @@ def test_offline_session_rejects_invalid_requests() -> None:
 
 
 def test_streaming_session_tracks_frame_by_frame() -> None:
-    session: TrackingSession = build_tracker().start_stream()
+    session: ObjectTrackingSession = build_tracker().start_stream()
     assert session.is_streaming and session.image_size is None
     session.track_next(frames(1)[0])
     tracked: TrackedFrame = session.track_next(
@@ -317,7 +317,7 @@ def test_concept_tracking_parameters_validate() -> None:
 def test_object_tracking_parameters_validate_and_override_the_model_configuration() -> None:
     assert (
         ObjectTrackerSettings(
-            backend=TrackerBackend.SAM2, weights=WeightsSettings(name="stub")
+            backend=ObjectTrackerBackend.SAM2, weights=WeightsSettings(name="stub")
         ).parameters.is_multimask_enabled
         is None
     )
@@ -332,12 +332,12 @@ def test_object_tracking_parameters_validate_and_override_the_model_configuratio
     def apply(parameters: ObjectTrackingParameters) -> None:
         MemoryObjectTracker(
             settings=ObjectTrackerSettings(
-                backend=TrackerBackend.SAM2, weights=WeightsSettings(name="stub"), parameters=parameters
+                backend=ObjectTrackerBackend.SAM2, weights=WeightsSettings(name="stub"), parameters=parameters
             ),
             license=License.APACHE_2_0,
             model=cast(MemoryTrackerModel, SimpleNamespace(config=config)),
             processor=object.__new__(Sam2VideoProcessor),
-            runtime=TorchRuntime(Device.CPU, Precision.FLOAT32),
+            device_placement=TorchDevicePlacement(Device.CPU, Precision.FLOAT32),
         )
 
     apply(
@@ -388,5 +388,5 @@ def test_history_pruner_bounds_a_stream() -> None:
         HistoryPruner(history_length=2, conditioning_frame_limit=1)
     with pytest.raises(ValueError, match="stream_conditioning_frame_limit"):
         ObjectTrackerSettings(
-            backend=TrackerBackend.SAM2, weights=WeightsSettings(name="stub"), stream_conditioning_frame_limit=1
+            backend=ObjectTrackerBackend.SAM2, weights=WeightsSettings(name="stub"), stream_conditioning_frame_limit=1
         )

@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from inference_engine import RuntimeSettings
 from model_downloader import WeightsSettings
 
-from ...backends import TrackerBackend
+from ...backends import ObjectTrackerBackend
 from .parameters import ObjectTrackingParameters
 
 
@@ -15,11 +15,11 @@ class ObjectTrackerSettings:
 
     Attributes
     ----------
-    backend : TrackerBackend
+    backend : ObjectTrackerBackend
         Model family able to load ``weights``.
     weights : WeightsSettings
         Checkpoint to load; with ``execution.runtime`` ``ONNX`` or ``TRITON``,
-        a directory ``TrackerOnnxExporter`` of ``backends.memory_tracker.export.onnx`` wrote for that runtime.
+        a directory ``ObjectTrackerOnnxExporter`` of ``backends.memory_tracker.export.onnx`` wrote for that runtime.
     is_frame_storage_on_device : bool
         Whether a whole video given to ``start_session`` is preprocessed and kept on the model device; faster on a
         GPU, but a preprocessed frame takes about 12 MB, so long videos are kept on the CPU by default.
@@ -41,7 +41,7 @@ class ObjectTrackerSettings:
         If ``stream_conditioning_frame_limit`` is below 2.
     """
 
-    backend: TrackerBackend
+    backend: ObjectTrackerBackend
     weights: WeightsSettings
     is_frame_storage_on_device: bool = False
     is_tracking_state_on_device: bool = False

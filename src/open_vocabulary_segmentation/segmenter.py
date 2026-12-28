@@ -3,14 +3,14 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import ClassVar
 
-from image_size import ImageSize
+from image_tools import ImageSize
 from license_kit import LicenseExpression
 from open_vocabulary_detector import DetectionThresholds, Prompt, PromptKind
 from PIL import Image
 
 from .backends import SegmenterBackend
 from .exemplars import ImageExemplars
-from .image import ImageInput, RgbImage
+from .image import ImageInput, RgbConverter
 from .results import SegmentationResult
 from .settings import SegmenterSettings
 
@@ -220,7 +220,7 @@ class OpenVocabularySegmenter(ABC):
         image_exemplars: list[ImageExemplars | None] = self._exemplars_per_image(images, exemplars)
         for start in range(0, len(images), self.batch_size):
             rgb_images: list[Image.Image] = [
-                RgbImage.from_input(image) for image in images[start : start + self.batch_size]
+                RgbConverter.from_input(image) for image in images[start : start + self.batch_size]
             ]
             mini_batch_exemplars: list[ImageExemplars | None] = image_exemplars[start : start + self.batch_size]
             for rgb_image, exemplars_of_image in zip(rgb_images, mini_batch_exemplars, strict=True):

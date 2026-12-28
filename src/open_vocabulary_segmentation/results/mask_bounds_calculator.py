@@ -2,9 +2,9 @@ import numpy as np
 from array_type import BoolArray, Int64Array
 
 
-class MaskBounds:
+class MaskBoundsCalculator:
     """
-    Pixel bounding boxes of binary masks.
+    Computes the pixel bounding boxes of binary masks.
     """
 
     @staticmethod
