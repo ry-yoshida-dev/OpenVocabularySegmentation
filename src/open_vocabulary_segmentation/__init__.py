@@ -1,3 +1,4 @@
+from image_container import ImageInput
 from image_tools import ImageSize
 from inference_engine import (
     CoreMLOptions,
@@ -26,20 +27,23 @@ from open_vocabulary_detector import (
     VisualReference,
 )
 
-from .backends import ObjectTrackerBackend, PromptableBackend, PromptElement, SegmenterBackend
-from .exemplars import BoxExemplars, ImageExemplars
-from .generation import AutomaticMaskGenerator, MaskGenerationOptions, MaskGeneratorLoader, MaskGeneratorSettings
-from .image import ImageInput
-from .object_prompt import MaskLogits, MaskPrompt, ObjectAppearance, ObjectPrompt
-from .promptable import (
-    EncodedImage,
+from .backends import ObjectTrackerBackend, PromptableBackend, SegmenterBackend
+from .backends.promptable_segmenter import PromptableSegmenter
+from .backends.segmenter import OpenVocabularySegmenter
+from .loading import load_promptable_segmenter, load_segmenter
+from .postprocessing import AutomaticMaskGenerator, MaskGenerationOptions, MaskGeneratorLoader, MaskGeneratorSettings
+from .prompt import (
+    BoxExemplars,
+    ImageExemplars,
+    MaskLogits,
     MaskOutput,
-    PromptableInput,
-    PromptableSegmenter,
-    PromptableSegmenterLoader,
-    PromptableSegmenterSettings,
+    MaskPrompt,
+    ObjectAppearance,
+    ObjectPrompt,
+    PromptElement,
 )
 from .results import (
+    EncodedImage,
     GeneratedMask,
     MaskGenerationResult,
     ObjectSegmentation,
@@ -48,9 +52,7 @@ from .results import (
     SegmentationResult,
     SemanticSegmentationResult,
 )
-from .segmenter import OpenVocabularySegmenter
-from .segmenter_loader import SegmenterLoader
-from .settings import SegmenterSettings
+from .settings import PromptableSegmenterSettings, SegmenterSettings
 from .video import (
     ConceptFrame,
     ConceptTracker,
@@ -119,9 +121,7 @@ __all__ = [
     "PromptKind",
     "PromptQuery",
     "PromptableBackend",
-    "PromptableInput",
     "PromptableSegmenter",
-    "PromptableSegmenterLoader",
     "PromptableSegmenterSettings",
     "PropagationDirection",
     "RuntimeKind",
@@ -129,7 +129,6 @@ __all__ = [
     "Segmentation",
     "SegmentationResult",
     "SegmenterBackend",
-    "SegmenterLoader",
     "SegmenterSettings",
     "SemanticSegmentationResult",
     "TensorRTOptions",
@@ -141,4 +140,6 @@ __all__ = [
     "TritonProtocol",
     "VisualQuery",
     "VisualReference",
+    "load_promptable_segmenter",
+    "load_segmenter",
 ]

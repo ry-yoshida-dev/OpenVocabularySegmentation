@@ -2,7 +2,7 @@ import pytest
 import torch
 
 from open_vocabulary_segmentation import Prompt
-from open_vocabulary_segmentation.backends.sam3 import PromptEncoding
+from open_vocabulary_segmentation.backends.sam.models.sam3 import PromptEncoding
 
 PROMPT: Prompt = Prompt.from_texts({"car": ("car", "suv"), "dog": ("dog",)})
 

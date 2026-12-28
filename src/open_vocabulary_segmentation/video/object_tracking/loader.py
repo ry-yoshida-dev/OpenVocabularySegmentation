@@ -39,13 +39,13 @@ class ObjectTrackerLoader:
         """
         match settings.execution.runtime:
             case RuntimeKind.PYTORCH:
-                from ...backends.checkpoint import Checkpoint
-                from ...backends.memory_tracker import MemoryObjectTracker
+                from ...backends.sam.memory_tracker import MemoryObjectTracker
+                from ...loading.checkpoint import Checkpoint
 
                 return MemoryObjectTracker.from_checkpoint(
                     settings, Checkpoint.locate(settings.backend.catalog, settings.weights, model_downloader)
                 )
             case RuntimeKind.ONNX | RuntimeKind.TRITON:
-                from ...backends.memory_tracker.export import ObjectTrackerExportLoader
+                from ...backends.sam.memory_tracker.export import ObjectTrackerExportLoader
 
                 return ObjectTrackerExportLoader.load(settings, model_downloader)

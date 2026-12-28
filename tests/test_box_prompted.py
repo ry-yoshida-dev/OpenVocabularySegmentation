@@ -20,9 +20,9 @@ from open_vocabulary_segmentation import (
     RuntimeSettings,
     SegmentationResult,
     SegmenterBackend,
-    SegmenterLoader,
     SegmenterSettings,
     TextQuery,
+    load_segmenter,
 )
 from open_vocabulary_segmentation.backends.box_prompted import BoxPromptedSegmenter
 
@@ -134,9 +134,9 @@ def test_boxes_are_clipped_to_the_image_and_degenerate_boxes_dropped(segmenter: 
 
 def test_checkpoint_of_another_architecture_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     patch_checkpoint(monkeypatch, "sam_hq")
-    monkeypatch.setattr("open_vocabulary_segmentation.segmenter_loader.load_detector", load_stub_detector)
+    monkeypatch.setattr("open_vocabulary_segmentation.loading.segmenter.load_detector", load_stub_detector)
     with pytest.raises(ValueError, match="is a 'sam_hq' checkpoint"):
-        SegmenterLoader.load(build_settings())
+        load_segmenter(build_settings())
 
 
 def test_licenses_of_both_models_apply(segmenter: BoxPromptedSegmenter) -> None:

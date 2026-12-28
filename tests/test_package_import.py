@@ -4,12 +4,12 @@ import sys
 BACKEND_MODULES: tuple[str, ...] = (
     "transformers",
     "open_vocabulary_detector.backends.grounding_dino",
-    "open_vocabulary_segmentation.backends.sam",
-    "open_vocabulary_segmentation.backends.sam2",
-    "open_vocabulary_segmentation.backends.sam3",
+    "open_vocabulary_segmentation.backends.sam.models.sam1",
+    "open_vocabulary_segmentation.backends.sam.models.sam2",
+    "open_vocabulary_segmentation.backends.sam.models.sam3",
     "open_vocabulary_segmentation.backends.florence2",
-    "open_vocabulary_segmentation.backends.mask_decoder",
-    "open_vocabulary_segmentation.backends.memory_tracker",
+    "open_vocabulary_segmentation.backends.sam.mask_decoder",
+    "open_vocabulary_segmentation.backends.sam.memory_tracker",
 )
 
 

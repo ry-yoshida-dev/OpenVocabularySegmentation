@@ -10,7 +10,7 @@ Each ``--object`` is one object prompt: any number of ``point=x,y`` (on the obje
 object) and at most one ``box=x_min,y_min,x_max,y_max``. ``--refine "negative=x,y"`` refines the first object with
 corrective clicks and its previous mask logits, the way an interactive tool does. ``--runtime onnx`` or
 ``--runtime triton`` runs an export directory (``--weights``) written for that runtime by
-``open_vocabulary_segmentation.backends.mask_decoder.export.onnx.PromptableSegmenterOnnxExporter``.
+``open_vocabulary_segmentation.backends.sam.mask_decoder.export.onnx.PromptableSegmenterOnnxExporter``.
 """
 
 import argparse
@@ -35,12 +35,12 @@ from open_vocabulary_segmentation import (
     Precision,
     PromptableBackend,
     PromptableSegmenter,
-    PromptableSegmenterLoader,
     PromptableSegmenterSettings,
     RuntimeKind,
     RuntimeSettings,
     TensorRTOptions,
     TritonProtocol,
+    load_promptable_segmenter,
 )
 
 ELEMENT_SEPARATOR: str = "="
@@ -224,7 +224,7 @@ def main() -> None:
     )
     arguments: argparse.Namespace = parser.parse_args()
 
-    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(
+    segmenter: PromptableSegmenter = load_promptable_segmenter(
         PromptableSegmenterSettings(
             backend=arguments.backend,
             weights=WeightsSettings(name=arguments.weights),

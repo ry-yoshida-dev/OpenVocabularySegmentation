@@ -10,7 +10,7 @@ from open_vocabulary_detector.backends.florence2 import LocationParser, TaskText
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Florence2ForConditionalGeneration, Florence2Processor
 
-from ..checkpoint import Checkpoint
+from ...loading.checkpoint import Checkpoint
 from .detected_region import DetectedRegion
 from .location_token_writer import LocationTokenWriter
 from .polygon_parser import PolygonParser

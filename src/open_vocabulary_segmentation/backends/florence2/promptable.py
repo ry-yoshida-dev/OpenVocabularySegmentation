@@ -9,16 +9,12 @@ from image_tools import ImageSize
 from PIL import Image
 
 from ...backends import PromptableBackend
-from ...object_prompt import ObjectPrompt
-from ...promptable import (
-    EncodedImage,
-    MaskOutput,
-    ModelInputPlacement,
-    PromptableSegmenter,
-    PromptableSegmenterSettings,
-)
-from ...results import ObjectSegmentationResult
-from ..checkpoint import Checkpoint
+from ...loading.checkpoint import Checkpoint
+from ...preprocessing import ModelInputPlacement
+from ...prompt import MaskOutput, ObjectPrompt
+from ...results import EncodedImage, ObjectSegmentationResult
+from ...settings import PromptableSegmenterSettings
+from ..promptable_segmenter import PromptableSegmenter
 from .detected_region import DetectedRegion
 from .engine import Florence2Engine
 

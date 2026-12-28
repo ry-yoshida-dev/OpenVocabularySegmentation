@@ -30,8 +30,12 @@ from open_vocabulary_segmentation import (
     VisualReference,
 )
 from open_vocabulary_segmentation.backends.model_weights_serializer import ModelWeightsSerializer
-from open_vocabulary_segmentation.backends.sam3.concept_tracker_export import ConceptTrackerExportManifest
-from open_vocabulary_segmentation.backends.sam3.concept_tracker_export.onnx import ConceptTrackerOnnxExporter
+from open_vocabulary_segmentation.backends.sam.models.sam3.concept_tracker_export import (
+    ExportedConceptTrackerModels,
+)
+from open_vocabulary_segmentation.backends.sam.models.sam3.concept_tracker_export.onnx import (
+    ConceptTrackerOnnxExporter,
+)
 
 # ONNX Runtime and PyTorch sum in another order: masks agree exactly here, scores to float32 rounding that the memory
 # of a track carries over its frames.
@@ -90,7 +94,7 @@ def triton_export(sam3_video_checkpoint: Path, tmp_path_factory: pytest.TempPath
 
 
 def test_onnx_export_writes_the_parts_and_the_rest_of_the_model(sam3_video_checkpoint: Path, onnx_export: Path) -> None:
-    assert ConceptTrackerExportManifest.read(onnx_export) == ConceptTrackerExportManifest(
+    assert ExportedConceptTrackerModels.read(onnx_export) == ExportedConceptTrackerModels(
         source_weights_path=str(sam3_video_checkpoint),
         runtime=RuntimeKind.ONNX,
         **{part: f"{part}.onnx" for part in PARTS},
@@ -152,11 +156,11 @@ def test_triton_export_serves_every_part_without_server_batching(sam3_video_chec
             triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
         ),
     )
-    manifest: ConceptTrackerExportManifest = ConceptTrackerExportManifest.read(tmp_path)
-    assert manifest.runtime is RuntimeKind.TRITON
-    assert manifest.vision == f"{sam3_video_checkpoint.name}_vision"
+    exported_models: ExportedConceptTrackerModels = ExportedConceptTrackerModels.read(tmp_path)
+    assert exported_models.runtime is RuntimeKind.TRITON
+    assert exported_models.vision == f"{sam3_video_checkpoint.name}_vision"
     for part in PARTS:
-        model_name: str = getattr(manifest, part)
+        model_name: str = getattr(exported_models, part)
         config: str = (tmp_path / "model_repository" / model_name / "config.pbtxt").read_text(encoding="utf-8")
         assert "max_batch_size: 0" in config
         assert 'value: "FP16"' in config

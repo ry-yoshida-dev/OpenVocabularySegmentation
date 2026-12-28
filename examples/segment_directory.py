@@ -30,10 +30,10 @@ from open_vocabulary_segmentation import (
     RuntimeSettings,
     SegmentationResult,
     SegmenterBackend,
-    SegmenterLoader,
     SegmenterSettings,
     TextQuery,
     VisualQuery,
+    load_segmenter,
 )
 
 IMAGE_SUFFIXES: frozenset[str] = frozenset({".jpg", ".jpeg", ".png", ".bmp", ".webp"})
@@ -170,7 +170,7 @@ def main() -> None:
     output_directory: Path = arguments.output_directory
     output_directory.mkdir(parents=True, exist_ok=True)
 
-    segmenter: OpenVocabularySegmenter = SegmenterLoader.load(
+    segmenter: OpenVocabularySegmenter = load_segmenter(
         SegmenterSettings(
             backend=arguments.backend,
             weights=WeightsSettings(name=arguments.weights),

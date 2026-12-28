@@ -17,7 +17,7 @@ class ConceptTrackerSettings:
     weights : WeightsSettings
         Checkpoint to load, of a ``sam3_video`` model; with
         ``execution.runtime`` ``ONNX`` or ``TRITON``, a directory ``ConceptTrackerOnnxExporter`` of
-        ``backends.sam3.concept_tracker_export.onnx`` wrote for that runtime.
+        ``backends.sam.models.sam3.concept_tracker_export.onnx`` wrote for that runtime.
     confidence_threshold : float
         Minimum detection score of a reported instance; SAM 3 scores a track once, by the detection that started it.
     parameters : ConceptTrackingParameters

@@ -40,14 +40,14 @@ class ConceptTrackerLoader:
         """
         match settings.execution.runtime:
             case RuntimeKind.PYTORCH:
-                from ...backends.checkpoint import Checkpoint
-                from ...backends.sam3 import Sam3ConceptTracker
-                from ...backends.sam3.weights import SAM3_WEIGHTS
+                from ...backends.sam.models.sam3 import Sam3ConceptTracker
+                from ...backends.sam.models.sam3.weights import SAM3_WEIGHTS
+                from ...loading.checkpoint import Checkpoint
 
                 return Sam3ConceptTracker.from_checkpoint(
                     settings, Checkpoint.locate(SAM3_WEIGHTS, settings.weights, model_downloader)
                 )
             case RuntimeKind.ONNX | RuntimeKind.TRITON:
-                from ...backends.sam3.concept_tracker_export import ConceptTrackerExportLoader
+                from ...backends.sam.models.sam3.concept_tracker_export import ConceptTrackerExportLoader
 
                 return ConceptTrackerExportLoader.load(settings, model_downloader)

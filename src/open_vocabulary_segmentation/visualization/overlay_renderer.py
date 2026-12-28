@@ -8,7 +8,7 @@ from image_drawing import BoxStyle, Canvas, LineStyle, MaskStyle, PillowDrawer, 
 from image_drawing import ChannelOrder as DrawingChannelOrder
 from image_tools import ImageSize
 
-from ..object_prompt import ObjectPrompt
+from ..prompt import ObjectPrompt
 from ..results import (
     MaskContourTracer,
     MaskGenerationResult,

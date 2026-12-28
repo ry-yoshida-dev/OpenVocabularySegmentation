@@ -15,8 +15,8 @@ with the same code and results.
 
 | Interface | Settings | Loader |
 | --------- | -------- | ------ |
-| `OpenVocabularySegmenter` | `SegmenterSettings` | `SegmenterLoader` |
-| `PromptableSegmenter` | `PromptableSegmenterSettings` | `PromptableSegmenterLoader` |
+| `OpenVocabularySegmenter` | `SegmenterSettings` | `load_segmenter` |
+| `PromptableSegmenter` | `PromptableSegmenterSettings` | `load_promptable_segmenter` |
 | `AutomaticMaskGenerator` | `MaskGeneratorSettings` | `MaskGeneratorLoader` |
 | `ObjectTracker` | `ObjectTrackerSettings` | `ObjectTrackerLoader` |
 | `ConceptTracker` | `ConceptTrackerSettings` | `ConceptTrackerLoader` |
@@ -56,11 +56,11 @@ dependency of this package):
 from dictconfig_handler import DictConfigHandler
 from omegaconf import OmegaConf
 
-from open_vocabulary_segmentation import Prompt, SegmenterLoader, SegmenterSettings
+from open_vocabulary_segmentation import Prompt, SegmenterSettings, load_segmenter
 
 preset_path = "src/open_vocabulary_segmentation/config/sam2/hiera_tiny.yaml"
 settings = DictConfigHandler(cfg=OmegaConf.load(preset_path)).build_dataclass(SegmenterSettings, key="segmenter")
-segmenter = SegmenterLoader.load(settings)
+segmenter = load_segmenter(settings)
 result = segmenter.segment(image, Prompt.from_texts({"car": ("car", "taxi"), "person": ("person",)}))
 person_mask = result.class_mask("person")
 ```
@@ -74,14 +74,14 @@ from model_downloader import WeightsSettings
 from open_vocabulary_segmentation import (
     ObjectPrompt,
     PromptableBackend,
-    PromptableSegmenterLoader,
     PromptableSegmenterSettings,
+    load_promptable_segmenter,
 )
 
 settings = PromptableSegmenterSettings(
     backend=PromptableBackend.SAM2, weights=WeightsSettings(name="sam2.1-hiera-large")
 )
-segmenter = PromptableSegmenterLoader.load(settings)
+segmenter = load_promptable_segmenter(settings)
 encoding = segmenter.encode(image)
 result = segmenter.segment(encoding, [ObjectPrompt.from_coordinates(positive_points=[(420, 310)])])
 refined = segmenter.segment(encoding, [result[0].refine()])
@@ -109,7 +109,7 @@ use = IntendedUse(
     is_redistributed=False,
     is_offered_over_network=False,
 )
-segmenter = PromptableSegmenterLoader.load(settings, ModelDownloader(use_policy=UsePolicy(intended_use=use)))
+segmenter = load_promptable_segmenter(settings, ModelDownloader(use_policy=UsePolicy(intended_use=use)))
 print(segmenter.license)
 ```
 
@@ -123,11 +123,11 @@ import dataclasses
 from pathlib import Path
 
 from open_vocabulary_segmentation import OnnxExportSettings, RuntimeKind, RuntimeSettings, TritonProtocol
-from open_vocabulary_segmentation.backends.mask_decoder.export.onnx import PromptableSegmenterOnnxExporter
+from open_vocabulary_segmentation.backends.sam.mask_decoder.export.onnx import PromptableSegmenterOnnxExporter
 
 onnx = RuntimeSettings(runtime=RuntimeKind.ONNX)
 PromptableSegmenterOnnxExporter().export(settings, Path("exports/sam2"))
-segmenter = PromptableSegmenterLoader.load(
+segmenter = load_promptable_segmenter(
     dataclasses.replace(settings, weights=WeightsSettings(name="exports/sam2"), execution=onnx)
 )
 
@@ -138,7 +138,7 @@ PromptableSegmenterOnnxExporter().export(
 )
 # tritonserver --model-repository=exports/sam2_triton/model_repository
 triton = RuntimeSettings(runtime=RuntimeKind.TRITON, triton_url="localhost:8001", triton_protocol=TritonProtocol.GRPC)
-segmenter = PromptableSegmenterLoader.load(
+segmenter = load_promptable_segmenter(
     dataclasses.replace(settings, weights=WeightsSettings(name="exports/sam2_triton"), execution=triton)
 )
 ```
@@ -149,7 +149,7 @@ Box-prompted backends run the export of their promptable segmenter, made by `Pro
 
 ```python
 from open_vocabulary_segmentation import DetectionThresholds, SegmenterBackend
-from open_vocabulary_segmentation.backends.sam3.concept_export.onnx import Sam3ConceptOnnxExporter
+from open_vocabulary_segmentation.backends.sam.models.sam3.concept_export.onnx import Sam3ConceptOnnxExporter
 
 concept = SegmenterSettings(
     backend=SegmenterBackend.SAM3,
@@ -157,9 +157,7 @@ concept = SegmenterSettings(
     thresholds=DetectionThresholds(confidence_threshold=0.5, nms_iou_threshold=0.5),
 )
 Sam3ConceptOnnxExporter().export(concept, Path("exports/sam3"))
-segmenter = SegmenterLoader.load(
-    dataclasses.replace(concept, weights=WeightsSettings(name="exports/sam3"), execution=onnx)
-)
+segmenter = load_segmenter(dataclasses.replace(concept, weights=WeightsSettings(name="exports/sam3"), execution=onnx))
 ```
 
 Video tracking:
@@ -179,7 +177,7 @@ for frame in session.propagate():
 encoder become parts, and the export directory keeps the processor and the small rest of the model:
 
 ```python
-from open_vocabulary_segmentation.backends.memory_tracker.export.onnx import ObjectTrackerOnnxExporter
+from open_vocabulary_segmentation.backends.sam.memory_tracker.export.onnx import ObjectTrackerOnnxExporter
 
 ObjectTrackerOnnxExporter().export(settings, Path("exports/sam2_tracker"))
 tracker = ObjectTrackerLoader.load(

@@ -19,7 +19,7 @@ already tracked condition later propagations.
 Each `TrackedFrame` holds the mask and the presence probability of every object; occluded objects have empty masks.
 `ObjectTrackingParameters` override when the three-mask head resolves ambiguous prompts and how many prompted frames
 each frame attends to. With `runtime: onnx` or `runtime: triton` in `execution`, `weights.name` is an export directory
-written by [`ObjectTrackerOnnxExporter`](../../backends/memory_tracker/export/onnx/README.md) for that runtime, and the
+written by [`ObjectTrackerOnnxExporter`](../../backends/sam/memory_tracker/export/onnx/README.md) for that runtime, and the
 tracker runs the exported parts.
 
 ## Components

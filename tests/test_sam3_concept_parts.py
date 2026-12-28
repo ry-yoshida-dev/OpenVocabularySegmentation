@@ -26,9 +26,17 @@ from open_vocabulary_segmentation import (
     VisualQuery,
     VisualReference,
 )
-from open_vocabulary_segmentation.backends.checkpoint import Checkpoint
-from open_vocabulary_segmentation.backends.sam3 import PromptEncoder, PromptEncoding, Sam3Segmenter
-from open_vocabulary_segmentation.backends.sam3.parts import Sam3ConceptParts, Sam3DetectorModule, Sam3GeometryModule
+from open_vocabulary_segmentation.backends.sam.models.sam3 import (
+    PromptEncoder,
+    PromptEncoding,
+    Sam3Segmenter,
+)
+from open_vocabulary_segmentation.backends.sam.models.sam3.parts import (
+    Sam3ConceptParts,
+    Sam3DetectorModule,
+    Sam3GeometryModule,
+)
+from open_vocabulary_segmentation.loading.checkpoint import Checkpoint
 
 TOLERANCE: float = 1e-5
 # Exemplars are encoded one image at a time and padded, while the reference encodes them as one batch: the two

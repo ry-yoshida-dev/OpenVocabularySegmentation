@@ -20,7 +20,7 @@ so theirs leaves out `batch_size`.
 | [promptable/](./promptable) | `promptable_segmenter` | `PromptableSegmenterSettings` | `sam/`, `sam2/`, `sam3/`, `edgetam/`, `florence2/` variants |
 | [tracker/](./tracker) | `object_tracker` | `ObjectTrackerSettings` | `sam2/` SAM 2.1 variants, `sam3/original`, `edgetam/original` |
 | [concept_tracker/](./concept_tracker) | `concept_tracker` | `ConceptTrackerSettings` | `sam3/original` |
-| [generation/](./generation) | `mask_generator` | `MaskGeneratorSettings` | `sam/`, `sam2/`, `sam3/`, `edgetam/` variants with SAM's (SAM) or SAM 2's (SAM 2, SAM 3, EdgeTAM) defaults |
+| [mask_generation/](./mask_generation) | `mask_generator` | `MaskGeneratorSettings` | `sam/`, `sam2/`, `sam3/`, `edgetam/` variants with SAM's (SAM) or SAM 2's (SAM 2, SAM 3, EdgeTAM) defaults |
 
 Box-prompted presets (`sam`, `sam2`, `edgetam`) carry a `box_detector` section in the format of
 `open_vocabulary_detector.DetectorSettings`, using Grounding DINO tiny; replace it with any detector preset of that

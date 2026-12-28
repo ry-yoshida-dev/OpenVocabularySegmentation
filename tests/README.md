@@ -17,9 +17,9 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 | [test_object_prompt.py](./test_object_prompt.py) | `ObjectPrompt`, `MaskLogits`, `ModelInputPlacement`, `PromptArrays` token layouts, `DecodedMasks` and `MaskOutput`. |
 | [test_object_segmentation_result.py](./test_object_segmentation_result.py) | `ObjectSegmentationResult` items, filters, best candidates, NMS and maps; mask bounds and suppression; `SemanticSegmentationResult`. |
 | [test_exemplars.py](./test_exemplars.py) | `BoxExemplars`, `ImageExemplars`, the box inputs of the SAM 3 geometry part and prediction accumulation. |
-| [test_mask_generation.py](./test_mask_generation.py) | Crop layout, point grids, cut detection, region cleanup, generation options, the generator and its result. |
+| [test_mask_generation.py](./test_mask_generation.py) | Crop layout, point grids, cut detection, region cleanup, generation options, the generator, its encoder batches and its result. |
 | [test_video_tracking.py](./test_video_tracking.py) | `TrackedFrame`, `ConceptFrame`, offline and streaming session validation, propagation passes, resets and stream history pruning. |
-| [test_rgb_converter.py](./test_rgb_converter.py) | `RgbConverter` conversion of RGB, channel-ordered containers, high bit depth grayscale and transparent images. |
+| [test_image_conversion.py](./test_image_conversion.py) | Every segmenter, mask generator and tracker stretching high bit depth grayscale images and reading containers in their channel order. |
 | [test_configuration.py](./test_configuration.py) | Every YAML preset matching its settings schema recursively with every ONNX Runtime option at its default, preset coverage of every backend, backend capabilities, settings validation and the promptable settings of box-prompted backends. |
 | [test_segmenter.py](./test_segmenter.py) | Shared mini-batching, post-processing (threshold, mask NMS, sorting), merging of queries per class, `ImageContainer` inputs, exemplar validation, query kind and backend checks. |
 | [test_segmentation_result.py](./test_segmentation_result.py) | `SegmentationResult` construction, boxes from masks, selection by class, query, area and rank, mask NMS, class and union masks, label maps, counts, and `MaskIouCalculator`. |
@@ -31,7 +31,7 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 | [test_florence2_promptable.py](./test_florence2_promptable.py) | The mask outputs the Florence-2 box segmenter refuses. |
 | [test_florence2_polygons.py](./test_florence2_polygons.py) | Florence-2 polygon parsing, rasterization and location tokens of region prompts. |
 | [stub_sam3.py](./stub_sam3.py) | `StubSam3`: SAM 3 concept parts and a processor whose features reveal texts and geometry calls. |
-| [test_sam3_concept_export.py](./test_sam3_concept_export.py) | SAM 3 concept segmentation exported to ONNX and Triton (HTTP and gRPC) giving the detector outputs and semantic maps of PyTorch for text, visual and exemplar queries; manifest, server batching, runtime checks. |
+| [test_sam3_concept_export.py](./test_sam3_concept_export.py) | SAM 3 concept segmentation exported to ONNX and Triton (HTTP and gRPC) giving the detector outputs and semantic maps of PyTorch for text, visual and exemplar queries; record, server batching, runtime checks. |
 | [recording_runtime.py](./recording_runtime.py) | `RecordingRuntime`: runs a part and records its inputs and outputs. |
 | [test_call_recorder.py](./test_call_recorder.py) | Parts that record another reporting the device its outputs stay on. |
 | [triton_serving.py](./triton_serving.py) | `serve`: the Triton repository of an export served in process. |

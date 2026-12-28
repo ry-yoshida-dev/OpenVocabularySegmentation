@@ -16,13 +16,13 @@ from open_vocabulary_segmentation import (
     PromptableBackend,
     PromptElement,
 )
-from open_vocabulary_segmentation.backends.mask_decoder import (
+from open_vocabulary_segmentation.backends.sam.mask_decoder import (
     AppearanceGuidance,
     DecodedMasks,
     PointLabel,
     PromptArrays,
 )
-from open_vocabulary_segmentation.promptable import ModelInputPlacement
+from open_vocabulary_segmentation.preprocessing import ModelInputPlacement
 
 IMAGE_SIZE: ImageSize = ImageSize(width=40, height=20)
 IMAGE_EMBEDDING: torch.Tensor = torch.ones(1, 2, 2, 2)

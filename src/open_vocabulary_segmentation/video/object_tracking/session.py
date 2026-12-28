@@ -2,13 +2,11 @@ from abc import abstractmethod
 from collections.abc import Iterator, Mapping
 from types import MappingProxyType
 
-from image_container import BinaryImage
+from image_container import BinaryImage, ImageInput
 from image_tools import ImageSize
 from PIL import Image
 
-from ...backends import PromptElement
-from ...image import ImageInput
-from ...object_prompt import MaskLogits, ObjectPrompt
+from ...prompt import MaskLogits, ObjectPrompt, PromptElement
 from ..propagation_direction import PropagationDirection
 from ..session import VideoSession
 from .frame import TrackedFrame

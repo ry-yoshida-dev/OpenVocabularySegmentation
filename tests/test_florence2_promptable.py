@@ -5,7 +5,7 @@ from stub_promptable import build_promptable_settings
 
 from open_vocabulary_segmentation import EncodedImage, ImageSize, MaskOutput, ObjectPrompt, PromptableBackend
 from open_vocabulary_segmentation.backends.florence2 import Florence2Engine, Florence2PromptableSegmenter
-from open_vocabulary_segmentation.promptable import ModelInputPlacement
+from open_vocabulary_segmentation.preprocessing import ModelInputPlacement
 
 INPUT_SIZE: int = 16
 

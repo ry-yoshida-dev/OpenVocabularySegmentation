@@ -13,7 +13,8 @@ from open_vocabulary_segmentation import (
     MaskGeneratorSettings,
     PromptableBackend,
 )
-from open_vocabulary_segmentation.generation import CropBox, RegionCleaner
+from open_vocabulary_segmentation.postprocessing import RegionCleaner
+from open_vocabulary_segmentation.preprocessing import CropBox
 
 IMAGE_SIZE: ImageSize = ImageSize(width=64, height=48)
 
@@ -53,13 +54,13 @@ def test_region_cleaner_fills_holes_and_erases_islands() -> None:
     mask[2:15, 2:15] = True
     mask[5, 5] = False
     mask[18, 18] = True
-    cleaner: RegionCleaner = RegionCleaner(minimum_area=5)
-    cleaned: BoolArray = cleaner.clean(mask)
+    cleaner: RegionCleaner = RegionCleaner(minimum_area=5, iou_threshold=0.7)
+    cleaned: BoolArray = cleaner.clean_mask(mask)
     assert bool(cleaned[5, 5]) and not bool(cleaned[18, 18])
-    assert cleaner.remove(cleaned, is_hole=True) is cleaned
+    assert cleaner.clean_mask(cleaned) is cleaned
     lonely: BoolArray = np.zeros((10, 10), dtype=np.bool_)
     lonely[1, 1] = True
-    assert bool(RegionCleaner(minimum_area=5).remove(lonely, is_hole=False)[1, 1])
+    assert bool(cleaner.clean_mask(lonely)[1, 1])
 
 
 def test_generation_options_validate() -> None:
@@ -98,7 +99,42 @@ def test_generator_with_crops_and_region_cleanup(segmenter: StubPromptableSegmen
         Image.new("RGB", (IMAGE_SIZE.width, IMAGE_SIZE.height))
     )
     assert len(result) >= 1
-    assert segmenter.embedded_batch_sizes == [1, 1, 1, 1, 1]
+    assert segmenter.embedded_batch_sizes == [2, 2, 1]
+
+
+def test_images_share_encoder_batches_and_keep_their_masks(segmenter: StubPromptableSegmenter) -> None:
+    options: MaskGenerationOptions = MaskGenerationOptions(
+        points_per_side=2, predicted_iou_threshold=0.0, stability_score_threshold=0.0, crop_layer_count=1
+    )
+    generator: AutomaticMaskGenerator = AutomaticMaskGenerator(segmenter, options)
+    images: list[Image.Image] = [Image.new("RGB", size) for size in ((64, 48), (40, 60), (64, 48))]
+    results: list[MaskGenerationResult] = generator.generate_images(images)
+    assert segmenter.embedded_batch_sizes == [2] * 7 + [1]
+    assert [result.image_size for result in results] == [ImageSize.from_image(image) for image in images]
+    for image, result in zip(images, results, strict=True):
+        alone: MaskGenerationResult = generator.generate(image)
+        assert np.array_equal(result.masks, alone.masks)
+        assert np.array_equal(result.crop_xyxy, alone.crop_xyxy)
+    assert generator.generate_images([]) == []
+
+
+def test_cleaned_masks_are_deduplicated_by_the_larger_threshold() -> None:
+    masks: BoolArray = np.zeros((2, 20, 20), dtype=np.bool_)
+    masks[0, :10, :10] = True
+    masks[0, 5, 5] = False
+    masks[1, :10, :8] = True
+    result: MaskGenerationResult = MaskGenerationResult(
+        masks=masks,
+        scores=np.array([0.9, 0.8]),
+        stability_scores=np.array([0.9, 0.9]),
+        point_xy=np.zeros((2, 2)),
+        crop_xyxy=np.array([[0.0, 0.0, 20.0, 20.0]] * 2),
+        image_size=ImageSize(width=20, height=20),
+    )
+    options: MaskGenerationOptions = MaskGenerationOptions(box_nms_threshold=0.7, crop_nms_threshold=0.9)
+    assert options.cleanup_nms_threshold == 0.9
+    assert len(RegionCleaner(5, options.cleanup_nms_threshold).clean(result)) == 2
+    assert RegionCleaner(5, options.box_nms_threshold).clean(result).scores.tolist() == [0.8]
 
 
 def test_generation_result_tools() -> None:
