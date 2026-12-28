@@ -1,6 +1,5 @@
 from pathlib import Path
 
-from inference_engine import ModelRuntime
 from model_downloader import ModelDownloader
 from transformers import Sam3Processor
 
@@ -43,9 +42,6 @@ class ConceptExportLoader:
         """
         directory: Path = Path(settings.weights.name)
         exported_models: ExportedConceptModels = ExportedConceptModels.read(directory)
-        parts: Sam3ConceptParts[ModelRuntime] = Sam3ConceptParts(
-            **exported_models.open_models(settings.execution, directory)
-        )
         checkpoint: Checkpoint = Checkpoint.of_export(
             SAM3_WEIGHTS, settings.weights, exported_models.source_weights_path, model_downloader
         )
@@ -53,5 +49,5 @@ class ConceptExportLoader:
             settings=settings,
             license=checkpoint.license,
             processor=checkpoint.load_processor(Sam3Processor),
-            parts=parts,
+            parts=Sam3ConceptParts(**exported_models.open_models(settings.execution, directory)),
         )

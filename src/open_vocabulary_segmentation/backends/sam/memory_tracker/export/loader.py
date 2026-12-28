@@ -65,11 +65,11 @@ class ObjectTrackerExportLoader:
         """
         directory: Path = Path(settings.weights.name)
         exported_models: ExportedObjectTrackerModels = ExportedObjectTrackerModels.read(directory)
-        parts: MemoryTrackerParts[ModelRuntime] = MemoryTrackerParts(
-            **exported_models.open_models(settings.execution, directory)
-        )
         checkpoint: Checkpoint = Checkpoint.of_export(
             settings.backend.catalog, settings.weights, exported_models.source_weights_path, model_downloader
+        )
+        parts: MemoryTrackerParts[ModelRuntime] = MemoryTrackerParts(
+            **exported_models.open_models(settings.execution, directory)
         )
         device_placement: TorchDevicePlacement = TorchDevicePlacement(
             settings.execution.device, settings.execution.precision

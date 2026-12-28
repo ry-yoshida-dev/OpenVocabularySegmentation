@@ -58,6 +58,9 @@ class ConceptTrackerExportLoader:
         """
         directory: Path = Path(settings.weights.name)
         exported_models: ExportedConceptTrackerModels = ExportedConceptTrackerModels.read(directory)
+        checkpoint: Checkpoint = Checkpoint.of_export(
+            SAM3_WEIGHTS, settings.weights, exported_models.source_weights_path, model_downloader
+        )
         opened: dict[str, ModelRuntime] = exported_models.open_models(settings.execution, directory)
         parts: Sam3VideoParts[ModelRuntime] = Sam3VideoParts(
             concept=Sam3ConceptParts(
@@ -73,9 +76,6 @@ class ConceptTrackerExportLoader:
                 memory_attention=opened["memory_attention"],
                 memory_encoder=opened["memory_encoder"],
             ),
-        )
-        checkpoint: Checkpoint = Checkpoint.of_export(
-            SAM3_WEIGHTS, settings.weights, exported_models.source_weights_path, model_downloader
         )
         device_placement: TorchDevicePlacement = TorchDevicePlacement(
             settings.execution.device, settings.execution.precision

@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-21T08:32:10.263131Z"
+exclude-newer = "2026-12-21T12:29:09.352379Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -1105,7 +1105,7 @@ wheels = [
 
 [[package]]
 name = "image-tools"
-version = "0.2.1"
+version = "0.3.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -1116,9 +1116,9 @@ dependencies = [
     { name = "pillow" },
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.2.1/image_tools-0.2.1.tar.gz", hash = "sha256:26311ad34d9ed36b6d8fc98eff52581430f1365e9f5dfee3d9af0ddba5379d86" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.3.0/image_tools-0.3.0.tar.gz", hash = "sha256:feb2846013aa306163f77e6009d6116a1d04205f32b934c3c038e8dd0c98c7e5" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.2.1/image_tools-0.2.1-py3-none-any.whl", hash = "sha256:66c5f229b4c4e362c2324e453301168e6dc93c560f7762b7577fddf04c291230" },
+    { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.3.0/image_tools-0.3.0-py3-none-any.whl", hash = "sha256:1f88090dd2912155534d7f655a68691a7945ca65d4185f30f4bfbdf8938a7dab" },
 ]
 
 [[package]]
