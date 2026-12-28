@@ -38,11 +38,11 @@ cannot load or correctly run their published checkpoints. Module details are in
 ## Installation
 
 ```bash
-pip install open-vocabulary-segmentation --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
-pip install "open-vocabulary-segmentation[edgetam]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # timm, for EdgeTAM's image encoder
-pip install "open-vocabulary-segmentation[kernels]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # SAM 3 video mask post-processing
-pip install "open-vocabulary-segmentation[onnx]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # ONNX export and ONNX Runtime; use onnxruntime-gpu>=1.32 instead of onnxruntime for CUDA and TensorRT
-pip install "open-vocabulary-segmentation[onnx,triton]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # also the Triton Inference Server client
+uv pip install open-vocabulary-segmentation --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
+uv pip install "open-vocabulary-segmentation[edgetam]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # timm, for EdgeTAM's image encoder
+uv pip install "open-vocabulary-segmentation[kernels]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # SAM 3 video mask post-processing
+uv pip install "open-vocabulary-segmentation[onnx]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # ONNX export and ONNX Runtime; use onnxruntime-gpu>=1.32 instead of onnxruntime for CUDA and TensorRT
+uv pip install "open-vocabulary-segmentation[onnx,triton]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # also the Triton Inference Server client
 ```
 
 `facebook/sam3` is gated on the Hugging Face Hub: request access and run `hf auth login` before first use.
