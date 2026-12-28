@@ -7,6 +7,7 @@ python examples/segment_directory.py IMAGE_DIR OUTPUT_DIR --backend florence2 \
     --weights florence-2-base --classes person bus
 
 A class written as ``name:query,query`` (e.g. ``car:car,suv,taxi``) is queried by each phrase and reported as ``name``.
+Every image ``photo.jpg`` gets an overlay ``photo.jpg_overlay.png`` in OUTPUT_DIR, which must be another directory.
 Box-prompted backends (``sam``, ``sam2``) also need ``--box-detector-backend`` and ``--box-detector-weights``.
 """
 
@@ -163,11 +164,14 @@ def main() -> None:
 
     image_directory: Path = arguments.image_directory
     image_paths: list[Path] = sorted(
-        path for path in image_directory.iterdir() if path.suffix.lower() in IMAGE_SUFFIXES
+        path for path in image_directory.iterdir() if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES
     )
     if not image_paths:
         raise FileNotFoundError(f"no images found in {image_directory}")
     output_directory: Path = arguments.output_directory
+    if output_directory.resolve() == image_directory.resolve():
+        raise ValueError("the output directory must not be the image directory, or overlays become images to segment.")
+    prompt: Prompt = parse_prompt(arguments.classes)
     output_directory.mkdir(parents=True, exist_ok=True)
 
     segmenter: OpenVocabularySegmenter = load_segmenter(
@@ -183,7 +187,6 @@ def main() -> None:
             ),
         )
     )
-    prompt: Prompt = parse_prompt(arguments.classes)
 
     renderer: MaskOverlayRenderer = MaskOverlayRenderer()
     for start in range(0, len(image_paths), arguments.batch_size):
@@ -199,7 +202,7 @@ def main() -> None:
                     + f"{segmentation.box.value.round(1).tolist()}"
                 )
             source = ImageContainer.register(image, ChannelOrder.RGB)
-            renderer.render(source, result).save(str(output_directory / f"{path.stem}_overlay.png"))
+            renderer.render(source, result).save(str(output_directory / f"{path.name}_overlay.png"))
 
 
 if __name__ == "__main__":

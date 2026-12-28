@@ -13,7 +13,7 @@ propagated forward and backward from that frame; ``--stream`` reads the video fr
 """
 
 import argparse
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -112,6 +112,26 @@ def frame_rate_of(path: Path) -> float:
     return frame_rate if frame_rate > 0 else 30.0
 
 
+def check_output(video: Path, output: Path) -> None:
+    """
+    Refuse an output that would destroy the video it is made from.
+
+    Parameters
+    ----------
+    video : Path
+        Video to track.
+    output : Path
+        Video to write.
+
+    Raises
+    ------
+    ValueError
+        If both are the same file.
+    """
+    if output.exists() and video.exists() and output.samefile(video):
+        raise ValueError(f"the output must not be the video itself. got {output}")
+
+
 def parse_object(description: str) -> PromptedObject:
     """
     Read one ``id:point=x,y negative=x,y box=x_min,y_min,x_max,y_max`` argument.
@@ -124,7 +144,7 @@ def parse_object(description: str) -> PromptedObject:
     Raises
     ------
     ValueError
-        If an element is unknown or malformed.
+        If an element is unknown or malformed, or there is more than one box.
 
     Returns
     -------
@@ -143,16 +163,43 @@ def parse_object(description: str) -> PromptedObject:
                 positive_points.append((numbers[0], numbers[1]))
             case "negative", 2:
                 negative_points.append((numbers[0], numbers[1]))
-            case "box", 4:
+            case "box", 4 if box_xyxy is None:
                 box_xyxy = (numbers[0], numbers[1], numbers[2], numbers[3])
             case _:
-                raise ValueError(f"malformed prompt element {element!r}")
+                raise ValueError(f"malformed or repeated prompt element {element!r}")
     return PromptedObject(
         object_id=int(object_id),
         prompt=ObjectPrompt.from_coordinates(
             positive_points=positive_points, negative_points=negative_points, box_xyxy=box_xyxy
         ),
     )
+
+
+def parse_objects(descriptions: Sequence[str]) -> dict[int, ObjectPrompt]:
+    """
+    Read every ``--object`` argument.
+
+    Parameters
+    ----------
+    descriptions : Sequence[str]
+        Arguments as ``parse_object`` reads them.
+
+    Raises
+    ------
+    ValueError
+        If an argument is malformed or two describe the same object.
+
+    Returns
+    -------
+    dict[int, ObjectPrompt]
+        Prompt of every object, by object id.
+    """
+    prompts: dict[int, ObjectPrompt] = {}
+    for prompted in map(parse_object, descriptions):
+        if prompted.object_id in prompts:
+            raise ValueError(f"object {prompted.object_id} is given twice; put its elements into one --object.")
+        prompts[prompted.object_id] = prompted.prompt
+    return prompts
 
 
 def write_video(path: Path, frames: Iterable[ArrayImageContainer], frame_rate: float) -> None:
@@ -167,6 +214,11 @@ def write_video(path: Path, frames: Iterable[ArrayImageContainer], frame_rate: f
         Rendered frames in order, all of one size; no file is written without any.
     frame_rate : float
         Frames per second.
+
+    Raises
+    ------
+    OSError
+        If the file cannot be written.
     """
     writer: cv2.VideoWriter | None = None
     try:
@@ -174,6 +226,8 @@ def write_video(path: Path, frames: Iterable[ArrayImageContainer], frame_rate: f
             if writer is None:
                 height, width = frame.value.shape[:2]
                 writer = cv2.VideoWriter(str(path), cv2.VideoWriter.fourcc(*VIDEO_CODEC), frame_rate, (width, height))
+                if not writer.isOpened():
+                    raise OSError(f"cannot write video {path}")
             writer.write(frame.to_array(ChannelOrder.BGR))
     finally:
         if writer is not None:
@@ -200,16 +254,25 @@ def render_stream(
     prompts : Mapping[int, ObjectPrompt]
         Prompt of every object, by object id.
 
+    Raises
+    ------
+    ValueError
+        If the video ends before the prompted frame.
+
     Yields
     ------
     ArrayImageContainer
         Rendering of each frame.
     """
     renderer: MaskOverlayRenderer = MaskOverlayRenderer()
+    frame_count: int = 0
     for frame_index, frame in enumerate(frames):
+        frame_count += 1
         tracked: TrackedFrame = session.track_next(frame, prompts if frame_index == prompted_frame_index else None)
         print(f"frame {frame_index}: objects {tracked.visible_objects().object_ids.tolist()}")
         yield renderer.render_tracked(frame, tracked)
+    if frame_count <= prompted_frame_index:
+        raise ValueError(f"frame {prompted_frame_index} was never prompted: the video has {frame_count} frames.")
 
 
 def main() -> None:
@@ -228,6 +291,11 @@ def main() -> None:
     parser.add_argument("--precision", type=Precision, choices=list(Precision), default=Precision.FLOAT32)
     arguments: argparse.Namespace = parser.parse_args()
 
+    check_output(arguments.video, arguments.output)
+    if arguments.frame < 0:
+        raise ValueError(f"--frame must not be negative. got {arguments.frame}")
+    prompts: dict[int, ObjectPrompt] = parse_objects(arguments.objects)
+
     tracker: ObjectTracker = ObjectTrackerLoader.load(
         ObjectTrackerSettings(
             backend=arguments.backend,
@@ -235,8 +303,6 @@ def main() -> None:
             execution=RuntimeSettings(device=arguments.device, precision=arguments.precision),
         )
     )
-    prompted_objects: list[PromptedObject] = [parse_object(description) for description in arguments.objects]
-    prompts: dict[int, ObjectPrompt] = {prompted.object_id: prompted.prompt for prompted in prompted_objects}
     frame_rate: float = frame_rate_of(arguments.video)
 
     if arguments.stream:
