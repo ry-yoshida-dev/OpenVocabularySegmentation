@@ -61,10 +61,10 @@ class Florence2ReferringSegmenter(OpenVocabularySegmenter):
     def _segment_mini_batch(
         self, images: Sequence[Image.Image], prompt: Prompt, exemplars: Sequence[ImageExemplars | None]
     ) -> list[SegmentationResult]:
-        pixel_values: torch.Tensor = self.engine.preprocess(images)
+        image_features: torch.Tensor = self.engine.encode_images(self.engine.preprocess(images))
         image_sizes: list[ImageSize] = [ImageSize.from_image(image) for image in images]
         referred_masks: list[list[BoolArray]] = self.engine.segment_referred(
-            pixel_values, prompt.query_texts, image_sizes
+            image_features, prompt.query_texts, image_sizes
         )
         query_count: int = len(prompt.queries)
         return [

@@ -10,6 +10,7 @@ video frame by frame with bounded memory instead of loading it whole.
 """
 
 import argparse
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from image_container import ArrayImageContainer, ImageContainerType
@@ -51,6 +52,31 @@ def describe(frame: ConceptFrame) -> str:
     )
 
 
+def render_stream(
+    session: ConceptTrackingSession, frames: Iterable[ImageContainerType]
+) -> Iterator[ArrayImageContainer]:
+    """
+    Track frames as they arrive and render each one, keeping none.
+
+    Parameters
+    ----------
+    session : ConceptTrackingSession
+        Stream without frames yet.
+    frames : Iterable[ImageContainerType]
+        Video frames in order.
+
+    Yields
+    ------
+    ArrayImageContainer
+        Rendering of each frame.
+    """
+    renderer: MaskOverlayRenderer = MaskOverlayRenderer()
+    for frame in frames:
+        tracked: ConceptFrame = session.track_next(frame)
+        print(f"frame {tracked.frame_index}: {describe(tracked)}")
+        yield renderer.render_concepts(frame, tracked)
+
+
 def main() -> None:
     """
     Parse arguments, track the concepts and write the overlay video.
@@ -74,23 +100,21 @@ def main() -> None:
         )
     )
     prompt: Prompt = parse_prompt(arguments.classes)
-    renderer: MaskOverlayRenderer = MaskOverlayRenderer()
-    rendered: dict[int, ArrayImageContainer] = {}
+    frame_rate: float = frame_rate_of(arguments.video)
 
     if arguments.stream:
-        session: ConceptTrackingSession = tracker.start_stream(prompt)
-        for frame in read_frames(arguments.video):
-            tracked: ConceptFrame = session.track_next(frame)
-            rendered[tracked.frame_index] = renderer.render_concepts(frame, tracked)
-            print(f"frame {tracked.frame_index}: {describe(tracked)}")
+        write_video(
+            arguments.output, render_stream(tracker.start_stream(prompt), read_frames(arguments.video)), frame_rate
+        )
     else:
+        renderer: MaskOverlayRenderer = MaskOverlayRenderer()
+        rendered: dict[int, ArrayImageContainer] = {}
         frames: list[ImageContainerType] = list(read_frames(arguments.video))
-        session = tracker.start_session(frames, prompt)
+        session: ConceptTrackingSession = tracker.start_session(frames, prompt)
         for tracked in session.propagate():
             rendered[tracked.frame_index] = renderer.render_concepts(frames[tracked.frame_index], tracked)
             print(f"frame {tracked.frame_index}: {describe(tracked)}")
-
-    write_video(arguments.output, [rendered[index] for index in sorted(rendered)], frame_rate_of(arguments.video))
+        write_video(arguments.output, [rendered[index] for index in sorted(rendered)], frame_rate)
 
 
 if __name__ == "__main__":

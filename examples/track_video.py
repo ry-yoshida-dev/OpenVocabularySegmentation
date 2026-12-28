@@ -13,7 +13,7 @@ propagated forward and backward from that frame; ``--stream`` reads the video fr
 """
 
 import argparse
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -155,28 +155,61 @@ def parse_object(description: str) -> PromptedObject:
     )
 
 
-def write_video(path: Path, frames: list[ArrayImageContainer], frame_rate: float) -> None:
+def write_video(path: Path, frames: Iterable[ArrayImageContainer], frame_rate: float) -> None:
     """
-    Write RGB renderings as a video file.
+    Write RGB renderings as a video file, each as soon as it is rendered.
 
     Parameters
     ----------
     path : Path
         Output video file.
-    frames : list[ArrayImageContainer]
-        Rendered frames in order, all of one size.
+    frames : Iterable[ArrayImageContainer]
+        Rendered frames in order, all of one size; no file is written without any.
     frame_rate : float
         Frames per second.
     """
-    if not frames:
-        return
-    height, width = frames[0].value.shape[:2]
-    writer: cv2.VideoWriter = cv2.VideoWriter(
-        str(path), cv2.VideoWriter.fourcc(*VIDEO_CODEC), frame_rate, (width, height)
-    )
-    for frame in frames:
-        writer.write(frame.to_array(ChannelOrder.BGR))
-    writer.release()
+    writer: cv2.VideoWriter | None = None
+    try:
+        for frame in frames:
+            if writer is None:
+                height, width = frame.value.shape[:2]
+                writer = cv2.VideoWriter(str(path), cv2.VideoWriter.fourcc(*VIDEO_CODEC), frame_rate, (width, height))
+            writer.write(frame.to_array(ChannelOrder.BGR))
+    finally:
+        if writer is not None:
+            writer.release()
+
+
+def render_stream(
+    session: ObjectTrackingSession,
+    frames: Iterable[ImageContainerType],
+    prompted_frame_index: int,
+    prompts: Mapping[int, ObjectPrompt],
+) -> Iterator[ArrayImageContainer]:
+    """
+    Track frames as they arrive and render each one, keeping none.
+
+    Parameters
+    ----------
+    session : ObjectTrackingSession
+        Stream without frames yet.
+    frames : Iterable[ImageContainerType]
+        Video frames in order.
+    prompted_frame_index : int
+        Frame the objects are prompted on.
+    prompts : Mapping[int, ObjectPrompt]
+        Prompt of every object, by object id.
+
+    Yields
+    ------
+    ArrayImageContainer
+        Rendering of each frame.
+    """
+    renderer: MaskOverlayRenderer = MaskOverlayRenderer()
+    for frame_index, frame in enumerate(frames):
+        tracked: TrackedFrame = session.track_next(frame, prompts if frame_index == prompted_frame_index else None)
+        print(f"frame {frame_index}: objects {tracked.visible_objects().object_ids.tolist()}")
+        yield renderer.render_tracked(frame, tracked)
 
 
 def main() -> None:
@@ -204,24 +237,24 @@ def main() -> None:
     )
     prompted_objects: list[PromptedObject] = [parse_object(description) for description in arguments.objects]
     prompts: dict[int, ObjectPrompt] = {prompted.object_id: prompted.prompt for prompted in prompted_objects}
-    renderer: MaskOverlayRenderer = MaskOverlayRenderer()
-    rendered: dict[int, ArrayImageContainer] = {}
+    frame_rate: float = frame_rate_of(arguments.video)
 
     if arguments.stream:
-        session: ObjectTrackingSession = tracker.start_stream()
-        for frame_index, frame in enumerate(read_frames(arguments.video)):
-            tracked: TrackedFrame = session.track_next(frame, prompts if frame_index == arguments.frame else None)
-            rendered[frame_index] = renderer.render_tracked(frame, tracked)
-            print(f"frame {frame_index}: objects {tracked.visible_objects().object_ids.tolist()}")
+        write_video(
+            arguments.output,
+            render_stream(tracker.start_stream(), read_frames(arguments.video), arguments.frame, prompts),
+            frame_rate,
+        )
     else:
+        renderer: MaskOverlayRenderer = MaskOverlayRenderer()
+        rendered: dict[int, ArrayImageContainer] = {}
         frames: list[ImageContainerType] = list(read_frames(arguments.video))
-        session = tracker.start_session(frames)
+        session: ObjectTrackingSession = tracker.start_session(frames)
         session.prompt_objects(arguments.frame, prompts)
         for tracked in session.propagate(PropagationDirection.BIDIRECTIONAL, start_frame_index=arguments.frame):
             rendered[tracked.frame_index] = renderer.render_tracked(frames[tracked.frame_index], tracked)
             print(f"frame {tracked.frame_index}: objects {tracked.visible_objects().object_ids.tolist()}")
-
-    write_video(arguments.output, [rendered[index] for index in sorted(rendered)], frame_rate_of(arguments.video))
+        write_video(arguments.output, [rendered[index] for index in sorted(rendered)], frame_rate)
 
 
 if __name__ == "__main__":

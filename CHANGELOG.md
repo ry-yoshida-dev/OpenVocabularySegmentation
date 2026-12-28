@@ -19,6 +19,9 @@ Needs InferenceEngine 0.7.0.
   they always documented, and `SegmentationResult.from_masks` refuses masks of another height and width than the image
   instead of reshaping them into scrambled ones.
 - `segment_semantic_images` of SAM 3 no longer builds the instance masks it does not return.
+- **Breaking:** `Florence2Engine.detect_regions`, `segment_regions` and `segment_referred` take the image features of the
+  new `encode_images` instead of pixel values, and the Florence-2 `EncodedImage` holds them.
+- Florence-2 encodes each image once for all its queries and boxes instead of once per generation.
 - The presets write out `fixed_batch_size`, the Core ML option InferenceEngine 0.7.0 adds, at its default of null.
 
 ### Fixed
@@ -31,6 +34,10 @@ Needs InferenceEngine 0.7.0.
   hold every full-size mask twice.
 - Automatic mask generation with crop layers failed on images a few pixels wide or high.
 - NaN passed the range checks of scores and probabilities.
+- `load_segmenter` checks the use of the SAM-family weights, or opens their export, before it downloads the box
+  detector, and exports of SAM 3 concept segmentation and of the video trackers are refused before their models are
+  opened.
+- The streaming examples write each frame when it is tracked instead of keeping the whole rendered video in memory.
 - A text longer than the 32 tokens SAM 3 reads is refused with its name instead of an error about tensor shapes.
 
 ## [0.3.0] - 2026-12-28

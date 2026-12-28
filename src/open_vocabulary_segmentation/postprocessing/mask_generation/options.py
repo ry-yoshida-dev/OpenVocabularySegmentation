@@ -34,7 +34,8 @@ class MaskGenerationOptions:
     crop_nms_threshold : float
         Box IoU above which a mask of a larger crop is removed in favor of one of a smaller crop.
     crop_overlap_ratio : float
-        Overlap of neighboring crops relative to the crop size of the first layer.
+        Overlap of neighboring crops of the first layer relative to the shorter image side; it halves at every
+        further layer.
     crop_points_downscale_factor : int
         Points per side are divided by this factor at every further crop layer.
     minimum_region_area : int

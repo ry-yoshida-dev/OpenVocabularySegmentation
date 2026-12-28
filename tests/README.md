@@ -29,6 +29,7 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 | [test_box_prompted.py](./test_box_prompted.py) | Detector boxes masked by a promptable segmenter with the detector's confidences and queries, skipped images, shared passes, clipping, checkpoint checks and the licenses of both models. |
 | [local_checkpoint.py](./local_checkpoint.py) | `checkpoint_of`: the checkpoint of a local folder, as the loaders find it. |
 | [test_weights.py](./test_weights.py) | Presets naming the declared checkpoints, licenses of catalogs, loaded models and exports, and uses refused before loading. |
+| [test_florence2_engine.py](./test_florence2_engine.py) | Florence-2 on a tiny checkpoint: images encoded once for every query and box, generating what `transformers` generates from the pixels. |
 | [test_florence2_promptable.py](./test_florence2_promptable.py) | The mask outputs the Florence-2 box segmenter refuses. |
 | [test_florence2_polygons.py](./test_florence2_polygons.py) | Florence-2 polygon parsing, rasterization and location tokens of region prompts. |
 | [stub_sam3.py](./stub_sam3.py) | `StubSam3`: SAM 3 concept parts and a processor whose features reveal texts and geometry calls. |

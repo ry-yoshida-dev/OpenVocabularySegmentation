@@ -24,9 +24,9 @@ class Florence2Segmenter(OpenVocabularySegmenter):
 
     Instances are found in two steps with one model: ``<OPEN_VOCABULARY_DETECTION>`` writes the boxes of every
     instance of a text query (one generation per query over the mini-batch), then ``<REGION_TO_SEGMENTATION>``
-    writes the polygon of each box. Images are preprocessed once per mini-batch and shared by both steps. The model
-    gives no score, so every instance has the confidence ``SEGMENTATION_CONFIDENCE``; a box whose polygon encloses
-    no pixel is dropped.
+    writes the polygon of each box. Images are encoded once per mini-batch for both steps. The model gives no
+    score, so every instance has the confidence ``SEGMENTATION_CONFIDENCE``; a box whose polygon encloses no pixel is
+    dropped.
 
     Attributes
     ----------
@@ -63,10 +63,10 @@ class Florence2Segmenter(OpenVocabularySegmenter):
     def _segment_mini_batch(
         self, images: Sequence[Image.Image], prompt: Prompt, exemplars: Sequence[ImageExemplars | None]
     ) -> list[SegmentationResult]:
-        pixel_values: torch.Tensor = self.engine.preprocess(images)
+        image_features: torch.Tensor = self.engine.encode_images(self.engine.preprocess(images))
         image_sizes: list[ImageSize] = [ImageSize.from_image(image) for image in images]
-        regions: list[DetectedRegion] = self.engine.detect_regions(pixel_values, prompt.query_texts)
-        region_masks: list[BoolArray] = self.engine.segment_regions(pixel_values, regions, image_sizes)
+        regions: list[DetectedRegion] = self.engine.detect_regions(image_features, prompt.query_texts)
+        region_masks: list[BoolArray] = self.engine.segment_regions(image_features, regions, image_sizes)
         results: list[SegmentationResult] = []
         for image_index, image_size in enumerate(image_sizes):
             region_indices: list[int] = [

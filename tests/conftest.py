@@ -1,6 +1,8 @@
+import json
 import string
 from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 import pytest
@@ -8,12 +10,17 @@ import torch
 from geometry import Box2DFormat, Boxes2D
 from PIL import Image
 from transformers import (
+    BartTokenizer,
+    CLIPImageProcessor,
     CLIPTextConfig,
     CLIPTokenizer,
     EdgeTamConfig,
     EdgeTamModel,
     EdgeTamVideoConfig,
     EdgeTamVideoModel,
+    Florence2Config,
+    Florence2ForConditionalGeneration,
+    Florence2Processor,
     Sam2Config,
     Sam2ImageProcessor,
     Sam2Model,
@@ -487,3 +494,62 @@ def sam_checkpoints(tmp_path_factory: pytest.TempPathFactory) -> dict[Promptable
         checkpoints[backend] = directory / backend.value
         save(checkpoints[backend])
     return checkpoints
+
+
+@pytest.fixture(scope="session")
+def florence2_checkpoint(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """
+    Tiny random Florence-2 checkpoint with its processor, whose vocabulary is mostly location tokens, so that the random
+    model writes boxes and polygons.
+    """
+    directory: Path = tmp_path_factory.mktemp("florence2")
+    tokens: list[str] = ["<s>", "<pad>", "</s>", "<unk>", "<mask>", "\u0120", ".", *string.ascii_letters]
+    vocabulary_path: Path = directory / "vocab.json"
+    merges_path: Path = directory / "merges.txt"
+    vocabulary_path.write_text(json.dumps({token: index for index, token in enumerate(tokens)}), encoding="utf-8")
+    merges_path.write_text("#version: 0.2\n", encoding="utf-8")
+    tokenizer: BartTokenizer = BartTokenizer(
+        vocab=str(vocabulary_path), merges=str(merges_path), extra_special_tokens={"image_token": "<image>"}
+    )
+    tokenizer.add_tokens([f"<loc_{index}>" for index in range(1000)])
+    torch.manual_seed(0)
+    Florence2ForConditionalGeneration(
+        Florence2Config.from_dict(
+            {
+                "vision_config": {
+                    "model_type": "florence_vision",
+                    "depths": [1, 1, 1, 1],
+                    "embed_dim": [8, 16, 32, 32],
+                    "num_heads": [1, 2, 2, 2],
+                    "num_groups": [1, 2, 2, 2],
+                    "projection_dim": 32,
+                    "window_size": 4,
+                },
+                "text_config": {
+                    "model_type": "bart",
+                    "vocab_size": len(tokenizer),
+                    "d_model": 32,
+                    "encoder_layers": 1,
+                    "decoder_layers": 1,
+                    "encoder_ffn_dim": 32,
+                    "decoder_ffn_dim": 32,
+                    "encoder_attention_heads": 2,
+                    "decoder_attention_heads": 2,
+                    "init_std": 0.6,
+                },
+                "image_token_id": tokenizer.convert_tokens_to_ids("<image>"),
+                "pad_token_id": 1,
+                "bos_token_id": 0,
+                "eos_token_id": 2,
+                "decoder_start_token_id": 2,
+            }
+        )
+    ).save_pretrained(directory)
+    size: dict[str, int] = {"height": 64, "width": 64}
+    # A 64 pixel image leaves a 2x2 feature map, to which the model adds the average of its patches.
+    image_processor: CLIPImageProcessor = cast(
+        CLIPImageProcessor,
+        CLIPImageProcessor.from_dict({"size": size, "do_center_crop": False, "image_seq_length": 5}),
+    )
+    Florence2Processor(image_processor, tokenizer).save_pretrained(directory)
+    return directory

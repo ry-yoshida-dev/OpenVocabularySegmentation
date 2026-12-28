@@ -1,10 +1,11 @@
 from inference_engine import RuntimeKind
 from model_downloader import ModelDownloader
-from open_vocabulary_detector import DetectorSettings, load_detector
+from open_vocabulary_detector import DetectorSettings, OpenVocabularyDetector, load_detector
 
 from ..backends import SegmenterBackend
+from ..backends.promptable_segmenter import PromptableSegmenter
 from ..backends.segmenter import OpenVocabularySegmenter
-from ..settings import SegmenterSettings
+from ..settings import PromptableSegmenterSettings, SegmenterSettings
 from .promptable_segmenter import load_promptable_segmenter
 
 
@@ -51,13 +52,7 @@ def load_segmenter(
         case SegmenterBackend.SAM | SegmenterBackend.SAM2 | SegmenterBackend.EDGETAM:
             if box_detector is None:
                 raise ValueError(f"{settings.backend} masks detected boxes and needs box_detector settings.")
-            from ..backends.box_prompted import BoxPromptedSegmenter
-
-            return BoxPromptedSegmenter(
-                settings=settings,
-                box_detector=load_detector(box_detector, model_downloader),
-                mask_segmenter=load_promptable_segmenter(settings.promptable_settings(), model_downloader),
-            )
+            return _load_box_prompted(settings, box_detector, model_downloader)
         case SegmenterBackend.SAM3:
             if is_pytorch:
                 from ..backends.sam.models.sam3 import Sam3Segmenter
@@ -81,3 +76,24 @@ def load_segmenter(
             if settings.backend is SegmenterBackend.FLORENCE2:
                 return Florence2Segmenter(settings=settings, license=checkpoint.license, engine=engine)
             return Florence2ReferringSegmenter(settings=settings, license=checkpoint.license, engine=engine)
+
+
+def _load_box_prompted(
+    settings: SegmenterSettings, box_detector_settings: DetectorSettings, model_downloader: ModelDownloader | None
+) -> OpenVocabularySegmenter:
+    from ..backends.box_prompted import BoxPromptedSegmenter
+
+    mask_settings: PromptableSegmenterSettings = settings.promptable_settings()
+    box_detector: OpenVocabularyDetector
+    mask_segmenter: PromptableSegmenter
+    if settings.execution.runtime is RuntimeKind.PYTORCH:
+        # Loading the detector checks its own use: both are checked before either is downloaded.
+        downloader: ModelDownloader = ModelDownloader() if model_downloader is None else model_downloader
+        downloader.check_use(mask_settings.backend.catalog, mask_settings.weights)
+        box_detector = load_detector(box_detector_settings, model_downloader)
+        mask_segmenter = load_promptable_segmenter(mask_settings, model_downloader)
+    else:
+        # An export is already on this machine, so a wrong one is found before the detector is downloaded.
+        mask_segmenter = load_promptable_segmenter(mask_settings, model_downloader)
+        box_detector = load_detector(box_detector_settings, model_downloader)
+    return BoxPromptedSegmenter(settings=settings, box_detector=box_detector, mask_segmenter=mask_segmenter)

@@ -21,6 +21,9 @@ from tracking_scenarios import concept_settings_of, settings_of
 import open_vocabulary_segmentation
 from open_vocabulary_segmentation import (
     ConceptTrackerLoader,
+    DetectionThresholds,
+    DetectorBackend,
+    DetectorSettings,
     Device,
     MaskGeneratorLoader,
     MaskGeneratorSettings,
@@ -32,11 +35,16 @@ from open_vocabulary_segmentation import (
     RuntimeKind,
     RuntimeSettings,
     SegmenterBackend,
+    SegmenterSettings,
     load_promptable_segmenter,
+    load_segmenter,
 )
 from open_vocabulary_segmentation.backends.sam.mask_decoder.export.onnx import (
     PromptableSegmenterOnnxExporter,
 )
+from open_vocabulary_segmentation.backends.sam.memory_tracker.export import ExportedObjectTrackerModels
+from open_vocabulary_segmentation.backends.sam.models.sam3.concept_export import ExportedConceptModels
+from open_vocabulary_segmentation.backends.sam.models.sam3.concept_tracker_export import ExportedConceptTrackerModels
 
 PRESET_DIRECTORY: Path = Path(open_vocabulary_segmentation.__file__).parent / "config"
 COMMERCIAL_USE: ModelDownloader = ModelDownloader(
@@ -52,6 +60,28 @@ COMMERCIAL_USE: ModelDownloader = ModelDownloader(
         )
     )
 )
+
+
+ONNX_ON_CPU: RuntimeSettings = RuntimeSettings(device=Device.CPU, runtime=RuntimeKind.ONNX)
+DETECTION_THRESHOLDS: DetectionThresholds = DetectionThresholds(confidence_threshold=0.0, nms_iou_threshold=None)
+
+
+def refuse_to_load_a_detector(settings: DetectorSettings, model_downloader: ModelDownloader | None = None) -> None:
+    raise AssertionError("the box detector was loaded first.")
+
+
+def box_prompted_settings(weights_name: str, execution: RuntimeSettings) -> SegmenterSettings:
+    return SegmenterSettings(
+        backend=SegmenterBackend.SAM2,
+        weights=WeightsSettings(name=weights_name),
+        thresholds=DETECTION_THRESHOLDS,
+        box_detector=DetectorSettings(
+            backend=DetectorBackend.GROUNDING_DINO,
+            weights=WeightsSettings(name="grounding-dino-tiny"),
+            thresholds=DETECTION_THRESHOLDS,
+        ),
+        execution=execution,
+    )
 
 
 def local_settings(checkpoint: Path, license: License | None = None) -> PromptableSegmenterSettings:
@@ -150,3 +180,43 @@ def test_an_export_has_the_license_of_the_weights_it_was_made_from(
         exported, weights=WeightsSettings(name=str(tmp_path))
     )
     assert load_promptable_segmenter(catalog_export, COMMERCIAL_USE).license is License.APACHE_2_0
+
+
+def test_a_box_prompted_segmenter_is_refused_before_its_detector_is_downloaded(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("open_vocabulary_segmentation.loading.segmenter.load_detector", refuse_to_load_a_detector)
+    with pytest.raises(UseRestrictionError):
+        load_segmenter(box_prompted_settings("someone/sam2", RuntimeSettings(device=Device.CPU)), COMMERCIAL_USE)
+    with pytest.raises(FileNotFoundError):
+        load_segmenter(box_prompted_settings(str(tmp_path / "missing"), ONNX_ON_CPU))
+
+
+def test_the_use_of_an_export_is_refused_before_its_models_are_opened(tmp_path: Path) -> None:
+    # The records name models that do not exist, so opening any of them would fail with another error.
+    for exported_models_class in (ExportedConceptModels, ExportedObjectTrackerModels, ExportedConceptTrackerModels):
+        roles: list[str] = [
+            field.name
+            for field in dataclasses.fields(exported_models_class)
+            if field.name not in ("runtime", "source_weights_path")
+        ]
+        exported_models_class.of_models(
+            "someone/weights", RuntimeKind.ONNX, {role: f"{role}.onnx" for role in roles}
+        ).write(tmp_path)
+    weights: WeightsSettings = WeightsSettings(name=str(tmp_path))
+    with pytest.raises(UseRestrictionError):
+        load_segmenter(
+            SegmenterSettings(
+                backend=SegmenterBackend.SAM3, weights=weights, thresholds=DETECTION_THRESHOLDS, execution=ONNX_ON_CPU
+            ),
+            COMMERCIAL_USE,
+        )
+    with pytest.raises(UseRestrictionError):
+        ObjectTrackerLoader.load(
+            dataclasses.replace(settings_of(ObjectTrackerBackend.SAM2, tmp_path), execution=ONNX_ON_CPU),
+            COMMERCIAL_USE,
+        )
+    with pytest.raises(UseRestrictionError):
+        ConceptTrackerLoader.load(
+            dataclasses.replace(concept_settings_of(tmp_path), execution=ONNX_ON_CPU), COMMERCIAL_USE
+        )
