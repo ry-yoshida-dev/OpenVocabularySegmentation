@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from license_kit import License, LicenseCombination
 from model_downloader import ModelDownloader, WeightsSettings
-from open_vocabulary_detector import DetectionResult, DetectorLoader, OpenVocabularyDetector
+from open_vocabulary_detector import DetectionResult, OpenVocabularyDetector
 from PIL import Image
 from stub_promptable import StubPromptableSegmenter, patch_checkpoint
 
@@ -134,7 +134,7 @@ def test_boxes_are_clipped_to_the_image_and_degenerate_boxes_dropped(segmenter: 
 
 def test_checkpoint_of_another_architecture_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     patch_checkpoint(monkeypatch, "sam_hq")
-    monkeypatch.setattr(DetectorLoader, "load", staticmethod(load_stub_detector))
+    monkeypatch.setattr("open_vocabulary_segmentation.segmenter_loader.load_detector", load_stub_detector)
     with pytest.raises(ValueError, match="is a 'sam_hq' checkpoint"):
         SegmenterLoader.load(build_settings())
 

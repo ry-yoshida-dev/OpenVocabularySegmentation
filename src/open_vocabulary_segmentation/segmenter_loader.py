@@ -1,6 +1,6 @@
 from inference_engine import RuntimeKind
 from model_downloader import ModelDownloader
-from open_vocabulary_detector import DetectorLoader, DetectorSettings
+from open_vocabulary_detector import DetectorSettings, load_detector
 
 from .backends import SegmenterBackend
 from .promptable import PromptableSegmenterLoader
@@ -58,7 +58,7 @@ class SegmenterLoader:
 
                 return BoxPromptedSegmenter(
                     settings=settings,
-                    box_detector=DetectorLoader.load(box_detector, model_downloader),
+                    box_detector=load_detector(box_detector, model_downloader),
                     mask_segmenter=PromptableSegmenterLoader.load(settings.promptable_settings(), model_downloader),
                 )
             case SegmenterBackend.SAM3:

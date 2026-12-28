@@ -2115,7 +2115,7 @@ wheels = [
 
 [[package]]
 name = "open-vocabulary-detector"
-version = "0.2.0"
+version = "0.3.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -2133,9 +2133,9 @@ dependencies = [
     { name = "torchvision" },
     { name = "transformers" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.2.0/open_vocabulary_detector-0.2.0.tar.gz", hash = "sha256:026fe9f8e0fb5dba49ecefeddd81c221e16b748656ccc0dfbaeea982c430917f" }
+sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.3.0/open_vocabulary_detector-0.3.0.tar.gz", hash = "sha256:3b3e60ddf34a6b690fff81350be9dbddf5827066403f4e2b56fc3bfbeae17a24" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.2.0/open_vocabulary_detector-0.2.0-py3-none-any.whl", hash = "sha256:f2b077a943b6cc694b996ae21a59ea882b4860a37364fabd91c7e68d9c3c1d2b" },
+    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.3.0/open_vocabulary_detector-0.3.0-py3-none-any.whl", hash = "sha256:5eeb267d22366933189e96a24d638993fc1f7834a11f5af81e63428da413069f" },
 ]
 
 [[package]]
@@ -2207,7 +2207,7 @@ requires-dist = [
     { name = "model-loader", extras = ["transformers"], specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "mypy", marker = "extra == 'dev'" },
     { name = "numpy" },
-    { name = "open-vocabulary-detector", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "open-vocabulary-detector", specifier = ">=0.3.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "open-vocabulary-segmentation", extras = ["onnx", "triton"], marker = "extra == 'dev'" },
     { name = "opencv-contrib-python" },
     { name = "pillow" },

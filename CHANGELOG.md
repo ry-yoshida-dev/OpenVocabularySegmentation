@@ -7,6 +7,10 @@ the API.
 
 ## [Unreleased]
 
+### Changed
+
+- Needs `open-vocabulary-detector` 0.3.0 or newer, whose detectors are loaded by `load_detector`.
+
 ## [0.2.0] - 2026-12-28
 
 ### Changed
