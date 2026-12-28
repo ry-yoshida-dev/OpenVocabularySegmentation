@@ -18,7 +18,9 @@ class MaskGenerationOptions:
     points_per_side : int
         Grid points along each side of the image (and of every crop of the first layer).
     points_per_batch : int
-        Point prompts decoded per pass; higher is faster and uses more memory.
+        Points whose masks are held at full image size at once, before the thresholds drop most of them. The
+        segmenter decodes them ``PromptableSegmenterSettings.decode_batch_size`` at a time, so a value above it only
+        uses more memory.
     mask_output : MaskOutput
         Masks kept per point; SAM keeps all three candidates.
     predicted_iou_threshold : float

@@ -176,3 +176,17 @@ def test_instance_map_and_class_counts() -> None:
     assert instance_map[7, 0] == -1
     assert result.class_counts() == {"car": 2, "dog": 2}
     assert result.filter_by_class("dog").class_counts() == {"car": 0, "dog": 2}
+
+
+def test_transposed_masks_are_refused() -> None:
+    transposed: BoolArray = np.ones((1, IMAGE_SIZE.width, IMAGE_SIZE.height), dtype=np.bool_)
+    with pytest.raises(ValueError, match=r"masks must have shape \(N, 8, 10\)"):
+        SegmentationResult.from_masks(transposed, np.array([0.5]), np.array([0]), PROMPT, IMAGE_SIZE)
+
+
+@pytest.mark.parametrize("confidence", [float("nan"), -0.1, 5.0])
+def test_confidences_outside_the_unit_interval_are_refused(confidence: float) -> None:
+    with pytest.raises(ValueError, match=r"confidences must be in \[0, 1\]"):
+        SegmentationResult.from_masks(
+            rectangle(0, 0, 4, 4)[None], np.array([confidence]), np.array([0]), PROMPT, IMAGE_SIZE
+        )

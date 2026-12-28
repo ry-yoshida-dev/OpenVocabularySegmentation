@@ -1,4 +1,6 @@
+import sys
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +22,7 @@ from open_vocabulary_segmentation import (
     ImageExemplars,
     ImageSize,
     Prompt,
+    SegmentationResult,
     SegmenterBackend,
     SegmenterSettings,
     TextQuery,
@@ -207,3 +210,75 @@ def test_visual_queries_read_the_geometry_of_their_reference_images(
     )
     assert encoding.attention_mask[1, start:].tolist() == [1, 1]
     assert encoding.attention_mask[0, start:].tolist() == [0, 0]
+
+
+def test_instances_are_those_of_the_transformers_post_processing(
+    model: Sam3Model, processor: Sam3Processor, sam3_concept_checkpoint: Path
+) -> None:
+    image: Image.Image = noise_image((90, 70), seed=1)
+    with torch.no_grad():
+        outputs = model(
+            pixel_values=processor.image_processor(images=[image], return_tensors="pt")["pixel_values"],
+            **text_inputs(processor, "a", 1),
+        )
+    scores: torch.Tensor = outputs.pred_logits.sigmoid() * outputs.presence_logits.sigmoid()
+    threshold: float = float(scores.median())
+    expected = processor.post_process_instance_segmentation(outputs, threshold=threshold, target_sizes=[(70, 90)])[0]
+    segmenter: Sam3Segmenter = Sam3Segmenter.from_checkpoint(
+        SegmenterSettings(
+            backend=SegmenterBackend.SAM3,
+            weights=WeightsSettings(name=str(sam3_concept_checkpoint)),
+            thresholds=DetectionThresholds(confidence_threshold=threshold, nms_iou_threshold=None),
+            execution=RuntimeSettings(device=Device.CPU),
+        ),
+        checkpoint_of(sam3_concept_checkpoint),
+    )
+    result: SegmentationResult = segmenter.segment(image, Prompt.from_class_names(("a",)))
+    expected_masks = expected["masks"].bool().numpy()
+    is_filled = expected_masks.any(axis=(1, 2))
+    order = np.argsort(-expected["scores"].numpy()[is_filled], kind="stable")
+    assert 0 < len(result) < scores.numel()
+    np.testing.assert_allclose(result.confidences, expected["scores"].numpy()[is_filled][order], atol=TOLERANCE)
+    assert np.array_equal(result.masks, expected_masks[is_filled][order])
+
+
+def test_a_text_too_long_for_the_model_is_named(recorded: tuple[Sam3Segmenter, RecordingRuntime]) -> None:
+    segmenter, _ = recorded
+    long_text: str = "a " * PromptEncoder.TEXT_TOKEN_COUNT
+    with pytest.raises(ValueError, match="at most 32 tokens per text. got 34 for 'a a"):
+        segmenter.segment(noise_image((40, 30), seed=0), Prompt.from_class_names(("b", long_text)))
+
+
+class ReadyEncoder:
+    """Returns ready encodings, so threads spend their time storing and reading them."""
+
+    def __init__(self, prompts: Sequence[Prompt]) -> None:
+        self.encodings: list[PromptEncoding] = [
+            PromptEncoding(prompt, torch.zeros(1, 1, 1), torch.ones(1, 1)) for prompt in prompts
+        ]
+
+    def encode(self, prompt: Prompt) -> PromptEncoding:
+        return next(encoding for encoding in self.encodings if encoding.prompt == prompt)
+
+
+class EncodingSegmenter(Sam3Segmenter):
+    def is_every_encoding_own(self, prompt: Prompt) -> bool:
+        return all(self._encoding_of(prompt).prompt == prompt for _ in range(50_000))
+
+
+def test_threads_segmenting_different_prompts_keep_their_own_encoding(
+    recorded: tuple[Sam3Segmenter, RecordingRuntime], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base, _ = recorded
+    segmenter: EncodingSegmenter = EncodingSegmenter(
+        settings=base.settings, license=base.license, processor=base.processor, parts=base.parts
+    )
+    prompts: list[Prompt] = [Prompt.from_class_names((name,)) for name in "ab"]
+    monkeypatch.setattr(segmenter, "_prompt_encoder", ReadyEncoder(prompts))
+    interval: float = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            assert list(pool.map(segmenter.is_every_encoding_own, prompts)) == [True, True]
+    finally:
+        sys.setswitchinterval(interval)

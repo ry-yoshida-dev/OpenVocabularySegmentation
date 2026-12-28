@@ -60,6 +60,11 @@ class PromptEncoder:
         -------
         PromptEncoding
             One padded row per query, in query-id order.
+
+        Raises
+        ------
+        ValueError
+            If a text query has more than ``TEXT_TOKEN_COUNT`` tokens.
         """
         texts: tuple[str, ...] = tuple(self._text_of(query) for query in prompt.queries)
         distinct_texts: tuple[str, ...] = tuple(dict.fromkeys(texts))
@@ -170,6 +175,11 @@ class PromptEncoder:
                 return self.VISUAL_TEXT
 
     def _encode_texts(self, texts: Sequence[str]) -> tuple[torch.Tensor, torch.Tensor]:
+        for text, token_ids in zip(texts, self._processor.tokenizer(list(texts))["input_ids"], strict=True):
+            if len(token_ids) > self.TEXT_TOKEN_COUNT:
+                raise ValueError(
+                    f"SAM 3 reads at most {self.TEXT_TOKEN_COUNT} tokens per text. got {len(token_ids)} for {text!r}"
+                )
         text_inputs: BatchEncoding = self._processor.tokenizer(
             list(texts), return_tensors="pt", padding="max_length", max_length=self.TEXT_TOKEN_COUNT
         )

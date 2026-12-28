@@ -44,7 +44,7 @@ class SemanticSegmentationResult:
             raise ValueError(
                 f"class_probabilities must have shape {expected_shape}. got {self.class_probabilities.shape}"
             )
-        if bool(((self.class_probabilities < 0.0) | (self.class_probabilities > 1.0)).any()):
+        if not bool(((self.class_probabilities >= 0.0) & (self.class_probabilities <= 1.0)).all()):
             raise ValueError("class_probabilities must be in [0, 1].")
 
     @property

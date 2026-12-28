@@ -7,6 +7,7 @@ import numpy as np
 import torch
 from array_type import BoolArray, Float32Array, Float64Array, Int64Array
 from geometry import Points2D
+from image_tools import ImageSize
 from inference_engine import ModelRuntime, RuntimeKind, TorchDevicePlacement
 from PIL import Image
 from torch.nn import functional
@@ -302,16 +303,19 @@ class MaskDecoderSegmenter[ProcessorT: ProcessorMixin](PromptableSegmenter):
         prompts: Sequence[ObjectPrompt],
         encoding: EncodedImage,
     ) -> ObjectSegmentationResult:
-        masks: list[BoolArray] = []
-        stability_scores: list[Float64Array] = []
+        image_size: ImageSize = encoding.image_size
+        # Filled in place: concatenating chunks would hold every full-size mask twice.
+        masks: BoolArray = np.empty((len(logits), image_size.height, image_size.width), dtype=np.bool_)
+        stability_scores: Float64Array = np.empty(len(logits), dtype=np.float64)
         for start in range(0, len(logits), self.UPSCALE_CHUNK_SIZE):
-            upscaled: torch.Tensor = self._upscale(logits[start : start + self.UPSCALE_CHUNK_SIZE], encoding.placement)
-            masks.append((upscaled > self.MASK_THRESHOLD).numpy())
-            stability_scores.append(self._stability_scores(upscaled))
+            chunk: slice = slice(start, start + self.UPSCALE_CHUNK_SIZE)
+            upscaled: torch.Tensor = self._upscale(logits[chunk], encoding.placement)
+            masks[chunk] = (upscaled > self.MASK_THRESHOLD).numpy()
+            stability_scores[chunk] = self._stability_scores(upscaled)
         return ObjectSegmentationResult(
-            masks=np.concatenate(masks),
+            masks=masks,
             scores=scores.clamp(0.0, 1.0).numpy().astype(np.float64),
-            stability_scores=np.concatenate(stability_scores),
+            stability_scores=stability_scores,
             prompt_indices=prompt_indices,
             prompts=tuple(prompts),
             mask_logits=tuple(
@@ -319,11 +323,11 @@ class MaskDecoderSegmenter[ProcessorT: ProcessorMixin](PromptableSegmenter):
                     logits=mask_logits,
                     backend=self.BACKEND,
                     weights_name=self.weights_name,
-                    image_size=encoding.image_size,
+                    image_size=image_size,
                 )
                 for mask_logits in logits.numpy()
             ),
-            image_size=encoding.image_size,
+            image_size=image_size,
         )
 
     def _learn_appearance(self, encoding: EncodedImage, mask: BoolArray) -> ObjectAppearance:

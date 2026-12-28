@@ -593,16 +593,16 @@ wheels = [
 
 [[package]]
 name = "file-downloader"
-version = "0.3.0"
+version = "0.4.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "filelock" },
     { name = "hugging-face-account" },
     { name = "huggingface-hub" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/FileDownloader/releases/download/v0.3.0/file_downloader-0.3.0.tar.gz", hash = "sha256:2971b60d2f752e4500163f013da6827a17e491a37c076c3866e03e06d470849b" }
+sdist = { url = "https://github.com/ry-yoshida-dev/FileDownloader/releases/download/v0.4.0/file_downloader-0.4.0.tar.gz", hash = "sha256:ebfd56836015ceb4ffe7feee55fc162e4ff8581cf71e1ae65b88a2714cd97cde" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/FileDownloader/releases/download/v0.3.0/file_downloader-0.3.0-py3-none-any.whl", hash = "sha256:fc49c7da27edb74a11a83c6a3c47ea4c3e123686c016541610f557b39c4ec061" },
+    { url = "https://github.com/ry-yoshida-dev/FileDownloader/releases/download/v0.4.0/file_downloader-0.4.0-py3-none-any.whl", hash = "sha256:05e34caa0258cf2e96236d5e18d86138469c1a0f577d1fcc697daa450f54f5e0" },
 ]
 
 [[package]]
@@ -722,7 +722,7 @@ wheels = [
 
 [[package]]
 name = "geometry"
-version = "0.4.0"
+version = "0.5.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -734,9 +734,9 @@ dependencies = [
     { name = "shapely" },
     { name = "units" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.4.0/geometry-0.4.0.tar.gz", hash = "sha256:1d88440b66f1fb7f9f99413a33ed48c051f2534d5756f518c9d38b9ced093773" }
+sdist = { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.5.0/geometry-0.5.0.tar.gz", hash = "sha256:4d90e9cf220d5c5820dd447e3dd1330454a827ea8b83c35fd509061eb57eaf10" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.4.0/geometry-0.4.0-py3-none-any.whl", hash = "sha256:4cb8d21dbf4692b21c28c0d00c2dbef968786a0baf1c1c89622087739d7d178e" },
+    { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.5.0/geometry-0.5.0-py3-none-any.whl", hash = "sha256:15ec24eb0d6bc18d045bbd497cd74192d0c6f1fb4d3f96fb3bd960b59f0bd4fc" },
 ]
 
 [[package]]
@@ -1105,7 +1105,7 @@ wheels = [
 
 [[package]]
 name = "image-tools"
-version = "0.2.0"
+version = "0.3.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -1116,9 +1116,9 @@ dependencies = [
     { name = "pillow" },
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.2.0/image_tools-0.2.0.tar.gz", hash = "sha256:da96b5260561167bbeee72ea92a3216ced9350a5d41dc7493941c9699a243149" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.3.0/image_tools-0.3.0.tar.gz", hash = "sha256:feb2846013aa306163f77e6009d6116a1d04205f32b934c3c038e8dd0c98c7e5" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.2.0/image_tools-0.2.0-py3-none-any.whl", hash = "sha256:d32ee0acb25d330673d8cb3a7feb53e682e2699995be679bca067ed2f902d592" },
+    { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.3.0/image_tools-0.3.0-py3-none-any.whl", hash = "sha256:1f88090dd2912155534d7f655a68691a7945ca65d4185f30f4bfbdf8938a7dab" },
 ]
 
 [[package]]
@@ -1529,14 +1529,14 @@ wheels = [
 
 [[package]]
 name = "model-loader"
-version = "0.1.0"
+version = "0.1.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.1.0/model_loader-0.1.0.tar.gz", hash = "sha256:a79b78a71305f0b3da32c8f2723fa160b8619409f54a37733bae41b5fba4c1d5" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.1.1/model_loader-0.1.1.tar.gz", hash = "sha256:e4bed2206d64864cb2722f6a4c24830f694910299107d662c77e2f54dab65706" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.1.0/model_loader-0.1.0-py3-none-any.whl", hash = "sha256:5fbf592071cdc44ec4525d381e00edc0fa8b3f48175298d935b20b0d0953612d" },
+    { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.1.1/model_loader-0.1.1-py3-none-any.whl", hash = "sha256:3b34613e04a3322c3b8ace78695321273c0dd560a1103a64325739c9275f619b" },
 ]
 
 [package.optional-dependencies]

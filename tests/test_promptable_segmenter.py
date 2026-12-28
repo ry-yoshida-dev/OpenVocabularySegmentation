@@ -231,3 +231,18 @@ def test_appearance_inputs_are_validated(segmenter: StubPromptableSegmenter) -> 
         segmenter.segment(build_image(), [ObjectPrompt.from_coordinates(positive_points=[(4, 4)], appearance=foreign)])
     assert segmenter.embedded_batch_sizes == []
     assert PromptElement.APPEARANCE not in PromptableBackend.FLORENCE2.supported_prompt_elements
+
+
+def test_a_bad_prompt_of_the_last_image_is_refused_before_the_first_is_encoded(
+    segmenter: StubPromptableSegmenter,
+) -> None:
+    good: list[ObjectPrompt] = [ObjectPrompt.from_coordinates(positive_points=[(1, 1)])]
+    outside: list[ObjectPrompt] = [ObjectPrompt.from_coordinates(positive_points=[(99, 1)])]
+    with pytest.raises(ValueError, match="must lie inside the 32x32 image"):
+        segmenter.segment_images([build_image()] * 5, [good, good, good, good, outside])
+    foreign: EncodedImage = StubPromptableSegmenter(build_promptable_settings(weights_name="other")).encode(
+        build_image()
+    )
+    with pytest.raises(ValueError, match="encoded by"):
+        segmenter.segment_images([build_image(), build_image(), foreign], [good] * 3)
+    assert segmenter.embedded_batch_sizes == []

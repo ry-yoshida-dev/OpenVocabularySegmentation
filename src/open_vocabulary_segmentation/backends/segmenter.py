@@ -190,7 +190,7 @@ class OpenVocabularySegmenter(ABC):
         self, images: Sequence[ImageInput], prompt: Prompt, exemplars: Sequence[ImageExemplars | None] | None
     ) -> Iterator[tuple[list[Image.Image], list[ImageExemplars | None]]]:
         """
-        Check the inputs of a call and yield them in mini-batches, converting the images to RGB batch by batch.
+        Check every input of a call, then yield them in mini-batches, converting the images to RGB batch by batch.
 
         Parameters
         ----------
@@ -218,16 +218,15 @@ class OpenVocabularySegmenter(ABC):
             raise ValueError("images must contain at least one image.")
         prompt.check_kinds(self.supported_prompt_kinds, type(self).__name__)
         image_exemplars: list[ImageExemplars | None] = self._exemplars_per_image(images, exemplars)
+        for image, exemplars_of_image in zip(images, image_exemplars, strict=True):
+            if exemplars_of_image is not None:
+                exemplars_of_image.validate_for(prompt, ImageSize(width=image.width, height=image.height))
         for start in range(0, len(images), self.batch_size):
             rgb_images: list[Image.Image] = [
                 PILImageContainer.from_input(image, high_bit_depth=HighBitDepth.STRETCH).value
                 for image in images[start : start + self.batch_size]
             ]
-            mini_batch_exemplars: list[ImageExemplars | None] = image_exemplars[start : start + self.batch_size]
-            for rgb_image, exemplars_of_image in zip(rgb_images, mini_batch_exemplars, strict=True):
-                if exemplars_of_image is not None:
-                    exemplars_of_image.validate_for(prompt, ImageSize.from_image(rgb_image))
-            yield rgb_images, mini_batch_exemplars
+            yield rgb_images, image_exemplars[start : start + self.batch_size]
 
     def _exemplars_per_image(
         self, images: Sequence[ImageInput], exemplars: Sequence[ImageExemplars | None] | None

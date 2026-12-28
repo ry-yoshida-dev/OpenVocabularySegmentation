@@ -173,3 +173,33 @@ def test_generator_rejects_backends_without_point_prompts() -> None:
     )
     with pytest.raises(ValueError, match="point prompts"):
         MaskGeneratorLoader.load(settings)
+
+
+@pytest.mark.parametrize("size", [(1, 1), (2, 2), (5, 5), (1, 200), (3, 100), (100, 3)])
+def test_crops_of_images_a_few_pixels_wide_cover_them(
+    size: tuple[int, int], segmenter: StubPromptableSegmenter
+) -> None:
+    image_size: ImageSize = ImageSize(width=size[0], height=size[1])
+    crops: list[CropBox] = CropBox.layout(image_size, layer_count=2, overlap_ratio=512 / 1500)
+    for layer_index in (1, 2):
+        covered: BoolArray = np.zeros((image_size.height, image_size.width), dtype=np.bool_)
+        for crop in crops:
+            if crop.layer_index == layer_index:
+                covered[crop.y_min : crop.y_max, crop.x_min : crop.x_max] = True
+        assert bool(covered.all())
+    options: MaskGenerationOptions = MaskGenerationOptions(points_per_side=2, crop_layer_count=2)
+    result: MaskGenerationResult = AutomaticMaskGenerator(segmenter, options).generate(Image.new("RGB", size))
+    assert result.image_size == image_size
+
+
+@pytest.mark.parametrize("score", [float("nan"), 1.5])
+def test_scores_outside_the_unit_interval_are_refused(score: float) -> None:
+    with pytest.raises(ValueError, match=r"scores must be in \[0, 1\]"):
+        MaskGenerationResult(
+            masks=np.ones((1, 48, 64), dtype=np.bool_),
+            scores=np.array([score]),
+            stability_scores=np.array([1.0]),
+            point_xy=np.zeros((1, 2)),
+            crop_xyxy=np.zeros((1, 4)),
+            image_size=IMAGE_SIZE,
+        )

@@ -25,7 +25,8 @@ class PromptableSegmenter(ABC):
     Common base of every promptable segmenter: segments the single object each ``ObjectPrompt`` marks.
 
     An image is encoded once (``encode``), then prompted any number of times; ``segment`` also accepts raw images
-    and encodes them on the fly. Prompts are validated against the image and the backend before any computation:
+    and encodes them on the fly. Prompts are validated against the image and the backend before any computation, those
+    of every image before the first one is encoded:
     unsupported prompt elements, coordinates off the image, binary masks of another size and mask logits of another
     checkpoint or image are rejected, as are appearances of another checkpoint.
 
@@ -261,8 +262,8 @@ class PromptableSegmenter(ABC):
         Raises
         ------
         ValueError
-            If the numbers of images and prompt lists differ, a prompt is invalid for its image or the backend, or
-            an encoding is from another segmenter.
+            If the numbers of images and prompt lists differ, a prompt is invalid for its image or the backend, an
+            encoding is from another segmenter, or the backend cannot give ``mask_output``.
 
         Returns
         -------
@@ -271,8 +272,14 @@ class PromptableSegmenter(ABC):
         """
         if len(images) != len(prompts_per_image):
             raise ValueError(f"expected prompts for {len(images)} images. got {len(prompts_per_image)}")
-        for prompts in prompts_per_image:
+        self._validate_mask_output(mask_output)
+        for image, prompts in zip(images, prompts_per_image, strict=True):
             self._validate_elements(prompts)
+            if isinstance(image, EncodedImage):
+                self._validate_encoding(image)
+                self._validate_prompts(image.image_size, prompts)
+            else:
+                self._validate_prompts(ImageSize(width=image.width, height=image.height), prompts)
         results: list[ObjectSegmentationResult] = []
         for start in range(0, len(images), self.settings.execution.batch_size):
             mini_batch: Sequence[ImageInput | EncodedImage] = images[start : start + self.settings.execution.batch_size]
@@ -280,7 +287,6 @@ class PromptableSegmenter(ABC):
             for encoding, prompts in zip(
                 encodings, prompts_per_image[start : start + self.settings.execution.batch_size], strict=True
             ):
-                self._validate_prompts(encoding, prompts)
                 results.append(self._segment_encoded(encoding, prompts, mask_output))
         return results
 
@@ -368,6 +374,16 @@ class PromptableSegmenter(ABC):
         """
         raise NotImplementedError(f"{type(self).__name__} does not locate appearances.")
 
+    def _validate_mask_output(self, mask_output: MaskOutput) -> None:
+        """
+        Check that the backend can give a mask output; backends without candidate masks override it.
+
+        Parameters
+        ----------
+        mask_output : MaskOutput
+            Which predicted masks to return per prompt.
+        """
+
     def _require_appearance_support(self) -> None:
         if PromptElement.APPEARANCE not in self.supported_prompt_elements:
             raise ValueError(f"{type(self).__name__} does not support appearance prompts.")
@@ -412,11 +428,11 @@ class PromptableSegmenter(ABC):
             if prompt.appearance is not None:
                 self._validate_appearance(prompt.appearance)
 
-    def _validate_prompts(self, encoding: EncodedImage, prompts: Sequence[ObjectPrompt]) -> None:
+    def _validate_prompts(self, image_size: ImageSize, prompts: Sequence[ObjectPrompt]) -> None:
         for prompt in prompts:
-            prompt.validate_for(encoding.image_size)
+            prompt.validate_for(image_size)
             if isinstance(prompt.mask, MaskLogits) and not prompt.mask.is_compatible_with(
-                self.BACKEND, self.weights_name, encoding.image_size
+                self.BACKEND, self.weights_name, image_size
             ):
                 raise ValueError(
                     "mask logits must come from this segmenter and an image of the same size: got "

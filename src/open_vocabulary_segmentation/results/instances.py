@@ -40,8 +40,8 @@ class SegmentationResult(MaskStack):
     Raises
     ------
     ValueError
-        If the masks do not match the image size, a mask is empty, array lengths disagree, or a query id is out of
-        range.
+        If the masks do not match the image size, a mask is empty, array lengths disagree, a confidence is outside
+        ``[0, 1]``, or a query id is out of range.
     """
 
     masks: BoolArray
@@ -58,6 +58,7 @@ class SegmentationResult(MaskStack):
             raise ValueError(f"confidences must have shape ({instance_count},). got {self.confidences.shape}")
         if self.query_ids.shape != (instance_count,):
             raise ValueError(f"query_ids must have shape ({instance_count},). got {self.query_ids.shape}")
+        self._check_unit_interval("confidences", self.confidences)
         query_count: int = len(self.prompt.queries)
         if instance_count and (self.query_ids.min() < 0 or self.query_ids.max() >= query_count):
             raise ValueError(f"query_ids must be in [0, {query_count}). got {self.query_ids}")
@@ -89,12 +90,23 @@ class SegmentationResult(MaskStack):
         image_size : ImageSize
             Size of the source image.
 
+        Raises
+        ------
+        ValueError
+            If the masks do not have the height and width of the image, array lengths disagree, a confidence is
+            outside ``[0, 1]``, or a query id is out of range.
+
         Returns
         -------
         SegmentationResult
             Instances with at least one pixel.
         """
-        boolean_masks: BoolArray = np.asarray(masks, dtype=np.bool_).reshape(-1, image_size.height, image_size.width)
+        boolean_masks: BoolArray = np.asarray(masks, dtype=np.bool_)
+        if boolean_masks.size and boolean_masks.shape[-2:] != (image_size.height, image_size.width):
+            raise ValueError(
+                f"masks must have shape (N, {image_size.height}, {image_size.width}). got {boolean_masks.shape}"
+            )
+        boolean_masks = boolean_masks.reshape(-1, image_size.height, image_size.width)
         is_filled: BoolArray = boolean_masks.any(axis=(1, 2))
         return cls(
             masks=boolean_masks[is_filled],

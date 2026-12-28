@@ -17,6 +17,7 @@ Unit tests that run without downloading model weights, plus smoke tests of every
 | [test_object_prompt.py](./test_object_prompt.py) | `ObjectPrompt`, `MaskLogits`, `ModelInputPlacement`, `PromptArrays` token layouts, `DecodedMasks` and `MaskOutput`. |
 | [test_object_segmentation_result.py](./test_object_segmentation_result.py) | `ObjectSegmentationResult` items, filters, best candidates, NMS and maps; mask bounds and suppression; `SemanticSegmentationResult`. |
 | [test_exemplars.py](./test_exemplars.py) | `BoxExemplars`, `ImageExemplars`, the box inputs of the SAM 3 geometry part and prediction accumulation. |
+| [test_mask_binarizer.py](./test_mask_binarizer.py) | Upscaling and binarizing masks a few at a time, equal to one interpolation. |
 | [test_mask_generation.py](./test_mask_generation.py) | Crop layout, point grids, cut detection, region cleanup, generation options, the generator, its encoder batches and its result. |
 | [test_video_tracking.py](./test_video_tracking.py) | `TrackedFrame`, `ConceptFrame`, offline and streaming session validation, propagation passes, resets and stream history pruning. |
 | [test_image_conversion.py](./test_image_conversion.py) | Every segmenter, mask generator and tracker stretching high bit depth grayscale images and reading containers in their channel order. |
