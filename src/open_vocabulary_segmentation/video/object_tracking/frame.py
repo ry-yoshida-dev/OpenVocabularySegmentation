@@ -56,8 +56,7 @@ class TrackedFrame(MaskStack):
             )
         if len(np.unique(self.object_ids)) != object_count:
             raise ValueError(f"object_ids must be unique. got {self.object_ids.tolist()}")
-        if bool(((self.presence_scores < 0.0) | (self.presence_scores > 1.0)).any()):
-            raise ValueError(f"presence_scores must be in [0, 1]. got {self.presence_scores.tolist()}")
+        self._check_unit_interval("presence_scores", self.presence_scores)
 
     @classmethod
     def empty(cls, frame_index: int, image_size: ImageSize) -> "TrackedFrame":

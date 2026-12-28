@@ -166,3 +166,21 @@ def test_semantic_result_maps_classes() -> None:
             prompt=Prompt.from_class_names(("cat", "dog")),
             image_size=ImageSize(width=3, height=2),
         )
+
+
+def test_nan_scores_and_probabilities_are_refused() -> None:
+    with pytest.raises(ValueError, match=r"scores must be in \[0, 1\]"):
+        ObjectSegmentationResult(
+            masks=np.ones((1, IMAGE_SIZE.height, IMAGE_SIZE.width), dtype=np.bool_),
+            scores=np.array([np.nan]),
+            stability_scores=np.array([1.0]),
+            prompt_indices=np.array([0]),
+            prompts=(ObjectPrompt.from_coordinates(positive_points=[(2, 2)]),),
+            mask_logits=(None,),
+            image_size=IMAGE_SIZE,
+        )
+    probabilities: Float32Array = np.full((1, IMAGE_SIZE.height, IMAGE_SIZE.width), np.nan, dtype=np.float32)
+    with pytest.raises(ValueError, match=r"class_probabilities must be in \[0, 1\]"):
+        SemanticSegmentationResult(
+            class_probabilities=probabilities, prompt=Prompt.from_class_names(("cat",)), image_size=IMAGE_SIZE
+        )

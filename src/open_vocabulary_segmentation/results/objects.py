@@ -68,8 +68,7 @@ class ObjectSegmentationResult(MaskStack):
         if len(self.mask_logits) != mask_count:
             raise ValueError(f"mask_logits must have {mask_count} entries. got {len(self.mask_logits)}")
         for name, values in (("scores", self.scores), ("stability_scores", self.stability_scores)):
-            if bool(((values < 0.0) | (values > 1.0)).any()):
-                raise ValueError(f"{name} must be in [0, 1]. got {values.tolist()}")
+            self._check_unit_interval(name, values)
         if mask_count and (self.prompt_indices.min() < 0 or self.prompt_indices.max() >= len(self.prompts)):
             raise ValueError(f"prompt_indices must be in [0, {len(self.prompts)}). got {self.prompt_indices}")
 

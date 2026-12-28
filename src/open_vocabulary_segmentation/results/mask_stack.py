@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 
 import numpy as np
-from array_type import BoolArray, Int64Array
+from array_type import BoolArray, Float64Array, Int64Array
 from geometry import Box2D, Box2DFormat
 from image_container import BinaryImage
 from image_tools import ImageSize
@@ -63,6 +63,12 @@ class MaskStack:
         if self.masks.dtype != np.bool_:
             raise ValueError(f"masks must be boolean. got {self.masks.dtype}")
         object.__setattr__(self, "pixel_xyxy", MaskBoundsCalculator.pixel_xyxy(self.masks))
+
+    @staticmethod
+    def _check_unit_interval(name: str, values: Float64Array) -> None:
+        # Asks for values inside the interval, since NaN is neither below nor above it.
+        if not bool(((values >= 0.0) & (values <= 1.0)).all()):
+            raise ValueError(f"{name} must be in [0, 1]. got {values.tolist()}")
 
     def _box_at(self, index: int) -> Box2D:
         return Box2D.register(value=self.pixel_xyxy[index].astype(np.float64), box2d_format=Box2DFormat.XYXY)

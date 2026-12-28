@@ -35,7 +35,7 @@ class MaskGenerationResult(MaskStack):
     Raises
     ------
     ValueError
-        If the masks do not match the image size, a mask is empty, or array lengths disagree.
+        If the masks do not match the image size, a mask is empty, array lengths disagree, or a score is outside ``[0, 1]``.
     """
 
     masks: BoolArray
@@ -57,6 +57,8 @@ class MaskGenerationResult(MaskStack):
         ):
             if values.shape != expected:
                 raise ValueError(f"{name} must have shape {expected}. got {values.shape}")
+        self._check_unit_interval("scores", self.scores)
+        self._check_unit_interval("stability_scores", self.stability_scores)
         if not bool(self.masks.any(axis=(1, 2)).all()):
             raise ValueError("generated masks must not be empty.")
 
