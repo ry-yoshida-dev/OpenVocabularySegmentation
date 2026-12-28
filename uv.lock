@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-21T00:13:18.381914Z"
+exclude-newer = "2026-12-21T00:42:37.269756Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -1089,7 +1089,7 @@ wheels = [
 
 [[package]]
 name = "image-drawing"
-version = "0.4.0"
+version = "0.5.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -1098,9 +1098,9 @@ dependencies = [
     { name = "opencv-contrib-python" },
     { name = "pillow" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ImageDrawing/releases/download/v0.4.0/image_drawing-0.4.0.tar.gz", hash = "sha256:30582812d446a0c4e7dd09cf62815c2ba61930f74872292783236f2358ab4673" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageDrawing/releases/download/v0.5.0/image_drawing-0.5.0.tar.gz", hash = "sha256:e897adbe6d161301d7d22c7f4276ee3188361aed0302705ddb99822f1fbae4eb" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ImageDrawing/releases/download/v0.4.0/image_drawing-0.4.0-py3-none-any.whl", hash = "sha256:5784309862c38b274edb7a9e29d903329df710b5afbfa1d4e7c1920bf2a14399" },
+    { url = "https://github.com/ry-yoshida-dev/ImageDrawing/releases/download/v0.5.0/image_drawing-0.5.0-py3-none-any.whl", hash = "sha256:789580d243146a7d6f26494344b4848da2687de684f0673a65d9ec4df033c1da" },
 ]
 
 [[package]]
