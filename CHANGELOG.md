@@ -7,6 +7,29 @@ the API.
 
 ## [Unreleased]
 
+### Added
+
+- `postprocessing.MaskBinarizer` upscales predicted masks to the image and binarizes them a few at a time.
+
+### Changed
+
+- **Breaking:** `SegmentationResult` and `MaskGenerationResult` refuse confidences and scores outside `[0, 1]`, which
+  they always documented, and `SegmentationResult.from_masks` refuses masks of another height and width than the image
+  instead of reshaping them into scrambled ones.
+- `segment_semantic_images` of SAM 3 no longer builds the instance masks it does not return.
+
+### Fixed
+
+- `PromptableSegmenter.segment_images` and `OpenVocabularySegmenter.segment_images` check the prompts, encodings and
+  exemplars of every image before the first one is encoded, as documented; a mistake in the last image used to discard
+  the work on all the others. Florence-2 refuses an unsupported `MaskOutput` before it reads the image.
+- `Sam3Segmenter` could segment with the prompt of another thread when it was called from several.
+- SAM 3 and the object trackers upscale 8 masks at a time instead of all at once, and SAM-family segmenters no longer
+  hold every full-size mask twice.
+- Automatic mask generation with crop layers failed on images a few pixels wide or high.
+- NaN passed the range checks of scores and probabilities.
+- A text longer than the 32 tokens SAM 3 reads is refused with its name instead of an error about tensor shapes.
+
 ## [0.3.0] - 2026-12-28
 
 Needs InferenceEngine 0.6.0 and OpenVocabularyDetector 0.4.0.

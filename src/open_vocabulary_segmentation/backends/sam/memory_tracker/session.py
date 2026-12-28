@@ -8,7 +8,6 @@ from image_container import BinaryImage
 from image_tools import ImageSize
 from inference_engine import TorchDevicePlacement
 from PIL import Image
-from torch.nn import functional
 from transformers import (
     BatchEncoding,
     EdgeTamVideoModel,
@@ -21,6 +20,7 @@ from transformers import (
 )
 from transformers.models.edgetam_video.modeling_edgetam_video import EdgeTamVideoInferenceSession
 
+from ....postprocessing import MaskBinarizer
 from ....prompt import ObjectPrompt
 from ....video.object_tracking import ObjectTrackingSession, TrackedFrame
 from ..mask_decoder import PointLabel
@@ -242,10 +242,7 @@ class MemoryTrackingSession(ObjectTrackingSession):
         frame_index: int = int(output.frame_idx if output.frame_idx is not None else 0)
         if not object_ids or output.pred_masks is None:
             return TrackedFrame.empty(frame_index, image_size)
-        upscaled: torch.Tensor = functional.interpolate(
-            output.pred_masks.float(), size=(image_size.height, image_size.width), mode="bilinear", align_corners=False
-        )
-        binary_masks: BoolArray = (upscaled[:, 0] > self.MASK_THRESHOLD).cpu().numpy()
+        binary_masks: BoolArray = MaskBinarizer.upscaled(output.pred_masks[:, 0], image_size, self.MASK_THRESHOLD)
         presence_scores: Float64Array = (
             np.ones(len(object_ids), dtype=np.float64)
             if output.object_score_logits is None

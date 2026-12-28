@@ -390,3 +390,14 @@ def test_history_pruner_bounds_a_stream() -> None:
         ObjectTrackerSettings(
             backend=ObjectTrackerBackend.SAM2, weights=WeightsSettings(name="stub"), stream_conditioning_frame_limit=1
         )
+
+
+def test_a_nan_presence_score_is_refused() -> None:
+    with pytest.raises(ValueError, match=r"presence_scores must be in \[0, 1\]"):
+        TrackedFrame(
+            frame_index=0,
+            object_ids=np.array([1], dtype=np.int64),
+            masks=np.ones((1, FRAME_SIZE.height, FRAME_SIZE.width), dtype=np.bool_),
+            presence_scores=np.array([np.nan]),
+            image_size=FRAME_SIZE,
+        )

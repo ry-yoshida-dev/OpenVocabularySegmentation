@@ -1,5 +1,6 @@
 from .box_suppressor import BoxSuppressor
 from .crop_merger import CropMerger
+from .mask_binarizer import MaskBinarizer
 from .mask_generation import (
     AutomaticMaskGenerator,
     MaskGenerationOptions,
@@ -12,6 +13,7 @@ __all__ = [
     "AutomaticMaskGenerator",
     "BoxSuppressor",
     "CropMerger",
+    "MaskBinarizer",
     "MaskGenerationOptions",
     "MaskGeneratorLoader",
     "MaskGeneratorSettings",

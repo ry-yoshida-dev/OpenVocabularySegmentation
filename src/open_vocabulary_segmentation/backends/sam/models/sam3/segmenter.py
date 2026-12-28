@@ -15,6 +15,7 @@ from transformers.models.sam3.modeling_sam3 import Sam3ImageSegmentationOutput
 
 from .....backends import SegmenterBackend
 from .....loading.checkpoint import Checkpoint
+from .....postprocessing import MaskBinarizer
 from .....prompt import BoxExemplars, ImageExemplars
 from .....results import SegmentationResult, SemanticSegmentationResult
 from .....settings import SegmenterSettings
@@ -48,8 +49,8 @@ class Sam3Segmenter(OpenVocabularySegmenter):
     An instance scores the product of its query match and the presence of the concept in the image. Queries run
     independently, so one object may be found by several queries; the class-wise NMS merges those of one class.
 
-    When no instance of a query passes the threshold, the ``transformers``
-    post-processing returns its masks at model resolution, so empty results are rebuilt at the image size.
+    Masks are upscaled as probabilities, like the ``transformers`` post-processing does, but a few at a time
+    (``MaskBinarizer``), since all masks of a large image together would take gigabytes.
 
     Attributes
     ----------
@@ -305,13 +306,34 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         inputs.update(prompt_features=prompt_features, prompt_mask=prompt_mask)
         outputs: dict[str, torch.Tensor] = detector.run_tensors(detector.select_inputs(inputs))
         segmentation: Sam3ImageSegmentationOutput = Sam3DetectorModule.model_output(outputs)
-        self._collect(segmentation, image_indices, query_id, class_id, accumulator)
+        if accumulator.is_semantic_requested:
+            self._collect_semantics(segmentation, image_indices, class_id, accumulator)
+        else:
+            self._collect_instances(segmentation, image_indices, query_id, accumulator)
 
-    def _collect(
+    def _collect_instances(
         self,
         outputs: Sam3ImageSegmentationOutput,
         indices: Sequence[int],
         query_id: int,
+        accumulator: Sam3PredictionAccumulator,
+    ) -> None:
+        if outputs.pred_logits is None or outputs.presence_logits is None:
+            raise TypeError("the detector returned no query or presence logits.")
+        scores: torch.Tensor = outputs.pred_logits.sigmoid() * outputs.presence_logits.sigmoid()
+        for row, image_index in enumerate(indices):
+            is_kept: torch.Tensor = scores[row] > self.thresholds.confidence_threshold
+            confidences: Float64Array = scores[row][is_kept].float().cpu().numpy().astype(np.float64)
+            masks: BoolArray = MaskBinarizer.upscaled(
+                outputs.pred_masks[row][is_kept].sigmoid(), accumulator.image_sizes[image_index], self.MASK_THRESHOLD
+            )
+            query_ids: Int64Array = np.full(len(confidences), query_id, dtype=np.int64)
+            accumulator.add_instances(image_index, masks, confidences, query_ids)
+
+    def _collect_semantics(
+        self,
+        outputs: Sam3ImageSegmentationOutput,
+        indices: Sequence[int],
         class_id: int,
         accumulator: Sam3PredictionAccumulator,
     ) -> None:
@@ -319,36 +341,17 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         target_sizes: list[tuple[int, int]] = [
             (image_sizes[index].height, image_sizes[index].width) for index in indices
         ]
-        instances: list[dict[str, torch.Tensor]] = self.processor.post_process_instance_segmentation(
-            outputs,
-            threshold=self.thresholds.confidence_threshold,
-            mask_threshold=self.MASK_THRESHOLD,
-            target_sizes=target_sizes,
+        semantics: list[object] = self.processor.post_process_semantic_segmentation(
+            outputs, target_sizes=target_sizes, return_segmentation_scores=True
         )
-        for image_index, image_instances, (height, width) in zip(indices, instances, target_sizes, strict=True):
-            confidences: Float64Array = image_instances["scores"].float().cpu().numpy().astype(np.float64)
-            masks: BoolArray = (
-                image_instances["masks"].bool().cpu().numpy().reshape(-1, height, width)
-                if len(confidences)
-                else np.zeros((0, height, width), dtype=np.bool_)
+        for image_index, semantic in zip(indices, semantics, strict=True):
+            scores: object = getattr(semantic, "segmentation_scores", None)
+            if not isinstance(scores, torch.Tensor):
+                raise TypeError(f"unexpected semantic segmentation output: {type(semantic)}")
+            probabilities: Float32Array = (
+                scores.float().cpu().numpy().reshape(image_sizes[image_index].height, image_sizes[image_index].width)
             )
-            query_ids: Int64Array = np.full(len(confidences), query_id, dtype=np.int64)
-            accumulator.add_instances(image_index, masks, confidences, query_ids)
-        if accumulator.is_semantic_requested:
-            semantics: list[object] = self.processor.post_process_semantic_segmentation(
-                outputs, target_sizes=target_sizes, return_segmentation_scores=True
-            )
-            for image_index, semantic in zip(indices, semantics, strict=True):
-                scores: object = getattr(semantic, "segmentation_scores", None)
-                if not isinstance(scores, torch.Tensor):
-                    raise TypeError(f"unexpected semantic segmentation output: {type(semantic)}")
-                probabilities: Float32Array = (
-                    scores.float()
-                    .cpu()
-                    .numpy()
-                    .reshape(image_sizes[image_index].height, image_sizes[image_index].width)
-                )
-                accumulator.add_semantic(image_index, class_id, probabilities)
+            accumulator.add_semantic(image_index, class_id, probabilities)
 
     @staticmethod
     def _select_images(
@@ -362,9 +365,12 @@ class Sam3Segmenter(OpenVocabularySegmenter):
         }
 
     def _encoding_of(self, prompt: Prompt) -> PromptEncoding:
-        if self._active_encoding is None or self._active_encoding.prompt != prompt:
-            self._active_encoding = self._prompt_encoder.encode(prompt)
-        return self._active_encoding
+        # Read once: another thread may replace the encoding kept for the next call at any moment.
+        encoding: PromptEncoding | None = self._active_encoding
+        if encoding is None or encoding.prompt != prompt:
+            encoding = self._prompt_encoder.encode(prompt)
+            self._active_encoding = encoding
+        return encoding
 
     def _visual_only_encoding_of(self) -> PromptEncoding:
         if self._visual_only_encoding is None:
