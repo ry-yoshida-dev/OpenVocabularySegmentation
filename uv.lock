@@ -1530,14 +1530,14 @@ wheels = [
 
 [[package]]
 name = "model-loader"
-version = "0.1.1"
+version = "0.2.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.1.1/model_loader-0.1.1.tar.gz", hash = "sha256:e4bed2206d64864cb2722f6a4c24830f694910299107d662c77e2f54dab65706" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.2.0/model_loader-0.2.0.tar.gz", hash = "sha256:a3a5a4993f12cebe9a61b3e66d86034a1e8cd7c96e8e904fcb646e588e3dbb33" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.1.1/model_loader-0.1.1-py3-none-any.whl", hash = "sha256:3b34613e04a3322c3b8ace78695321273c0dd560a1103a64325739c9275f619b" },
+    { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.2.0/model_loader-0.2.0-py3-none-any.whl", hash = "sha256:6305165c7a5dea28071482a65612feced1dc7766b553f628d828b7f7edc4bd78" },
 ]
 
 [package.optional-dependencies]
