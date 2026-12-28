@@ -1,11 +1,10 @@
 concept_tracker:
-  weights_path: facebook/sam3
+  weights:
+    name: facebook/sam3
+    license: null
+    revision: null
+    is_pickle_allowed: false
   confidence_threshold: 0.5
-  tracker_score_threshold: 0.0
-  is_frame_storage_on_device: false
-  is_tracking_state_on_device: false
-  stream_conditioning_frame_limit: 8
-  stream_lost_track_frame_count: 300
   parameters:
     detection_threshold: null
     new_track_threshold: null
@@ -21,6 +20,11 @@ concept_tracker:
     occlusion_suppression_iou_threshold: null
     max_object_count: null
     fill_hole_area: null
+  tracker_score_threshold: 0.0
+  is_frame_storage_on_device: false
+  is_tracking_state_on_device: false
+  stream_conditioning_frame_limit: 8
+  stream_lost_track_frame_count: 300
   execution:
     device: auto
     precision: float32

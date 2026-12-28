@@ -1,30 +1,23 @@
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
-from inference_engine import RuntimeKind, RuntimeSettings
+from inference_engine import RuntimeSettings
+from model_downloader import WeightsSettings
 
 from .parameters import ConceptTrackingParameters
-
-if TYPE_CHECKING:
-    from model_loader.transformers import TransformersLoader
-
-    from .tracker import ConceptTracker
 
 
 @dataclass(frozen=True, kw_only=True)
 class ConceptTrackerSettings:
     """
-    Everything needed to load and run a video concept tracker (SAM 3 video).
-
-    The fields map one-to-one onto the ``concept_tracker`` section of the YAML presets under
-    ``config/concept_tracker``. With ``execution.runtime`` ``ONNX`` and ``TRITON``, ``weights_path`` is an export
-    directory written for that runtime by ``ConceptTrackerOnnxExporter`` of ``backends.sam3.concept_tracker_export``.
+    Everything ``ConceptTrackerLoader`` needs to load and run a video concept tracker (SAM 3 video): the
+    ``concept_tracker`` section of a configuration, as in the YAML presets under ``config/concept_tracker``.
 
     Attributes
     ----------
-    weights_path : str
-        Hugging Face Hub model id or local checkpoint directory of a ``sam3_video`` checkpoint, or an export
-        directory with ``ONNX`` and ``TRITON``.
+    weights : WeightsSettings
+        Checkpoint to load, of a ``sam3_video`` model; with
+        ``execution.runtime`` ``ONNX`` or ``TRITON``, a directory ``ConceptTrackerOnnxExporter`` of
+        ``backends.sam3.concept_tracker_export.onnx`` wrote for that runtime.
     confidence_threshold : float
         Minimum detection score of a reported instance; SAM 3 scores a track once, by the detection that started it.
     parameters : ConceptTrackingParameters
@@ -42,17 +35,17 @@ class ConceptTrackerSettings:
         A stream drops a track that has had no visible instance for this many frames, so the tracks of a long stream
         stay bounded; SAM 3 has no hot start removal in streams.
     execution : RuntimeSettings
-        How the tracker runs, whatever the model: device, precision, which also applies to the frames and tracking
-        state, and PyTorch, ONNX Runtime or Triton. ``batch_size`` is ignored: a tracker runs one frame at a time.
+        How the tracker runs: device, precision, which also applies to the frames and tracking state, and PyTorch,
+        ONNX Runtime or Triton. Frames are tracked one at a time, whatever its ``batch_size``.
 
     Raises
     ------
     ValueError
-        If ``weights_path`` is blank, a threshold is outside ``[0, 1]``, ``stream_conditioning_frame_limit`` is below 2
+        If a threshold is outside ``[0, 1]``, ``stream_conditioning_frame_limit`` is below 2
         or ``stream_lost_track_frame_count`` is not positive.
     """
 
-    weights_path: str
+    weights: WeightsSettings
     confidence_threshold: float = 0.0
     parameters: ConceptTrackingParameters = field(default_factory=ConceptTrackingParameters)
     tracker_score_threshold: float = 0.0
@@ -63,8 +56,6 @@ class ConceptTrackerSettings:
     execution: RuntimeSettings = field(default_factory=RuntimeSettings)
 
     def __post_init__(self) -> None:
-        if not self.weights_path.strip():
-            raise ValueError("weights_path must not be blank.")
         for name, threshold in (
             ("confidence_threshold", self.confidence_threshold),
             ("tracker_score_threshold", self.tracker_score_threshold),
@@ -79,50 +70,3 @@ class ConceptTrackerSettings:
             raise ValueError(
                 f"stream_lost_track_frame_count must be positive. got {self.stream_lost_track_frame_count}"
             )
-
-    def checkpoint_loader(self) -> "TransformersLoader":
-        """
-        Create the loader of ``weights_path``, which reads weights only from safetensors.
-
-        The Hugging Face Hub is reached with the defaults of ``HubSettings``. The loader of an export directory gives
-        the configuration and the processor, but no model.
-
-        Returns
-        -------
-        TransformersLoader
-            Loader of the configuration, the processor and the model; nothing is loaded yet.
-
-        Raises
-        ------
-        ValueError
-            If ``weights_path`` is on the Hub and the token in the environment is malformed.
-        """
-        from hugging_face_account import HubSettings
-        from model_loader.transformers import TransformersLoader
-
-        return TransformersLoader(HubSettings().pretrained_keywords(self.weights_path))
-
-    def build(self) -> "ConceptTracker":
-        """
-        Load the concept tracker with these settings, on the graphs of an export directory with ``ONNX`` and
-        ``TRITON``.
-
-        Returns
-        -------
-        ConceptTracker
-            Loaded tracker.
-
-        Raises
-        ------
-        ValueError
-            If the checkpoint is not a SAM 3 video checkpoint, or the export was made for another runtime.
-        OSError
-            If the checkpoint or export cannot be found, or the checkpoint has no safetensors weights.
-        """
-        if self.execution.runtime is not RuntimeKind.PYTORCH:
-            from ...backends.sam3.concept_tracker_export import ConceptTrackerExportLoader
-
-            return ConceptTrackerExportLoader.load(self)
-        from ...backends.sam3 import Sam3ConceptTracker
-
-        return Sam3ConceptTracker(self)

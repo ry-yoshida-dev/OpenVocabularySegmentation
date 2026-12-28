@@ -1,10 +1,10 @@
 from dataclasses import dataclass
 
 import torch
-from image_size import ImageSize
+from image_tools import ImageSize
 
-from ..options import PromptableBackend
-from .model_frame import ModelFrame
+from ..backends import PromptableBackend
+from .model_input_placement import ModelInputPlacement
 
 
 @dataclass(frozen=True, eq=False)
@@ -23,12 +23,12 @@ class EncodedImage:
         precision of the model on its device with PyTorch, float32 on the GPU with ONNX Runtime on CUDA or TensorRT,
         and float32 on the CPU with ONNX Runtime otherwise or Triton; one tensor for SAM, the multi-scale features for
         SAM 2 and SAM 3.
-    frame : ModelFrame
+    placement : ModelInputPlacement
         Placement of the image inside the model input.
     backend : PromptableBackend
         Family of the segmenter that encoded the image.
-    weights_path : str
-        Checkpoint of the segmenter that encoded the image.
+    weights_name : str
+        Name of the weights that encoded the image.
 
     Raises
     ------
@@ -37,9 +37,9 @@ class EncodedImage:
     """
 
     features: tuple[torch.Tensor, ...]
-    frame: ModelFrame
+    placement: ModelInputPlacement
     backend: PromptableBackend
-    weights_path: str
+    weights_name: str
 
     def __post_init__(self) -> None:
         if not self.features:
@@ -57,4 +57,4 @@ class EncodedImage:
         ImageSize
             Width and height of the source image.
         """
-        return self.frame.image_size
+        return self.placement.image_size

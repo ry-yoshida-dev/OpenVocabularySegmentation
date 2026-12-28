@@ -5,9 +5,9 @@ import numpy as np
 from array_type import BoolArray, Float64Array
 from geometry import Box2D, Box2DFormat, Points2D
 from image_container import BinaryImage
-from image_size import ImageSize
+from image_tools import ImageSize
 
-from ..options import PromptElement
+from ..backends import PromptElement
 from .appearance import ObjectAppearance
 from .mask import MaskPrompt
 from .mask_logits import MaskLogits

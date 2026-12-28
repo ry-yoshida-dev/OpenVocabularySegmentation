@@ -7,48 +7,149 @@ the API.
 
 ## [Unreleased]
 
-### Added
-
-- `PromptableSegmenter.encode_images(images, batch_size=...)`: the most images per forward pass, instead of
-  `settings.execution.batch_size`.
-- `checkpoint_loader()` of `SegmenterSettings`, `PromptableSegmenterSettings`, `ObjectTrackerSettings` and
-  `ConceptTrackerSettings`, the `TransformersLoader` of [ModelLoader](https://github.com/ry-yoshida-dev/ModelLoader)
-  that reads the configuration, processor and safetensors weights of `weights_path`.
+## [0.2.0] - 2026-12-28
 
 ### Changed
 
-- **Breaking:** weights are read only from safetensors, which every preset has. A `box_detector` whose checkpoint holds
-  only a pickle needs `is_pickle_allowed: true` in its section.
-- The Hugging Face Hub is reached with the defaults of `HubSettings` of
-  [HuggingFaceAccount](https://github.com/ry-yoshida-dev/HuggingFaceAccount). `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN`, the
-  stored login, `HF_ENDPOINT`, `HF_HUB_CACHE` and `HF_HUB_OFFLINE` work as before, but:
-  - `HF_HUB_DISABLE_IMPLICIT_TOKEN` no longer keeps the token from being sent, and tokens of `HF_OIDC_RESOURCE` and
-    Google Colab secrets are no longer used;
-  - a token variable with whitespace inside the token raises `ValueError`;
-  - `~` in the `weights_path` of a local checkpoint is expanded.
-- **Breaking:** `load_modules` and `load_processor` of the segmenters, `Florence2Engine` and
-  `CheckpointConfig.require_model_type` take a `TransformersLoader`, such as that of `checkpoint_loader()`, instead of
-  the weights path.
-- **Breaking:** how a segmenter or tracker runs is in a section of its own, `execution`, which is the `RuntimeSettings`
-  of [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) 0.4.0, also importable from the package:
-  `device`, `precision`, `batch_size`, `runtime`, `onnx_runtime`, `triton_url` and `triton_protocol` move there, in YAML
-  files and Hydra overrides too (`segmenter.device` is `segmenter.execution.device`). `SegmenterSettings(device=...)` is
-  `SegmenterSettings(execution=RuntimeSettings(device=...))`. The presets keep their batch sizes; settings that give
-  none run 16 images per forward pass instead of 4. `PromptableSegmenterSettings`, `ObjectTrackerSettings`,
-  `ConceptTrackerSettings` and `box_detector` have the section too. Trackers ignore its `batch_size`.
-- **Breaking:** `export` of every exporter takes the `OnnxExportSettings` of
-  [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) 0.3.0, the new name of `GraphExportSettings`,
-  which is also importable from `open_vocabulary_segmentation` under the new name only. Exports made before still load.
-- **Breaking:** towers built by hand take a `ModelRuntime`, the new name of `GraphRuntime`.
+- **Breaking:** classes are named after what they do, and their modules with them. What they do, the settings and the
+  directories exported before are unchanged.
+
+  | In `open_vocabulary_segmentation` | Before | After |
+  | --------------------------------- | ------ | ----- |
+  | top level, `backends` | `TrackerBackend` | `ObjectTrackerBackend` |
+  | top level, `video` | `TrackingSession` | `ObjectTrackingSession` |
+  | `image` | `RgbImage` | `RgbConverter` |
+  | `promptable` | `ModelFrame` | `ModelInputPlacement` |
+  | `results` | `MaskBounds` | `MaskBoundsCalculator` |
+  | `results` | `MaskContour` | `MaskContourTracer` |
+  | `results` | `MaskOverlap` | `MaskIouCalculator` |
+  | `results` | `MaskSuppression` | `MaskSuppressor` |
+  | `results` | `SourceImage` | `SourceImageValidator` |
+  | `backends.florence2` | `LocationTokens` | `LocationTokenWriter` |
+  | `backends.memory_tracker.export` | `TrackerExportLoader` | `ObjectTrackerExportLoader` |
+  | `backends.memory_tracker.export` | `TrackerExportManifest` | `ObjectTrackerExportManifest` |
+  | `backends.memory_tracker.export.onnx` | `TrackerOnnxExporter` | `ObjectTrackerOnnxExporter` |
+  | `backends.memory_tracker.parts` | `ExportableRotaryEncoding` | `RotaryEncodingPatcher` |
+  | `backends.model_weights_serializer` | `ExportedModelWeights` | `ModelWeightsSerializer` |
+  | `backends.sam3` | `Sam3Prediction` | `Sam3PredictionAccumulator` |
+  | `backends.tracker_export` | `NoiseFrames` | `NoiseFrameGenerator` |
+
+  Fields and parameters holding one of them, or a `TorchDevicePlacement` of `inference_engine`, follow:
+
+  | Before | After |
+  | ------ | ----- |
+  | `EncodedImage.frame`, `frame` of `PromptArrays.build` | `placement` |
+  | `runtime` of `Florence2Engine`, `MemoryObjectTracker`, `MemoryTrackingSession`, `Sam3ConceptTracker`, `Sam3ConceptTrackingSession`, `RecordedParts` and the `to_runtime` methods | `device_placement` |
+
+- **Breaking:** `ImageSize` is that of the `image-tools` package, which replaces `image-size` as a dependency. It is still
+  importable from `open_vocabulary_segmentation`.
+- **Breaking:** settings are plain values, and a loader per settings class loads what they describe, in
+  place of `build()`:
+
+  | Before | After |
+  | ------ | ----- |
+  | `segmenter_settings.build()` | `SegmenterLoader.load(segmenter_settings)` |
+  | `promptable_settings.build()` | `PromptableSegmenterLoader.load(promptable_settings)` |
+  | `mask_generator_settings.build()` | `MaskGeneratorLoader.load(mask_generator_settings)` |
+  | `object_tracker_settings.build()` | `ObjectTrackerLoader.load(object_tracker_settings)` |
+  | `concept_tracker_settings.build()` | `ConceptTrackerLoader.load(concept_tracker_settings)` |
+  | `PromptableSegmenterSettings.segmenter_class()` | `PromptableBackend.segmenter_class` |
+
+- **Breaking:** how a model runs is the field `execution` of every settings class, a `RuntimeSettings` of
+  `inference_engine`, which the settings no longer inherit from. It holds `device`, `precision`, `batch_size`, `runtime`,
+  `onnx_runtime`, `triton_url` and `triton_protocol`; the names of the fields are unchanged. The box detector has its
+  own.
+
+  | Before | After |
+  | ------ | ----- |
+  | `SegmenterSettings(..., device=d, batch_size=2)` | `SegmenterSettings(..., execution=RuntimeSettings(device=d, batch_size=2))` |
+  | `settings.precision` | `settings.execution.precision` |
+  | `replace(settings, runtime=r)` | `replace(settings, execution=replace(settings.execution, runtime=r))` |
+  | `device: cuda` in a YAML section | `execution:` with `device: cuda` below it |
+  | the override `segmenter.runtime=onnx` | `segmenter.execution.runtime=onnx` |
+
+  Settings built without `batch_size` run 16 images per forward pass instead of 4. The presets keep the batch sizes they
+  had.
+- **Breaking:** the checkpoint is the field `weights` of every settings class, the `WeightsSettings` of ModelDownloader,
+  imported from `model_downloader`, with the sections `name`, `license`, `revision` and `is_pickle_allowed`. Pickled
+  weights are refused unless `is_pickle_allowed` is set. Directories exported before still load.
+
+  | Before | After |
+  | ------ | ----- |
+  | `weights_path="facebook/sam2.1-hiera-tiny"` | `weights=WeightsSettings(name="sam2.1-hiera-tiny")`; the repository id is found too |
+  | `weights_path: facebook/sam3` in a YAML section | `weights:` with `name: facebook/sam3` below it |
+  | `weights_path` of `EncodedImage`, `MaskLogits` and `ObjectAppearance` | `weights_name` |
+  | `PromptableSegmenter.source_weights_path` | `PromptableSegmenter.weights_name` |
+
+- **Breaking:** `open_vocabulary_segmentation.result` is `open_vocabulary_segmentation.results`.
+- **Breaking:** every segmenter, tracker and mask generator has a required `license`, that of its weights with the terms
+  of their training datasets; a box-prompted segmenter combines those of its detector and its segmenter. The loaders take
+  a `ModelDownloader` as second argument and the exporters as `model_downloader`, whose use policy refuses weights before
+  they are downloaded.
+- The checkpoints of SAM, SAM 2.1 and EdgeTAM are declared in `backends.<backend>.weights`, pinned to a commit and
+  verified, and those of Florence-2 are the ones of `open_vocabulary_detector`. SAM 3 and SAM 3-LiteText are not declared:
+  their SAM License is not in `license_kit`.
+- **Breaking:** backends load from a `backends.checkpoint.Checkpoint`, a checkpoint whose use has been checked:
+
+  | Before, in `open_vocabulary_segmentation.backends` | After |
+  | -------------------------------------------------- | ----- |
+  | `checkpoint_config.CheckpointConfig.require_model_type(path, model_types)` | `Checkpoint.require_model_type(model_types)` |
+  | `SamPromptableSegmenter(settings)` and the other promptable segmenters | `SamPromptableSegmenter.from_checkpoint(settings, checkpoint)` |
+  | `Sam3Segmenter(settings)`, `MemoryObjectTracker(settings)`, `Sam3ConceptTracker(settings)` | the same with `.from_checkpoint(settings, checkpoint)` |
+  | `Florence2Segmenter(settings)`, `Florence2ReferringSegmenter(settings)` | the same with `settings`, `license` and `engine=Florence2Engine.from_checkpoint(checkpoint, settings.execution)` |
+  | `load_modules(weights_path)`, `load_processor(weights_path)` | `load_modules(checkpoint)`, `load_processor(checkpoint)` |
+  | `MemoryObjectTracker.load_model(settings)`, `Sam3ConceptTracker.load_model(settings)` | `load_model(backend, checkpoint)`, `load_model(checkpoint)` |
+
+- **Breaking:** what depends on the backend is refused with a `ValueError` by the loader, before anything is downloaded,
+  instead of by the settings: a `box_detector` missing for a box-prompted backend or given for another one, and
+  Florence-2 with ONNX Runtime or Triton.
+- **Breaking:** the thresholds of `SegmenterSettings` are the `DetectionThresholds` of `open_vocabulary_detector`.
+  `SegmentationThresholds`, a subclass adding nothing, is gone: write `DetectionThresholds` with the same fields.
+- **Breaking:** exports are written through the `OnnxCheckpointExporter` of `inference_engine`, and
+  `GraphExportSettings` is its `OnnxExportSettings`, with the same fields. The exporters moved to a folder `onnx`, so that
+  exports open without what writing one needs. Directories exported before still load.
+
+  | Exporter | Before, from `open_vocabulary_segmentation.backends` | After |
+  | -------- | ---------------------------------------------------- | ----- |
+  | `PromptableSegmenterOnnxExporter` | `mask_decoder.export` | `mask_decoder.export.onnx` |
+  | `Sam3ConceptOnnxExporter` | `sam3.concept_export` | `sam3.concept_export.onnx` |
+  | `TrackerOnnxExporter` | `memory_tracker.export` | `memory_tracker.export.onnx` |
+  | `ConceptTrackerOnnxExporter` | `sam3.concept_tracker_export` | `sam3.concept_tracker_export.onnx` |
+
+- **Breaking:** `open_vocabulary_segmentation.options` is split; the names below stay importable from
+  `open_vocabulary_segmentation`.
+
+  | Name | Now in |
+  | ---- | ------ |
+  | `SegmenterBackend`, `PromptableBackend`, `TrackerBackend`, `PromptElement` | `open_vocabulary_segmentation.backends` |
+  | `MaskOutput` | `open_vocabulary_segmentation.promptable` |
+  | `PropagationDirection` | `open_vocabulary_segmentation.video` |
+
+- **Breaking:** the models a segmenter or tracker is split into are called parts, and those of one checkpoint are one
+  class instead of a `*Modules` and a `*Towers` class with the same fields:
+
+  | Before, in `open_vocabulary_segmentation.backends` | After |
+  | -------------------------------------------------- | ----- |
+  | `mask_decoder.MaskDecoderModules`, `mask_decoder.MaskDecoderTowers` | `mask_decoder.MaskDecoderParts` |
+  | `memory_tracker.graphs`, `sam3.graphs` | `memory_tracker.parts`, `sam3.parts` |
+  | the graph base classes of `mask_decoder` | `parts.SegmenterModule`, `parts.ImageEncoderModule`, `parts.ModelParts` |
+  | `tracker_export.GraphCallRecorder` | `tracker_export.CallRecorder` |
+
+- **Breaking:** segmenters and trackers are dataclasses of what they run, already loaded, and constructing one loads
+  nothing; `BoxPromptedSegmenter` takes its box detector and promptable segmenter. The loader of an export rebuilds its
+  model.
+- **Breaking:** the Florence-2 promptable segmenter refuses `MaskOutput.BEST_OF_MULTIPLE` and `ALL_CANDIDATES` with a
+  `ValueError`. It writes one mask per box and ignored them.
+- **Breaking:** `RegionCleaner.remove(mask, is_hole=True)` replaces `remove(mask, RegionKind.HOLE)`, and `is_hole=False`
+  replaces `RegionKind.ISLAND`.
+- `MaskGenerationResult` and `TrackedFrame` reject masks that are not boolean, as the other results do.
 
 ### Removed
 
-- **Breaking:** `CheckpointConfig.read_model_type`; use `checkpoint_loader().load_model_type()`.
-
-### Fixed
-
-- The batch sizes of a box-prompted segmenter, its own and that of `box_detector`, reach both models when `settings` is
-  replaced after loading; each model split the images by the size it was loaded with.
+- **Breaking:** `ObjectTracker.BACKENDS`, which every tracker filled with every backend, and its check.
+- Internal types repeating what other types say: `PromptSignature`, `PromptMask`, `CropCandidates`, `PreprocessedImages`,
+  `PretrainedProcessor`, `QueryGroup`, `ExemplarTensors`, `ReferenceGeometry`, `Sam3VideoFeatures`, `AreaRange` and
+  `RegionKind`.
 
 ## [0.1.0] - 2026-12-27
 

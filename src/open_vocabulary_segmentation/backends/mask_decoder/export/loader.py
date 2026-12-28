@@ -1,27 +1,33 @@
 from pathlib import Path
 
+from model_downloader import ModelDownloader
+from transformers import ProcessorMixin
+
 from ....promptable import PromptableSegmenter, PromptableSegmenterSettings
+from ...checkpoint import Checkpoint
+from ..parts import MaskDecoderParts
 from ..segmenter import MaskDecoderSegmenter
-from ..towers import MaskDecoderTowers
 from .manifest import PromptableExportManifest
 
 
 class PromptableExportLoader:
     """
-    Creates the promptable segmenter of an export directory, its graphs run by ONNX Runtime or by a Triton server.
+    Creates the promptable segmenter of an export directory, its models run by ONNX Runtime or by a Triton server.
     """
 
     @staticmethod
-    def load(settings: PromptableSegmenterSettings) -> PromptableSegmenter:
+    def load(
+        settings: PromptableSegmenterSettings, model_downloader: ModelDownloader | None = None
+    ) -> PromptableSegmenter:
         """
         Load the segmenter of an export directory.
 
         Parameters
         ----------
         settings : PromptableSegmenterSettings
-            Export directory as ``weights_path``, with the backend and ``execution.runtime`` it was exported for; with
-            ``ONNX``, the accelerator of ``onnx_runtime`` runs the graphs on ``device``, and with ``TRITON``, the server
-            at ``triton_url`` does, over ``triton_protocol``.
+            Export directory as ``weights.name``, with the backend and ``execution.runtime`` it was exported for.
+        model_downloader : ModelDownloader | None
+            Downloader whose use policy is checked for the weights the export was made from; None checks no use.
 
         Returns
         -------
@@ -30,22 +36,25 @@ class PromptableExportLoader:
 
         Raises
         ------
+        license_kit.UseRestrictionError
+            If the license does not permit the intended use.
         ValueError
-            If the export was made for another backend or runtime.
-        TypeError
-            If the backend is not a SAM-family backend.
+            If the backend is not exported, or the export was made for another backend or runtime.
+        FileNotFoundError
+            If ``weights.name`` is not an export directory.
         """
-        directory: Path = Path(settings.weights_path)
+        segmenter_class: type[MaskDecoderSegmenter[ProcessorMixin]] = MaskDecoderSegmenter.class_of(settings.backend)
+        directory: Path = Path(settings.weights.name)
         manifest: PromptableExportManifest = PromptableExportManifest.read(directory)
         if manifest.backend is not settings.backend:
             raise ValueError(f"{directory} was exported from a {manifest.backend} checkpoint, not {settings.backend}.")
-        manifest.check_runtime(settings.execution.runtime, directory)
-        segmenter_class: type[PromptableSegmenter] = settings.segmenter_class()
-        if not MaskDecoderSegmenter.is_class_of(segmenter_class):
-            raise TypeError(f"{settings.backend} segmenters do not run exported graphs.")
-        towers: MaskDecoderTowers = MaskDecoderTowers(
-            image_encoder=settings.execution.open_model(directory, manifest.image_encoder),
-            single_mask_decoder=settings.execution.open_model(directory, manifest.single_mask_decoder),
-            multi_mask_decoder=settings.execution.open_model(directory, manifest.multi_mask_decoder),
+        checkpoint: Checkpoint = Checkpoint.of_export(
+            settings.backend.catalog, settings.weights, manifest.source_weights_path, model_downloader
         )
-        return segmenter_class(settings, towers, manifest.source_weights_path)
+        return segmenter_class(
+            settings=settings,
+            weights_name=checkpoint.name,
+            license=checkpoint.license,
+            processor=segmenter_class.load_processor(checkpoint),
+            parts=MaskDecoderParts(**manifest.open_models(settings.execution, directory)),
+        )

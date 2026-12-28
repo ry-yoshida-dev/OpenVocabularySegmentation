@@ -13,7 +13,7 @@ from open_vocabulary_segmentation import (
     PromptableBackend,
     SemanticSegmentationResult,
 )
-from open_vocabulary_segmentation.result import MaskBounds, MaskSuppression
+from open_vocabulary_segmentation.results import MaskBoundsCalculator, MaskSuppressor
 
 IMAGE_SIZE: ImageSize = ImageSize(width=20, height=10)
 
@@ -22,7 +22,7 @@ def build_logits() -> MaskLogits:
     return MaskLogits(
         logits=np.zeros((4, 4), dtype=np.float32),
         backend=PromptableBackend.SAM2,
-        weights_path="w",
+        weights_name="w",
         image_size=IMAGE_SIZE,
     )
 
@@ -130,17 +130,17 @@ def test_invalid_results_raise() -> None:
     assert len(empty) == 0 and len(empty.prompts) == 3
 
 
-def test_mask_bounds_and_suppression_helpers() -> None:
+def test_mask_bounds_calculator_and_suppressor() -> None:
     masks: BoolArray = np.zeros((3, 4, 4), dtype=np.bool_)
     masks[0, 1:3, 1:4] = True
     masks[1, 1:3, 1:4] = True
-    assert MaskBounds.pixel_xyxy(masks).tolist() == [[1, 1, 4, 3], [1, 1, 4, 3], [0, 0, 0, 0]]
-    kept = MaskSuppression.kept_indices(
-        masks, MaskBounds.pixel_xyxy(masks), np.array([0.2, 0.9, 0.5]), 0.5, group_ids=np.array([0, 1, 0])
+    assert MaskBoundsCalculator.pixel_xyxy(masks).tolist() == [[1, 1, 4, 3], [1, 1, 4, 3], [0, 0, 0, 0]]
+    kept = MaskSuppressor.kept_indices(
+        masks, MaskBoundsCalculator.pixel_xyxy(masks), np.array([0.2, 0.9, 0.5]), 0.5, group_ids=np.array([0, 1, 0])
     )
     assert kept.tolist() == [1, 2, 0]
     with pytest.raises(ValueError, match="iou_threshold"):
-        MaskSuppression.kept_indices(masks, MaskBounds.pixel_xyxy(masks), np.zeros(3), 1.5)
+        MaskSuppressor.kept_indices(masks, MaskBoundsCalculator.pixel_xyxy(masks), np.zeros(3), 1.5)
 
 
 def test_semantic_result_maps_classes() -> None:

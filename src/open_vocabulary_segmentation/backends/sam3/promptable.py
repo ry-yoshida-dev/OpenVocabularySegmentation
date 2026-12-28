@@ -1,9 +1,9 @@
 from typing import ClassVar
 
-from model_loader.transformers import TransformersLoader
 from transformers import Sam3TrackerModel, Sam3TrackerProcessor
 
-from ...options import PromptableBackend
+from ...backends import PromptableBackend
+from ..checkpoint import Checkpoint
 from ..sam2 import Sam2FamilyModel, Sam2FamilyProcessor, Sam2PromptableSegmenter
 
 
@@ -19,22 +19,22 @@ class Sam3PromptableSegmenter(Sam2PromptableSegmenter):
     BACKEND: ClassVar[PromptableBackend] = PromptableBackend.SAM3
 
     @classmethod
-    def load_processor(cls, loader: TransformersLoader) -> Sam2FamilyProcessor:
-        return Sam3TrackerProcessor.from_pretrained(**loader.keywords)
+    def load_processor(cls, checkpoint: Checkpoint) -> Sam2FamilyProcessor:
+        return checkpoint.load_processor(Sam3TrackerProcessor)
 
     @classmethod
-    def _load_model(cls, loader: TransformersLoader) -> Sam2FamilyModel:
+    def _load_model(cls, checkpoint: Checkpoint) -> Sam2FamilyModel:
         """
         Load the SAM 3 tracker of the checkpoint.
 
         Parameters
         ----------
-        loader : TransformersLoader
-            Loader of the checkpoint.
+        checkpoint : Checkpoint
+            Checkpoint to load.
 
         Returns
         -------
         Sam2FamilyModel
             SAM 3 tracker model.
         """
-        return loader.load_model(Sam3TrackerModel)
+        return checkpoint.load_model(Sam3TrackerModel)

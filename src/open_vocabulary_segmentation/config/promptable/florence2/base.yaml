@@ -1,6 +1,10 @@
 promptable_segmenter:
   backend: florence2
-  weights_path: florence-community/Florence-2-base
+  weights:
+    name: florence-2-base
+    license: null
+    revision: null
+    is_pickle_allowed: false
   decode_batch_size: 8
   execution:
     device: auto

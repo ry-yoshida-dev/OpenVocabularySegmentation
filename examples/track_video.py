@@ -3,7 +3,7 @@ Track objects prompted on one frame through a video file and write a video of th
 
 Usage
 -----
-python examples/track_video.py VIDEO OUTPUT.mp4 --backend sam2 --weights facebook/sam2.1-hiera-tiny \
+python examples/track_video.py VIDEO OUTPUT.mp4 --backend sam2 --weights sam2.1-hiera-tiny \
     --frame 0 --object "1:point=420,310" --object "2:box=50,60,300,400"
 
 Each ``--object`` is ``id:elements`` with any number of ``point=x,y`` and ``negative=x,y`` and at most one
@@ -20,19 +20,21 @@ from pathlib import Path
 import cv2
 import numpy as np
 from image_container import ArrayImageContainer, ChannelOrder, ImageContainer, ImageContainerType
+from model_downloader import WeightsSettings
 
 from open_vocabulary_segmentation import (
     Device,
     MaskOverlayRenderer,
     ObjectPrompt,
     ObjectTracker,
+    ObjectTrackerBackend,
+    ObjectTrackerLoader,
     ObjectTrackerSettings,
+    ObjectTrackingSession,
     Precision,
     PropagationDirection,
     RuntimeSettings,
     TrackedFrame,
-    TrackerBackend,
-    TrackingSession,
 )
 
 OBJECT_SEPARATOR: str = ":"
@@ -184,7 +186,7 @@ def main() -> None:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--backend", type=TrackerBackend, choices=list(TrackerBackend), required=True)
+    parser.add_argument("--backend", type=ObjectTrackerBackend, choices=list(ObjectTrackerBackend), required=True)
     parser.add_argument("--weights", required=True)
     parser.add_argument("--frame", type=int, default=0)
     parser.add_argument("--object", dest="objects", action="append", required=True)
@@ -193,18 +195,20 @@ def main() -> None:
     parser.add_argument("--precision", type=Precision, choices=list(Precision), default=Precision.FLOAT32)
     arguments: argparse.Namespace = parser.parse_args()
 
-    tracker: ObjectTracker = ObjectTrackerSettings(
-        backend=arguments.backend,
-        weights_path=arguments.weights,
-        execution=RuntimeSettings(device=arguments.device, precision=arguments.precision),
-    ).build()
+    tracker: ObjectTracker = ObjectTrackerLoader.load(
+        ObjectTrackerSettings(
+            backend=arguments.backend,
+            weights=WeightsSettings(name=arguments.weights),
+            execution=RuntimeSettings(device=arguments.device, precision=arguments.precision),
+        )
+    )
     prompted_objects: list[PromptedObject] = [parse_object(description) for description in arguments.objects]
     prompts: dict[int, ObjectPrompt] = {prompted.object_id: prompted.prompt for prompted in prompted_objects}
     renderer: MaskOverlayRenderer = MaskOverlayRenderer()
     rendered: dict[int, ArrayImageContainer] = {}
 
     if arguments.stream:
-        session: TrackingSession = tracker.start_stream()
+        session: ObjectTrackingSession = tracker.start_stream()
         for frame_index, frame in enumerate(read_frames(arguments.video)):
             tracked: TrackedFrame = session.track_next(frame, prompts if frame_index == arguments.frame else None)
             rendered[frame_index] = renderer.render_tracked(frame, tracked)

@@ -1,6 +1,10 @@
 segmenter:
   backend: sam3
-  weights_path: vil-uob/sam3-litetext-s1
+  weights:
+    name: vil-uob/sam3-litetext-s1
+    license: null
+    revision: null
+    is_pickle_allowed: false
   thresholds:
     confidence_threshold: 0.5
     nms_iou_threshold: 0.5

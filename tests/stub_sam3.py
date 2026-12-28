@@ -2,15 +2,15 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 import torch
-from inference_engine import Device, Precision, TorchModelRuntime, TorchRuntime
+from inference_engine import Device, ModelRuntime, Precision, TorchDevicePlacement, TorchModelRuntime
 from PIL import Image
 
-from open_vocabulary_segmentation.backends.sam3.graphs import (
-    Sam3ConceptTowers,
-    Sam3DetectorGraph,
-    Sam3GeometryGraph,
-    Sam3TextGraph,
-    Sam3VisionGraph,
+from open_vocabulary_segmentation.backends.sam3.parts import (
+    Sam3ConceptParts,
+    Sam3DetectorModule,
+    Sam3GeometryModule,
+    Sam3TextModule,
+    Sam3VisionModule,
 )
 
 
@@ -45,12 +45,12 @@ class StubGeometry(torch.nn.Module):
 
 class StubDetector(torch.nn.Module):
     def forward(self, prompt_features: torch.Tensor, prompt_mask: torch.Tensor) -> tuple[torch.Tensor, ...]:
-        return tuple(torch.zeros(len(prompt_features)) for _ in Sam3DetectorGraph.OUTPUT_NAMES)
+        return tuple(torch.zeros(len(prompt_features)) for _ in Sam3DetectorModule.OUTPUT_NAMES)
 
 
 class StubSam3:
     """
-    SAM 3 graphs and processor in one: text features encode the token ids, geometry features the box count.
+    SAM 3 parts and processor in one: text features encode the token ids, geometry features the box count.
 
     Every text reads ``TEXT_TOKEN_COUNT`` valid tokens whose ids are the index of the text; a geometry encoding has one
     token per box plus the CLS token, filled with minus the number of the call so that cached geometry is recognized.
@@ -63,18 +63,20 @@ class StubSam3:
         self.tokenizer: StubSam3 = self
         self.image_processor: StubSam3 = self
         self._geometry: StubGeometry = StubGeometry()
-        runtime: TorchRuntime = TorchRuntime(Device.CPU, Precision.FLOAT32)
-        self.towers: Sam3ConceptTowers = Sam3ConceptTowers(
-            vision=TorchModelRuntime(StubVision(), runtime, ("pixel_values",), Sam3VisionGraph.OUTPUT_NAMES),
-            text=TorchModelRuntime(StubText(), runtime, Sam3TextGraph.INPUT_NAMES, Sam3TextGraph.OUTPUT_NAMES),
+        device_placement: TorchDevicePlacement = TorchDevicePlacement(Device.CPU, Precision.FLOAT32)
+        self.parts: Sam3ConceptParts[ModelRuntime] = Sam3ConceptParts(
+            vision=TorchModelRuntime(StubVision(), device_placement, ("pixel_values",), Sam3VisionModule.OUTPUT_NAMES),
+            text=TorchModelRuntime(
+                StubText(), device_placement, Sam3TextModule.INPUT_NAMES, Sam3TextModule.OUTPUT_NAMES
+            ),
             geometry=TorchModelRuntime(
                 self._geometry,
-                runtime,
-                (*Sam3GeometryGraph.BOX_INPUT_NAMES, *Sam3GeometryGraph.FEATURE_NAMES),
-                Sam3GeometryGraph.OUTPUT_NAMES,
+                device_placement,
+                (*Sam3GeometryModule.BOX_INPUT_NAMES, *Sam3GeometryModule.FEATURE_NAMES),
+                Sam3GeometryModule.OUTPUT_NAMES,
             ),
             detector=TorchModelRuntime(
-                StubDetector(), runtime, Sam3DetectorGraph.PROMPT_INPUT_NAMES, Sam3DetectorGraph.OUTPUT_NAMES
+                StubDetector(), device_placement, Sam3DetectorModule.PROMPT_INPUT_NAMES, Sam3DetectorModule.OUTPUT_NAMES
             ),
         )
 

@@ -1,15 +1,14 @@
 from dataclasses import dataclass
 from typing import ClassVar, override
 
-from inference_engine import ExportManifest
-
-from ....options import PromptableBackend
+from ....backends import PromptableBackend
+from ...export_manifest import SegmenterExportManifest
 
 
 @dataclass(frozen=True, kw_only=True)
-class PromptableExportManifest(ExportManifest):
+class PromptableExportManifest(SegmenterExportManifest):
     """
-    What an export directory of a promptable segmenter holds besides its graphs and processor, saved as
+    What an export directory of a promptable segmenter holds besides its parts and processor, saved as
     ``MANIFEST_FILE``.
 
     Attributes
@@ -17,27 +16,26 @@ class PromptableExportManifest(ExportManifest):
     backend : PromptableBackend
         Family of the exported checkpoint.
     source_weights_path : str
-        Checkpoint the graphs were exported from, for reference.
+        Checkpoint the parts were exported from, for reference.
     runtime : RuntimeKind
-        ``ONNX`` when the graphs are files of the directory, ``TRITON`` when they are served by Triton.
+        ``ONNX`` when the parts are files of the directory, ``TRITON`` when they are served by Triton.
     image_encoder : str
-        Image encoder graph: its file name in the directory, or its Triton model name.
+        Image encoder part: its file name in the directory, or its Triton model name.
     single_mask_decoder : str
-        Decoder graph of the one-mask head, named likewise.
+        Decoder part of the one-mask head, named likewise.
     multi_mask_decoder : str
-        Decoder graph of the three-mask head, named likewise.
+        Decoder part of the three-mask head, named likewise.
 
     Raises
     ------
     ValueError
-        If ``runtime`` is ``PYTORCH`` or a graph name is blank.
+        If ``runtime`` is ``PYTORCH`` or a part name is blank.
     """
 
     MANIFEST_FILE: ClassVar[str] = "promptable_export.json"
     EXPORT_KIND: ClassVar[str] = "promptable segmenter"
 
     backend: PromptableBackend
-    source_weights_path: str
     image_encoder: str
     single_mask_decoder: str
     multi_mask_decoder: str

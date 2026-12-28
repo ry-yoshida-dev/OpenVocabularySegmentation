@@ -1,6 +1,10 @@
 promptable_segmenter:
   backend: edgetam
-  weights_path: yonigozlan/EdgeTAM-hf
+  weights:
+    name: edgetam-hf
+    license: null
+    revision: null
+    is_pickle_allowed: false
   decode_batch_size: 64
   execution:
     device: auto

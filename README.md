@@ -6,12 +6,20 @@
 model-independent interfaces: every instance of the classes of a text or visual prompt (`OpenVocabularySegmenter`),
 the object marked by points, a box, a mask or a reference mask on another image (`PromptableSegmenter`), everything in
 an image (`AutomaticMaskGenerator`), and objects or concepts through a video (`ObjectTracker`, `ConceptTracker`).
-Models are swapped by configuration only: each interface is built from a settings dataclass, normally loaded from a
-YAML preset under [config/](src/open_vocabulary_segmentation/config/README.md), and returns the same result types for
-every backend. The promptable SAM-family segmenters (SAM, SAM 2, the SAM 3 tracker and EdgeTAM), the box-prompted
+Models are swapped by configuration only: a loader per interface reads its settings dataclass, normally built from a
+YAML preset under [config/](src/open_vocabulary_segmentation/config/README.md), and every backend returns the same
+result types. The promptable SAM-family segmenters (SAM, SAM 2, the SAM 3 tracker and EdgeTAM), the box-prompted
 segmenters built on them, SAM 3 concept segmentation and concept tracking, and the SAM 2, SAM 3 and EdgeTAM video
 trackers also run on ONNX Runtime or a Triton Inference Server once [exported](src/open_vocabulary_segmentation/backends/README.md),
 with the same code and results.
+
+| Interface | Settings | Loader |
+| --------- | -------- | ------ |
+| `OpenVocabularySegmenter` | `SegmenterSettings` | `SegmenterLoader` |
+| `PromptableSegmenter` | `PromptableSegmenterSettings` | `PromptableSegmenterLoader` |
+| `AutomaticMaskGenerator` | `MaskGeneratorSettings` | `MaskGeneratorLoader` |
+| `ObjectTracker` | `ObjectTrackerSettings` | `ObjectTrackerLoader` |
+| `ConceptTracker` | `ConceptTrackerSettings` | `ConceptTrackerLoader` |
 
 | Backend | Models | Presets | Interfaces |
 | ------- | ------ | ------- | ---------- |
@@ -48,11 +56,11 @@ dependency of this package):
 from dictconfig_handler import DictConfigHandler
 from omegaconf import OmegaConf
 
-from open_vocabulary_segmentation import Prompt, SegmenterSettings
+from open_vocabulary_segmentation import Prompt, SegmenterLoader, SegmenterSettings
 
 preset_path = "src/open_vocabulary_segmentation/config/sam2/hiera_tiny.yaml"
 settings = DictConfigHandler(cfg=OmegaConf.load(preset_path)).build_dataclass(SegmenterSettings, key="segmenter")
-segmenter = settings.build()
+segmenter = SegmenterLoader.load(settings)
 result = segmenter.segment(image, Prompt.from_texts({"car": ("car", "taxi"), "person": ("person",)}))
 person_mask = result.class_mask("person")
 ```
@@ -61,12 +69,19 @@ Interactive segmentation: encode once, click, refine, or find an object shown on
 
 ```python
 from image_container import BinaryImage
+from model_downloader import WeightsSettings
 
-from open_vocabulary_segmentation import ObjectPrompt, PromptableBackend, PromptableSegmenterSettings
+from open_vocabulary_segmentation import (
+    ObjectPrompt,
+    PromptableBackend,
+    PromptableSegmenterLoader,
+    PromptableSegmenterSettings,
+)
 
-segmenter = PromptableSegmenterSettings(
-    backend=PromptableBackend.SAM2, weights_path="facebook/sam2.1-hiera-large"
-).build()
+settings = PromptableSegmenterSettings(
+    backend=PromptableBackend.SAM2, weights=WeightsSettings(name="sam2.1-hiera-large")
+)
+segmenter = PromptableSegmenterLoader.load(settings)
 encoding = segmenter.encode(image)
 result = segmenter.segment(encoding, [ObjectPrompt.from_coordinates(positive_points=[(420, 310)])])
 refined = segmenter.segment(encoding, [result[0].refine()])
@@ -75,21 +90,46 @@ appearance = segmenter.learn_appearance(reference_image, BinaryImage(value=refer
 found = segmenter.segment(encoding, segmenter.locate(encoding, [appearance]))
 ```
 
-Export a promptable SAM-family checkpoint to ONNX once, then segment with ONNX Runtime, or serve it from Triton; the
-export directory keeps the processor the client needs:
+Every settings class names its checkpoint in `weights`, the `WeightsSettings` of
+[ModelDownloader](https://github.com/ry-yoshida-dev/ModelDownloader): one the package declares, pinned to a commit and
+verified, or any other Hub repository or folder. Every loaded model has the `license` it runs under; a box-prompted
+segmenter combines those of its detector and its segmenter. Give the loader a downloader with a use policy to refuse
+weights whose license does not permit the use, before they are downloaded:
+
+```python
+from license_kit import IntendedUse, UsePolicy
+from model_downloader import ModelDownloader
+
+use = IntendedUse(
+    is_commercial=True,
+    is_research_only=False,
+    is_used_for_ai_training=False,
+    is_modified=False,
+    is_combined=False,
+    is_redistributed=False,
+    is_offered_over_network=False,
+)
+segmenter = PromptableSegmenterLoader.load(settings, ModelDownloader(use_policy=UsePolicy(intended_use=use)))
+print(segmenter.license)
+```
+
+Every settings class has an `execution`, the `RuntimeSettings` of
+[InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine): device, precision, batch size, and PyTorch, ONNX
+Runtime or Triton. Export a promptable SAM-family checkpoint to ONNX once, then segment with ONNX Runtime, or serve it
+from Triton; the export directory keeps the processor the client needs:
 
 ```python
 import dataclasses
 from pathlib import Path
 
-from open_vocabulary_segmentation import OnnxExportSettings, RuntimeKind, TritonProtocol
-from open_vocabulary_segmentation.backends.mask_decoder.export import PromptableSegmenterOnnxExporter
+from open_vocabulary_segmentation import OnnxExportSettings, RuntimeKind, RuntimeSettings, TritonProtocol
+from open_vocabulary_segmentation.backends.mask_decoder.export.onnx import PromptableSegmenterOnnxExporter
 
-settings = PromptableSegmenterSettings(backend=PromptableBackend.SAM2, weights_path="facebook/sam2.1-hiera-large")
+onnx = RuntimeSettings(runtime=RuntimeKind.ONNX)
 PromptableSegmenterOnnxExporter().export(settings, Path("exports/sam2"))
-segmenter = dataclasses.replace(
-    settings, weights_path="exports/sam2", execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX)
-).build()
+segmenter = PromptableSegmenterLoader.load(
+    dataclasses.replace(settings, weights=WeightsSettings(name="exports/sam2"), execution=onnx)
+)
 
 PromptableSegmenterOnnxExporter().export(
     settings,
@@ -97,62 +137,58 @@ PromptableSegmenterOnnxExporter().export(
     OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="sam2"),
 )
 # tritonserver --model-repository=exports/sam2_triton/model_repository
-segmenter = dataclasses.replace(
-    settings,
-    weights_path="exports/sam2_triton",
-    execution=dataclasses.replace(
-        settings.execution, runtime=RuntimeKind.TRITON, triton_url="localhost:8001", triton_protocol=TritonProtocol.GRPC
-    ),
-).build()
+triton = RuntimeSettings(runtime=RuntimeKind.TRITON, triton_url="localhost:8001", triton_protocol=TritonProtocol.GRPC)
+segmenter = PromptableSegmenterLoader.load(
+    dataclasses.replace(settings, weights=WeightsSettings(name="exports/sam2_triton"), execution=triton)
+)
 ```
 
-`SegmenterSettings` of SAM 3 are exported by `Sam3ConceptOnnxExporter` as vision, text, geometry and detector graphs.
+`SegmenterSettings` of SAM 3 are exported by `Sam3ConceptOnnxExporter` as vision, text, geometry and detector parts.
 Box-prompted backends run the export of their promptable segmenter, made by `PromptableSegmenterOnnxExporter` from
 `settings.promptable_settings()`:
 
 ```python
-from open_vocabulary_segmentation.backends.sam3.concept_export import Sam3ConceptOnnxExporter
+from open_vocabulary_segmentation import DetectionThresholds, SegmenterBackend
+from open_vocabulary_segmentation.backends.sam3.concept_export.onnx import Sam3ConceptOnnxExporter
 
 concept = SegmenterSettings(
     backend=SegmenterBackend.SAM3,
-    weights_path="vil-uob/sam3-litetext-s0",
-    thresholds=SegmentationThresholds(confidence_threshold=0.5, nms_iou_threshold=0.5),
+    weights=WeightsSettings(name="vil-uob/sam3-litetext-s0"),
+    thresholds=DetectionThresholds(confidence_threshold=0.5, nms_iou_threshold=0.5),
 )
 Sam3ConceptOnnxExporter().export(concept, Path("exports/sam3"))
-segmenter = dataclasses.replace(
-    concept, weights_path="exports/sam3", execution=dataclasses.replace(concept.execution, runtime=RuntimeKind.ONNX)
-).build()
+segmenter = SegmenterLoader.load(
+    dataclasses.replace(concept, weights=WeightsSettings(name="exports/sam3"), execution=onnx)
+)
 ```
 
 Video tracking:
 
 ```python
-from open_vocabulary_segmentation import ObjectTrackerSettings, TrackerBackend
+from open_vocabulary_segmentation import ObjectTrackerLoader, ObjectTrackerSettings, ObjectTrackerBackend
 
-tracker = ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights_path="facebook/sam2.1-hiera-tiny").build()
+settings = ObjectTrackerSettings(backend=ObjectTrackerBackend.SAM2, weights=WeightsSettings(name="sam2.1-hiera-tiny"))
+tracker = ObjectTrackerLoader.load(settings)
 session = tracker.start_session(frames)
 session.prompt_object(0, 1, ObjectPrompt.from_coordinates(box_xyxy=(50, 60, 300, 400)))
 for frame in session.propagate():
     print(frame.frame_index, frame.object(1).area)
 ```
 
-`TrackerOnnxExporter` exports trackers the same way: the image encoder, mask decoder heads, memory attention and memory encoder become graphs,
-and the export directory keeps the processor and the small rest of the model:
+`ObjectTrackerOnnxExporter` exports trackers the same way: the image encoder, mask decoder heads, memory attention and memory
+encoder become parts, and the export directory keeps the processor and the small rest of the model:
 
 ```python
-from open_vocabulary_segmentation.backends.memory_tracker.export import TrackerOnnxExporter
+from open_vocabulary_segmentation.backends.memory_tracker.export.onnx import ObjectTrackerOnnxExporter
 
-settings = ObjectTrackerSettings(backend=TrackerBackend.SAM2, weights_path="facebook/sam2.1-hiera-tiny")
-TrackerOnnxExporter().export(settings, Path("exports/sam2_tracker"))
-tracker = dataclasses.replace(
-    settings,
-    weights_path="exports/sam2_tracker",
-    execution=dataclasses.replace(settings.execution, runtime=RuntimeKind.ONNX),
-).build()
+ObjectTrackerOnnxExporter().export(settings, Path("exports/sam2_tracker"))
+tracker = ObjectTrackerLoader.load(
+    dataclasses.replace(settings, weights=WeightsSettings(name="exports/sam2_tracker"), execution=onnx)
+)
 ```
 
-`ConceptTrackerOnnxExporter` exports SAM 3 video as the concept graphs (with the tracker neck in the vision graph) plus the
-tracker graphs, keeping only the small heads of its tracker as weights.
+`ConceptTrackerOnnxExporter` exports SAM 3 video as the concept parts (with the tracker neck in the vision part) plus the
+tracker parts, keeping only the small heads of its tracker as weights.
 
 Command-line examples for every interface are in [examples/](examples/README.md).
 

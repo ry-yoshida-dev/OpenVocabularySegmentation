@@ -11,10 +11,10 @@ white, and 16-bit, 32-bit and float grayscale images are stretched from their mi
 
 | Component | Description |
 | --------- | ----------- |
-| [rgb.py](./rgb.py) | `RgbImage`: converts an `ImageInput` of ImageContainer into the RGB PIL image a model reads. |
+| [rgb_converter.py](./rgb_converter.py) | `RgbConverter`: converts an `ImageInput` of ImageContainer into the RGB PIL image a model reads, and checks that the frames of a video share one size. |
 
 ## Examples
 
 ```python
-rgb = RgbImage.from_input(ImageContainer.register(cv2.imread("frame.png"), ChannelOrder.BGR))
+rgb = RgbConverter.from_input(ImageContainer.register(cv2.imread("frame.png"), ChannelOrder.BGR))
 ```

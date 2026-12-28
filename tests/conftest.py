@@ -43,10 +43,10 @@ from transformers import (
 from transformers.models.sam.configuration_sam import SamMaskDecoderConfig, SamPromptEncoderConfig, SamVisionConfig
 
 from open_vocabulary_segmentation import (
+    ObjectTrackerBackend,
     Prompt,
     PromptableBackend,
     TextQuery,
-    TrackerBackend,
     VisualQuery,
     VisualReference,
 )
@@ -444,17 +444,17 @@ def save_edgetam_video(directory: Path) -> None:
 
 
 @pytest.fixture(scope="session")
-def tracker_checkpoints(tmp_path_factory: pytest.TempPathFactory) -> dict[TrackerBackend, Path]:
+def tracker_checkpoints(tmp_path_factory: pytest.TempPathFactory) -> dict[ObjectTrackerBackend, Path]:
     """
     Tiny random video checkpoints of every tracker backend with their processors, by backend.
     """
     directory: Path = tmp_path_factory.mktemp("tracker_checkpoints")
-    savers: dict[TrackerBackend, Callable[[Path], None]] = {
-        TrackerBackend.SAM2: save_sam2_video,
-        TrackerBackend.SAM3: save_sam3_tracker_video,
-        TrackerBackend.EDGETAM: save_edgetam_video,
+    savers: dict[ObjectTrackerBackend, Callable[[Path], None]] = {
+        ObjectTrackerBackend.SAM2: save_sam2_video,
+        ObjectTrackerBackend.SAM3: save_sam3_tracker_video,
+        ObjectTrackerBackend.EDGETAM: save_edgetam_video,
     }
-    checkpoints: dict[TrackerBackend, Path] = {}
+    checkpoints: dict[ObjectTrackerBackend, Path] = {}
     for backend, save in savers.items():
         torch.manual_seed(0)
         checkpoints[backend] = directory / backend.value

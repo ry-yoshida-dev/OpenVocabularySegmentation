@@ -4,12 +4,14 @@ from array_type import BoolArray, FloatArray, Int64Array
 from geometry import Box2DFormat, Boxes2D
 from huggingface_hub import try_to_load_from_cache
 from image_container import BinaryImage
+from model_downloader import WeightsSettings
 from PIL import Image, ImageDraw
 
 from open_vocabulary_segmentation import (
     AutomaticMaskGenerator,
     BoxExemplars,
     ConceptFrame,
+    ConceptTrackerLoader,
     ConceptTrackerSettings,
     ConceptTrackingParameters,
     DetectionThresholds,
@@ -22,22 +24,24 @@ from open_vocabulary_segmentation import (
     ObjectAppearance,
     ObjectPrompt,
     ObjectSegmentationResult,
+    ObjectTrackerBackend,
+    ObjectTrackerLoader,
     ObjectTrackerSettings,
+    ObjectTrackingSession,
     OpenVocabularySegmenter,
     Prompt,
     PromptableBackend,
     PromptableSegmenter,
+    PromptableSegmenterLoader,
     PromptableSegmenterSettings,
     PropagationDirection,
     RuntimeSettings,
     SegmentationResult,
-    SegmentationThresholds,
     SegmenterBackend,
+    SegmenterLoader,
     SegmenterSettings,
     SemanticSegmentationResult,
     TrackedFrame,
-    TrackerBackend,
-    TrackingSession,
 )
 from open_vocabulary_segmentation.backends.sam3 import Sam3Segmenter
 
@@ -57,8 +61,8 @@ FLORENCE2_BACKENDS: frozenset[SegmenterBackend] = frozenset(
 )
 
 
-def skip_if_gated(weights_path: str) -> None:
-    if weights_path == GATED_SAM3_WEIGHTS and not isinstance(
+def skip_if_gated(weights_name: str) -> None:
+    if weights_name == GATED_SAM3_WEIGHTS and not isinstance(
         try_to_load_from_cache(GATED_SAM3_WEIGHTS, "config.json"), str
     ):
         pytest.skip(f"{GATED_SAM3_WEIGHTS} is gated; download it once after `hf auth login`.")
@@ -97,24 +101,24 @@ def assert_box_near(pixel_xyxy: Int64Array, expected_xyxy: tuple[int, int, int, 
 def build_grounding_dino_settings() -> DetectorSettings:
     return DetectorSettings(
         backend=DetectorBackend.GROUNDING_DINO,
-        weights_path="IDEA-Research/grounding-dino-tiny",
+        weights=WeightsSettings(name="IDEA-Research/grounding-dino-tiny"),
         thresholds=DetectionThresholds(confidence_threshold=0.3, nms_iou_threshold=0.5),
         execution=RuntimeSettings(device=Device.CPU),
     )
 
 
-def build_settings(backend: SegmenterBackend, weights_path: str) -> SegmenterSettings:
+def build_settings(backend: SegmenterBackend, weights_name: str) -> SegmenterSettings:
     return SegmenterSettings(
         backend=backend,
-        weights_path=weights_path,
-        thresholds=SegmentationThresholds(confidence_threshold=0.3, nms_iou_threshold=0.5),
+        weights=WeightsSettings(name=weights_name),
+        thresholds=DetectionThresholds(confidence_threshold=0.3, nms_iou_threshold=0.5),
         box_detector=build_grounding_dino_settings() if backend.is_box_prompted else None,
-        execution=RuntimeSettings(batch_size=2, device=Device.CPU),
+        execution=RuntimeSettings(device=Device.CPU, batch_size=2),
     )
 
 
 @pytest.mark.parametrize(
-    ("backend", "weights_path"),
+    ("backend", "weights_name"),
     [
         (SegmenterBackend.SAM, "facebook/sam-vit-base"),
         (SegmenterBackend.SAM2, "facebook/sam2.1-hiera-tiny"),
@@ -125,9 +129,9 @@ def build_settings(backend: SegmenterBackend, weights_path: str) -> SegmenterSet
         (SegmenterBackend.FLORENCE2_REFERRING, FLORENCE2_WEIGHTS),
     ],
 )
-def test_real_model_segments_a_circle(backend: SegmenterBackend, weights_path: str) -> None:
-    skip_if_gated(weights_path)
-    segmenter: OpenVocabularySegmenter = build_settings(backend, weights_path).build()
+def test_real_model_segments_a_circle(backend: SegmenterBackend, weights_name: str) -> None:
+    skip_if_gated(weights_name)
+    segmenter: OpenVocabularySegmenter = SegmenterLoader.load(build_settings(backend, weights_name))
     images: list[Image.Image] = [build_circle_image(), Image.new("RGB", (IMAGE_WIDTH, IMAGE_HEIGHT), (255, 255, 255))]
     results: list[SegmentationResult] = segmenter.segment_images(images, Prompt.from_class_names(("circle",)))
     assert len(results) == len(images)
@@ -142,7 +146,7 @@ def test_real_model_segments_a_circle(backend: SegmenterBackend, weights_path: s
 
 
 @pytest.mark.parametrize(
-    ("backend", "weights_path"),
+    ("backend", "weights_name"),
     [
         (PromptableBackend.SAM, "facebook/sam-vit-base"),
         (PromptableBackend.SAM2, "facebook/sam2.1-hiera-tiny"),
@@ -150,11 +154,13 @@ def test_real_model_segments_a_circle(backend: SegmenterBackend, weights_path: s
         (PromptableBackend.EDGETAM, EDGETAM_WEIGHTS),
     ],
 )
-def test_promptable_model_segments_points_boxes_and_refinements(backend: PromptableBackend, weights_path: str) -> None:
-    skip_if_gated(weights_path)
-    segmenter: PromptableSegmenter = PromptableSegmenterSettings(
-        backend=backend, weights_path=weights_path, execution=RuntimeSettings(device=Device.CPU)
-    ).build()
+def test_promptable_model_segments_points_boxes_and_refinements(backend: PromptableBackend, weights_name: str) -> None:
+    skip_if_gated(weights_name)
+    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(
+        PromptableSegmenterSettings(
+            backend=backend, weights=WeightsSettings(name=weights_name), execution=RuntimeSettings(device=Device.CPU)
+        )
+    )
     encoding = segmenter.encode(build_circle_image())
     result: ObjectSegmentationResult = segmenter.segment(
         encoding,
@@ -172,7 +178,7 @@ def test_promptable_model_segments_points_boxes_and_refinements(backend: Prompta
 
 
 @pytest.mark.parametrize(
-    ("backend", "weights_path", "is_distractor_drawn"),
+    ("backend", "weights_name", "is_distractor_drawn"),
     [
         (PromptableBackend.SAM, "facebook/sam-vit-base", False),
         (PromptableBackend.SAM2, "facebook/sam2.1-hiera-tiny", True),
@@ -181,12 +187,14 @@ def test_promptable_model_segments_points_boxes_and_refinements(backend: Prompta
     ],
 )
 def test_appearance_finds_the_reference_object_on_another_image(
-    backend: PromptableBackend, weights_path: str, is_distractor_drawn: bool
+    backend: PromptableBackend, weights_name: str, is_distractor_drawn: bool
 ) -> None:
-    skip_if_gated(weights_path)
-    segmenter: PromptableSegmenter = PromptableSegmenterSettings(
-        backend=backend, weights_path=weights_path, execution=RuntimeSettings(device=Device.CPU)
-    ).build()
+    skip_if_gated(weights_name)
+    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(
+        PromptableSegmenterSettings(
+            backend=backend, weights=WeightsSettings(name=weights_name), execution=RuntimeSettings(device=Device.CPU)
+        )
+    )
     appearance: ObjectAppearance = segmenter.learn_appearance(build_circle_image(), BinaryImage(value=circle_mask()))
     target: Image.Image = Image.new("RGB", (400, 300), (255, 255, 255))
     if is_distractor_drawn:
@@ -203,11 +211,13 @@ def test_appearance_finds_the_reference_object_on_another_image(
 
 
 def test_florence2_segments_boxes() -> None:
-    segmenter: PromptableSegmenter = PromptableSegmenterSettings(
-        backend=PromptableBackend.FLORENCE2,
-        weights_path=FLORENCE2_WEIGHTS,
-        execution=RuntimeSettings(device=Device.CPU),
-    ).build()
+    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(
+        PromptableSegmenterSettings(
+            backend=PromptableBackend.FLORENCE2,
+            weights=WeightsSettings(name=FLORENCE2_WEIGHTS),
+            execution=RuntimeSettings(device=Device.CPU),
+        )
+    )
     result: ObjectSegmentationResult = segmenter.segment(
         build_circle_image(), [ObjectPrompt.from_coordinates(box_xyxy=(85, 45, 235, 195))]
     )
@@ -216,11 +226,13 @@ def test_florence2_segments_boxes() -> None:
 
 
 def test_automatic_mask_generation_finds_the_circle() -> None:
-    segmenter: PromptableSegmenter = PromptableSegmenterSettings(
-        backend=PromptableBackend.SAM2,
-        weights_path="facebook/sam2.1-hiera-tiny",
-        execution=RuntimeSettings(device=Device.CPU),
-    ).build()
+    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(
+        PromptableSegmenterSettings(
+            backend=PromptableBackend.SAM2,
+            weights=WeightsSettings(name="facebook/sam2.1-hiera-tiny"),
+            execution=RuntimeSettings(device=Device.CPU),
+        )
+    )
     result: MaskGenerationResult = AutomaticMaskGenerator(
         segmenter, MaskGenerationOptions(points_per_side=8, predicted_iou_threshold=0.8)
     ).generate(build_circle_image())
@@ -228,20 +240,22 @@ def test_automatic_mask_generation_finds_the_circle() -> None:
 
 
 @pytest.mark.parametrize(
-    ("backend", "weights_path"),
+    ("backend", "weights_name"),
     [
-        (TrackerBackend.SAM2, "facebook/sam2.1-hiera-tiny"),
-        (TrackerBackend.SAM3, GATED_SAM3_WEIGHTS),
-        (TrackerBackend.EDGETAM, EDGETAM_WEIGHTS),
+        (ObjectTrackerBackend.SAM2, "facebook/sam2.1-hiera-tiny"),
+        (ObjectTrackerBackend.SAM3, GATED_SAM3_WEIGHTS),
+        (ObjectTrackerBackend.EDGETAM, EDGETAM_WEIGHTS),
     ],
 )
-def test_object_tracker_follows_a_moving_circle(backend: TrackerBackend, weights_path: str) -> None:
-    skip_if_gated(weights_path)
-    tracker = ObjectTrackerSettings(
-        backend=backend, weights_path=weights_path, execution=RuntimeSettings(device=Device.CPU)
-    ).build()
+def test_object_tracker_follows_a_moving_circle(backend: ObjectTrackerBackend, weights_name: str) -> None:
+    skip_if_gated(weights_name)
+    tracker = ObjectTrackerLoader.load(
+        ObjectTrackerSettings(
+            backend=backend, weights=WeightsSettings(name=weights_name), execution=RuntimeSettings(device=Device.CPU)
+        )
+    )
     frames: list[Image.Image] = build_moving_frames(4)
-    session: TrackingSession = tracker.start_session(frames)
+    session: ObjectTrackingSession = tracker.start_session(frames)
     session.prompt_object(1, 7, ObjectPrompt.from_coordinates(positive_points=[(100, 120)]))
     tracked: dict[int, TrackedFrame] = {
         frame.frame_index: frame for frame in session.propagate(PropagationDirection.BIDIRECTIONAL)
@@ -258,7 +272,7 @@ def test_object_tracker_follows_a_moving_circle(backend: TrackerBackend, weights
         frame.frame_index for frame in session.propagate(PropagationDirection.BACKWARD, start_frame_index=2)
     ]
     assert backward == [2, 1, 0]
-    stream: TrackingSession = tracker.start_stream()
+    stream: ObjectTrackingSession = tracker.start_stream()
     stream.track_next(frames[0], {1: ObjectPrompt.from_coordinates(box_xyxy=(48, 88, 112, 152))})
     last: TrackedFrame = stream.track_next(frames[1])
     assert iou(last.object(1).mask, circle_mask(100, 120, 30)) >= MIN_IOU
@@ -266,12 +280,14 @@ def test_object_tracker_follows_a_moving_circle(backend: TrackerBackend, weights
 
 def test_concept_tracker_keeps_identities() -> None:
     skip_if_gated(GATED_SAM3_WEIGHTS)
-    tracker = ConceptTrackerSettings(
-        weights_path=GATED_SAM3_WEIGHTS,
-        confidence_threshold=0.3,
-        parameters=ConceptTrackingParameters(hotstart_delay=0),
-        execution=RuntimeSettings(device=Device.CPU),
-    ).build()
+    tracker = ConceptTrackerLoader.load(
+        ConceptTrackerSettings(
+            weights=WeightsSettings(name=GATED_SAM3_WEIGHTS),
+            confidence_threshold=0.3,
+            parameters=ConceptTrackingParameters(hotstart_delay=0),
+            execution=RuntimeSettings(device=Device.CPU),
+        )
+    )
     session = tracker.start_session(build_moving_frames(3), Prompt.from_class_names(("red circle",)))
     frames: list[ConceptFrame] = list(session.propagate())
     assert [frame.frame_index for frame in frames] == [0, 1, 2]
@@ -294,7 +310,7 @@ def test_concept_tracker_keeps_identities() -> None:
 
 def test_sam3_exemplars_and_semantics() -> None:
     skip_if_gated(GATED_SAM3_WEIGHTS)
-    segmenter: OpenVocabularySegmenter = build_settings(SegmenterBackend.SAM3, GATED_SAM3_WEIGHTS).build()
+    segmenter: OpenVocabularySegmenter = SegmenterLoader.load(build_settings(SegmenterBackend.SAM3, GATED_SAM3_WEIGHTS))
     assert isinstance(segmenter, Sam3Segmenter)
     image: Image.Image = Image.new("RGB", (IMAGE_WIDTH, IMAGE_HEIGHT), (255, 255, 255))
     drawing: ImageDraw.ImageDraw = ImageDraw.Draw(image)

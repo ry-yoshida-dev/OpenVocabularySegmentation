@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from dataclasses import InitVar, dataclass, field
 
-from image_size import ImageSize
+from image_tools import ImageSize
 from open_vocabulary_detector import Prompt
 
 from .boxes import BoxExemplars

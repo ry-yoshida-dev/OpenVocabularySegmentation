@@ -13,12 +13,14 @@ import argparse
 from pathlib import Path
 
 from image_container import ArrayImageContainer, ImageContainerType
+from model_downloader import WeightsSettings
 from segment_directory import parse_prompt
 from track_video import frame_rate_of, read_frames, write_video
 
 from open_vocabulary_segmentation import (
     ConceptFrame,
     ConceptTracker,
+    ConceptTrackerLoader,
     ConceptTrackerSettings,
     ConceptTrackingSession,
     Device,
@@ -64,11 +66,13 @@ def main() -> None:
     parser.add_argument("--precision", type=Precision, choices=list(Precision), default=Precision.FLOAT32)
     arguments: argparse.Namespace = parser.parse_args()
 
-    tracker: ConceptTracker = ConceptTrackerSettings(
-        weights_path=arguments.weights,
-        confidence_threshold=arguments.confidence_threshold,
-        execution=RuntimeSettings(device=arguments.device, precision=arguments.precision),
-    ).build()
+    tracker: ConceptTracker = ConceptTrackerLoader.load(
+        ConceptTrackerSettings(
+            weights=WeightsSettings(name=arguments.weights),
+            confidence_threshold=arguments.confidence_threshold,
+            execution=RuntimeSettings(device=arguments.device, precision=arguments.precision),
+        )
+    )
     prompt: Prompt = parse_prompt(arguments.classes)
     renderer: MaskOverlayRenderer = MaskOverlayRenderer()
     rendered: dict[int, ArrayImageContainer] = {}

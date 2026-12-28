@@ -1,10 +1,8 @@
-from dataclasses import dataclass
 from typing import cast
 
 from transformers.models.sam3_video.modeling_sam3_video import Sam3VideoInferenceSession
 
 
-@dataclass(frozen=True)
 class FusionStatePruner:
     """
     Frees the detection-tracking fusion records of a streamed SAM 3 video session that are never read again.
@@ -14,7 +12,8 @@ class FusionStatePruner:
     removed track are deleted with it.
     """
 
-    def prune(self, inference_session: Sam3VideoInferenceSession, frame_index: int) -> None:
+    @staticmethod
+    def prune(inference_session: Sam3VideoInferenceSession, frame_index: int) -> None:
         """
         Free the per-frame records older than ``frame_index``.
 
@@ -35,7 +34,8 @@ class FusionStatePruner:
         inference_session.unmatched_frame_inds.clear()
         inference_session.overlap_pair_to_frame_inds.clear()
 
-    def forget_track(self, inference_session: Sam3VideoInferenceSession, track_id: int) -> None:
+    @staticmethod
+    def forget_track(inference_session: Sam3VideoInferenceSession, track_id: int) -> None:
         """
         Delete the per-track records of a track removed from a stream.
 

@@ -11,7 +11,7 @@ class DecodedMasks:
     Attributes
     ----------
     low_resolution_logits : torch.Tensor
-        Mask logits in the model input frame as float32 on the CPU, shape (N, K, h, w) with K masks per prompt.
+        Mask logits in the model input as float32 on the CPU, shape (N, K, h, w) with K masks per prompt.
     iou_scores : torch.Tensor
         Predicted IoU of every mask as float32 on the CPU, shape (N, K).
 

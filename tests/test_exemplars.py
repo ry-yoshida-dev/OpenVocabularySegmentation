@@ -11,8 +11,8 @@ from open_vocabulary_segmentation import (
     Prompt,
     SegmentationResult,
 )
-from open_vocabulary_segmentation.backends.sam3.exemplar_tensors import ExemplarTensors
-from open_vocabulary_segmentation.backends.sam3.prediction import Sam3Prediction
+from open_vocabulary_segmentation.backends.sam3 import PromptEncoder
+from open_vocabulary_segmentation.backends.sam3.prediction_accumulator import Sam3PredictionAccumulator
 
 IMAGE_SIZE: ImageSize = ImageSize(width=100, height=50)
 
@@ -56,35 +56,36 @@ def test_image_exemplars_are_keyed_by_stripped_class_names() -> None:
         ImageExemplars({})
 
 
-def test_exemplar_tensors_are_normalized_cxcywh_and_padded() -> None:
-    first: BoxExemplars = BoxExemplars(positive_boxes=boxes([[0, 0, 50, 50]]), negative_boxes=boxes([[50, 0, 100, 50]]))
-    second: BoxExemplars = BoxExemplars(positive_boxes=boxes([[0, 0, 10, 10]]))
-    tensors: ExemplarTensors = ExemplarTensors.build([first, second], [IMAGE_SIZE, ImageSize(width=20, height=20)])
-    assert tuple(tensors.boxes.shape) == (2, 2, 4)
-    assert tensors.boxes[0, 0].tolist() == pytest.approx([0.25, 0.5, 0.5, 1.0])
-    assert tensors.boxes[1, 0].tolist() == pytest.approx([0.25, 0.25, 0.5, 0.5])
-    assert tensors.boxes.dtype == torch.float32
-    assert tensors.labels.tolist() == [[1, 0], [1, ExemplarTensors.PADDING_LABEL]]
-    with pytest.raises(ValueError, match="expected exemplars for 1 images"):
-        ExemplarTensors.build([first, second], [IMAGE_SIZE])
+def test_box_inputs_are_normalized_cxcywh_with_labels() -> None:
+    exemplars: BoxExemplars = BoxExemplars(
+        positive_boxes=boxes([[0, 0, 50, 50]]), negative_boxes=boxes([[50, 0, 100, 50]])
+    )
+    inputs = PromptEncoder.box_inputs(exemplars, IMAGE_SIZE)
+    assert inputs["boxes"].tolist() == [[[0.25, 0.5, 0.5, 1.0], [0.75, 0.5, 0.5, 1.0]]]
+    assert inputs["boxes"].dtype == torch.float32
+    assert inputs["box_labels"].tolist() == [[1, 0]]
 
 
-def test_sam3_prediction_merges_query_runs() -> None:
+def test_sam3_prediction_accumulator_merges_query_runs() -> None:
     prompt: Prompt = Prompt.from_texts({"car": ("car", "suv"), "dog": ("dog",)})
-    prediction: Sam3Prediction = Sam3Prediction.start(prompt, [IMAGE_SIZE], is_semantic_requested=True)
+    accumulator: Sam3PredictionAccumulator = Sam3PredictionAccumulator.start(
+        prompt, [IMAGE_SIZE], is_semantic_requested=True
+    )
     masks: BoolArray = np.zeros((1, 50, 100), dtype=np.bool_)
     masks[0, :10, :10] = True
-    prediction.add_instances(0, masks, np.array([0.8]), np.array([1]))
-    prediction.add_instances(0, np.zeros((0, 50, 100), dtype=np.bool_), np.zeros(0), np.zeros(0, dtype=np.int64))
-    prediction.add_semantic(0, 0, np.full((50, 100), 0.2, dtype=np.float32))
-    prediction.add_semantic(0, 0, np.full((50, 100), 0.6, dtype=np.float32))
-    instances: SegmentationResult = prediction.instances[0]
+    accumulator.add_instances(0, masks, np.array([0.8]), np.array([1]))
+    accumulator.add_instances(0, np.zeros((0, 50, 100), dtype=np.bool_), np.zeros(0), np.zeros(0, dtype=np.int64))
+    accumulator.add_semantic(0, 0, np.full((50, 100), 0.2, dtype=np.float32))
+    accumulator.add_semantic(0, 0, np.full((50, 100), 0.6, dtype=np.float32))
+    instances: SegmentationResult = accumulator.instances[0]
     assert instances.class_names == ("car", "dog")
     assert instances.query_ids.tolist() == [1]
-    probabilities = prediction.semantics[0].class_probabilities
+    probabilities = accumulator.semantics[0].class_probabilities
     assert float(probabilities[0, 0, 0]) == pytest.approx(0.6)
     assert float(probabilities[1, 0, 0]) == pytest.approx(0.0)
-    plain: Sam3Prediction = Sam3Prediction.start(prompt, [IMAGE_SIZE], is_semantic_requested=False)
+    plain: Sam3PredictionAccumulator = Sam3PredictionAccumulator.start(
+        prompt, [IMAGE_SIZE], is_semantic_requested=False
+    )
     assert len(plain.instances[0]) == 0
     with pytest.raises(ValueError, match="not requested"):
         plain.add_semantic(0, 0, np.zeros((50, 100), dtype=np.float32))

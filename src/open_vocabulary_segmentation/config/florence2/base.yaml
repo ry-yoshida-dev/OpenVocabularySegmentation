@@ -1,6 +1,10 @@
 segmenter:
   backend: florence2
-  weights_path: florence-community/Florence-2-base
+  weights:
+    name: florence-2-base
+    license: null
+    revision: null
+    is_pickle_allowed: false
   thresholds:
     confidence_threshold: 0.0
     nms_iou_threshold: 0.5

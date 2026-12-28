@@ -5,7 +5,7 @@ from geometry import Box2DFormat
 from image_container import BinaryImage
 
 from open_vocabulary_segmentation import ImageSize, Prompt, SegmentationResult, TextQuery
-from open_vocabulary_segmentation.result import MaskOverlap
+from open_vocabulary_segmentation.results import MaskIouCalculator
 
 IMAGE_SIZE: ImageSize = ImageSize(width=10, height=8)
 PROMPT: Prompt = Prompt.from_texts({"car": ("car", "suv"), "dog": ("dog",)})
@@ -116,10 +116,10 @@ def test_empty_and_validation() -> None:
         )
 
 
-def test_mask_overlap_counts_only_inside_box_intersections() -> None:
+def test_mask_iou_counts_only_inside_box_intersections() -> None:
     masks: BoolArray = np.stack([rectangle(0, 0, 4, 4), rectangle(2, 2, 6, 6), rectangle(7, 6, 9, 8)])
     pixel_xyxy: Int64Array = np.array([[0, 0, 4, 4], [2, 2, 6, 6], [7, 6, 9, 8]], dtype=np.int64)
-    overlaps = MaskOverlap.pairwise_iou(masks, pixel_xyxy)
+    overlaps = MaskIouCalculator.pairwise_iou(masks, pixel_xyxy)
     assert overlaps[0, 1] == pytest.approx(4 / 28)
     assert overlaps[1, 0] == pytest.approx(4 / 28)
     assert overlaps[0, 2] == 0.0

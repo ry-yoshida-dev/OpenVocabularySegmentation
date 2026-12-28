@@ -1,6 +1,10 @@
 promptable_segmenter:
   backend: sam
-  weights_path: facebook/sam-vit-base
+  weights:
+    name: sam-vit-base
+    license: null
+    revision: null
+    is_pickle_allowed: false
   decode_batch_size: 64
   execution:
     device: auto

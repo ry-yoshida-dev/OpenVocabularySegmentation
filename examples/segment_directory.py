@@ -4,7 +4,7 @@ Segment a fixed set of classes in every image of a directory and save mask overl
 Usage
 -----
 python examples/segment_directory.py IMAGE_DIR OUTPUT_DIR --backend florence2 \
-    --weights florence-community/Florence-2-base --classes person bus
+    --weights florence-2-base --classes person bus
 
 A class written as ``name:query,query`` (e.g. ``car:car,suv,taxi``) is queried by each phrase and reported as ``name``.
 Box-prompted backends (``sam``, ``sam2``) also need ``--box-detector-backend`` and ``--box-detector-weights``.
@@ -14,6 +14,7 @@ import argparse
 from pathlib import Path
 
 from image_container import ChannelOrder, HighBitDepth, ImageContainer, PILImageContainer
+from model_downloader import WeightsSettings
 from PIL import Image
 
 from open_vocabulary_segmentation import (
@@ -28,8 +29,8 @@ from open_vocabulary_segmentation import (
     PromptQuery,
     RuntimeSettings,
     SegmentationResult,
-    SegmentationThresholds,
     SegmenterBackend,
+    SegmenterLoader,
     SegmenterSettings,
     TextQuery,
     VisualQuery,
@@ -129,12 +130,12 @@ def build_box_detector(arguments: argparse.Namespace) -> DetectorSettings | None
         raise ValueError(f"{backend} needs --box-detector-backend and --box-detector-weights.")
     return DetectorSettings(
         backend=arguments.box_detector_backend,
-        weights_path=arguments.box_detector_weights,
+        weights=WeightsSettings(name=arguments.box_detector_weights),
         thresholds=DetectionThresholds(
             confidence_threshold=arguments.box_confidence_threshold, nms_iou_threshold=arguments.box_nms_iou_threshold
         ),
         execution=RuntimeSettings(
-            batch_size=arguments.batch_size, device=arguments.device, precision=arguments.precision
+            device=arguments.device, precision=arguments.precision, batch_size=arguments.batch_size
         ),
     )
 
@@ -169,17 +170,19 @@ def main() -> None:
     output_directory: Path = arguments.output_directory
     output_directory.mkdir(parents=True, exist_ok=True)
 
-    segmenter: OpenVocabularySegmenter = SegmenterSettings(
-        backend=arguments.backend,
-        weights_path=arguments.weights,
-        thresholds=SegmentationThresholds(
-            confidence_threshold=arguments.confidence_threshold, nms_iou_threshold=arguments.nms_iou_threshold
-        ),
-        box_detector=build_box_detector(arguments),
-        execution=RuntimeSettings(
-            batch_size=arguments.batch_size, device=arguments.device, precision=arguments.precision
-        ),
-    ).build()
+    segmenter: OpenVocabularySegmenter = SegmenterLoader.load(
+        SegmenterSettings(
+            backend=arguments.backend,
+            weights=WeightsSettings(name=arguments.weights),
+            thresholds=DetectionThresholds(
+                confidence_threshold=arguments.confidence_threshold, nms_iou_threshold=arguments.nms_iou_threshold
+            ),
+            box_detector=build_box_detector(arguments),
+            execution=RuntimeSettings(
+                device=arguments.device, precision=arguments.precision, batch_size=arguments.batch_size
+            ),
+        )
+    )
     prompt: Prompt = parse_prompt(arguments.classes)
 
     renderer: MaskOverlayRenderer = MaskOverlayRenderer()

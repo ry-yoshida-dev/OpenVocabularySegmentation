@@ -1,7 +1,11 @@
 mask_generator:
   segmenter:
     backend: sam2
-    weights_path: facebook/sam2.1-hiera-small
+    weights:
+      name: sam2.1-hiera-small
+      license: null
+      revision: null
+      is_pickle_allowed: false
     decode_batch_size: 64
     execution:
       device: auto

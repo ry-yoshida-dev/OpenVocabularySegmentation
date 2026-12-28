@@ -4,7 +4,7 @@ from array_type import BoolArray, Float64Array
 from open_vocabulary_detector.backends.florence2 import LocationParser
 
 from open_vocabulary_segmentation import ImageSize
-from open_vocabulary_segmentation.backends.florence2 import LocationTokens, PolygonParser, PolygonRasterizer
+from open_vocabulary_segmentation.backends.florence2 import LocationTokenWriter, PolygonParser, PolygonRasterizer
 
 
 def test_parse_reads_point_pairs_at_bin_centers() -> None:
@@ -43,7 +43,7 @@ def test_rasterize_fills_the_union_of_polygons() -> None:
 def test_location_tokens_round_trip_parsed_boxes() -> None:
     generated_text: str = "</s><s>cat<loc_8><loc_114><loc_497><loc_999></s>"
     normalized_xyxy: Float64Array = LocationParser.parse(generated_text)[0]
-    assert LocationTokens.encode_box(normalized_xyxy) == "<loc_8><loc_114><loc_497><loc_999>"
-    assert LocationTokens.encode_box(np.array([-0.1, 0.0, 1.0, 1.2])) == "<loc_0><loc_0><loc_999><loc_999>"
+    assert LocationTokenWriter.encode_box(normalized_xyxy) == "<loc_8><loc_114><loc_497><loc_999>"
+    assert LocationTokenWriter.encode_box(np.array([-0.1, 0.0, 1.0, 1.2])) == "<loc_0><loc_0><loc_999><loc_999>"
     with pytest.raises(ValueError, match="shape"):
-        LocationTokens.encode_box(np.zeros(3))
+        LocationTokenWriter.encode_box(np.zeros(3))

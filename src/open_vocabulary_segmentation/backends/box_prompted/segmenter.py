@@ -1,88 +1,73 @@
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from typing import ClassVar
 
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
 from geometry import Box2D, Box2DFormat
+from image_tools import ImageSize
+from license_kit import LicenseCombination, LicenseExpression
 from open_vocabulary_detector import (
     DetectionResult,
-    DetectorSettings,
-    ImageSize,
     OpenVocabularyDetector,
     Prompt,
     PromptKind,
 )
 from PIL import Image
 
+from ...backends import SegmenterBackend
 from ...exemplars import ImageExemplars
 from ...object_prompt import ObjectPrompt
-from ...options import MaskOutput, SegmenterBackend
-from ...promptable import EncodedImage, PromptableSegmenter, PromptableSegmenterSettings
-from ...result import ObjectSegmentationResult, SegmentationResult
+from ...promptable import EncodedImage, MaskOutput, PromptableSegmenter
+from ...results import ObjectSegmentationResult, SegmentationResult
 from ...segmenter import OpenVocabularySegmenter
-from ...settings import SegmenterSettings
 
 
+@dataclass(eq=False)
 class BoxPromptedSegmenter(OpenVocabularySegmenter):
     """
     Open-vocabulary segmenter masking the boxes of an open-vocabulary detector with a promptable model
     (Grounded-SAM style).
 
-    The box detector from ``SegmenterSettings.box_detector`` finds the instances of the prompt, so the accepted query
+    The box detector finds the instances of the prompt, so the accepted query
     kinds, the confidences and the matched queries are those of the detector; its thresholds and NMS select the
     boxes. Boxes are clipped to the image, the images with at least one box are encoded together by the promptable
     segmenter of the backend, and every box becomes one mask of the single-mask head. Images without boxes skip the
     segmentation model.
+
+    The segmenter works under the licenses of both models at once.
+
+    Attributes
+    ----------
+    settings : SegmenterSettings
+        Settings the detector and segmenter were loaded from, with the batch size and thresholds.
+    license : LicenseExpression
+        Licenses of both models; not a parameter.
+    box_detector : OpenVocabularyDetector
+        Detector finding the boxes to mask.
+    mask_segmenter : PromptableSegmenter
+        Promptable segmenter masking the boxes, also usable for interactive prompts on the same weights.
+
+    Raises
+    ------
+    ValueError
+        If the settings are for another backend.
     """
 
     BACKENDS: ClassVar[frozenset[SegmenterBackend]] = frozenset(
         backend for backend in SegmenterBackend if backend.is_box_prompted
     )
 
-    def __init__(self, settings: SegmenterSettings) -> None:
-        """
-        Build the box detector and the promptable segmenter masking its boxes.
+    license: LicenseExpression = field(init=False)
+    box_detector: OpenVocabularyDetector
+    mask_segmenter: PromptableSegmenter
 
-        Parameters
-        ----------
-        settings : SegmenterSettings
-            Checkpoint, box detector, batching, device, precision and thresholds.
-
-        Raises
-        ------
-        ValueError
-            If the settings have no box detector or the checkpoint does not fit the backend.
-        """
-        super().__init__(settings)
-        box_detector_settings: DetectorSettings | None = settings.box_detector
-        if box_detector_settings is None or settings.backend.promptable_backend is None:
-            raise ValueError(f"{type(self).__name__} needs box_detector settings and a box-prompted backend.")
-        self._box_detector: OpenVocabularyDetector = box_detector_settings.build()
-        self._mask_segmenter: PromptableSegmenter = self._build_mask_segmenter(settings.promptable_settings())
-
-    @property
-    def box_detector(self) -> OpenVocabularyDetector:
-        """
-        Detector finding the boxes to mask.
-
-        Returns
-        -------
-        OpenVocabularyDetector
-            Detector built from ``settings.box_detector``.
-        """
-        return self._box_detector
-
-    @property
-    def mask_segmenter(self) -> PromptableSegmenter:
-        """
-        Promptable segmenter masking the boxes, also usable for interactive prompts on the same weights.
-
-        Returns
-        -------
-        PromptableSegmenter
-            Segmenter of the backend's promptable family.
-        """
-        return self._mask_segmenter
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        detector: LicenseExpression = self.box_detector.license
+        segmenter: LicenseExpression = self.mask_segmenter.license
+        # A combination may not repeat a license.
+        self.license = detector if detector == segmenter else LicenseCombination(parts=(detector, segmenter))
 
     @property
     def supported_prompt_kinds(self) -> frozenset[PromptKind]:
@@ -94,39 +79,17 @@ class BoxPromptedSegmenter(OpenVocabularySegmenter):
         frozenset[PromptKind]
             Kinds supported by the box detector.
         """
-        return self._box_detector.supported_prompt_kinds
-
-    def _build_mask_segmenter(self, settings: PromptableSegmenterSettings) -> PromptableSegmenter:
-        """
-        Load the promptable segmenter masking the boxes.
-
-        Parameters
-        ----------
-        settings : PromptableSegmenterSettings
-            Settings derived from the segmenter settings.
-
-        Returns
-        -------
-        PromptableSegmenter
-            Loaded segmenter.
-        """
-        return settings.build()
+        return self.box_detector.supported_prompt_kinds
 
     def _segment_mini_batch(
         self, images: Sequence[Image.Image], prompt: Prompt, exemplars: Sequence[ImageExemplars | None]
     ) -> list[SegmentationResult]:
-        # Both models take their batch sizes from the settings in use, which may be replaced after loading.
-        detector_settings: DetectorSettings | None = self.settings.box_detector
-        detections: list[DetectionResult] = self._box_detector.detect_images(
-            images, prompt, batch_size=None if detector_settings is None else detector_settings.execution.batch_size
-        )
+        detections: list[DetectionResult] = self.box_detector.detect_images(images, prompt)
         prompted_indices: list[int] = [index for index, detection in enumerate(detections) if len(detection)]
         encodings: dict[int, EncodedImage] = dict(
             zip(
                 prompted_indices,
-                self._mask_segmenter.encode_images(
-                    [images[index] for index in prompted_indices], batch_size=self.batch_size
-                ),
+                self.mask_segmenter.encode_images([images[index] for index in prompted_indices]),
                 strict=True,
             )
         )
@@ -164,6 +127,6 @@ class BoxPromptedSegmenter(OpenVocabularySegmenter):
             ObjectPrompt(box=Box2D.register(value=clipped[index], box2d_format=Box2DFormat.XYXY))
             for index in valid_indices.tolist()
         ]
-        result: ObjectSegmentationResult = self._mask_segmenter.segment(encoding, prompts, MaskOutput.SINGLE)
+        result: ObjectSegmentationResult = self.mask_segmenter.segment(encoding, prompts, MaskOutput.SINGLE)
         masks[valid_indices] = result.masks
         return masks

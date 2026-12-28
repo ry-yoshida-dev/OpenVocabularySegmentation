@@ -1,13 +1,17 @@
 from .encoded_image import EncodedImage
 from .input import PromptableInput
-from .model_frame import ModelFrame
+from .loader import PromptableSegmenterLoader
+from .mask_output import MaskOutput
+from .model_input_placement import ModelInputPlacement
 from .segmenter import PromptableSegmenter
 from .settings import PromptableSegmenterSettings
 
 __all__ = [
     "EncodedImage",
-    "ModelFrame",
+    "MaskOutput",
+    "ModelInputPlacement",
     "PromptableInput",
     "PromptableSegmenter",
+    "PromptableSegmenterLoader",
     "PromptableSegmenterSettings",
 ]

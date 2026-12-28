@@ -1,14 +1,13 @@
 from dataclasses import dataclass
 
-from array_type import BoolArray, Float64Array
+from array_type import BoolArray
 from geometry import Box2D
-from image_container import BinaryImage
 
-from ...result import MaskContour
+from ...results import ObjectMask
 
 
 @dataclass(frozen=True, eq=False)
-class TrackedObject:
+class TrackedObject(ObjectMask):
     """
     One tracked object on one video frame.
 
@@ -34,18 +33,6 @@ class TrackedObject:
     presence_score: float
 
     @property
-    def area(self) -> int:
-        """
-        Number of pixels of the object on the frame.
-
-        Returns
-        -------
-        int
-            Count of ``True`` pixels in ``mask``.
-        """
-        return int(self.mask.sum())
-
-    @property
     def is_visible(self) -> bool:
         """
         Whether the object has at least one pixel on the frame.
@@ -56,26 +43,3 @@ class TrackedObject:
             True if ``mask`` is not empty.
         """
         return bool(self.mask.any())
-
-    @property
-    def binary_image(self) -> BinaryImage:
-        """
-        Mask as an ``image_container.BinaryImage``, e.g. as the mask prompt of a correction.
-
-        Returns
-        -------
-        BinaryImage
-            Copy of ``mask``.
-        """
-        return BinaryImage(value=self.mask.copy())
-
-    def to_polygons(self) -> list[Float64Array]:
-        """
-        Outer boundary of every connected region of the mask.
-
-        Returns
-        -------
-        list[Float64Array]
-            Polygon vertices as ``(x, y)`` pixel coordinates, shape (P, 2) each; holes are not traced.
-        """
-        return MaskContour.polygons(self.mask)

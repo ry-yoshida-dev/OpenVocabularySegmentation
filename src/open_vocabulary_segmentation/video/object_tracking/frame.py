@@ -3,16 +3,14 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
-from geometry import Box2D, Box2DFormat
-from image_container import BinaryImage
-from image_size import ImageSize
+from image_tools import ImageSize
 
-from ...result import MaskBounds
+from ...results import MaskStack
 from .object import TrackedObject
 
 
 @dataclass(frozen=True, eq=False)
-class TrackedFrame:
+class TrackedFrame(MaskStack):
     """
     Masks of every tracked object on one video frame.
 
@@ -49,11 +47,7 @@ class TrackedFrame:
     def __post_init__(self) -> None:
         if self.frame_index < 0:
             raise ValueError(f"frame_index must not be negative. got {self.frame_index}")
-        expected_shape: tuple[int, int] = (self.image_size.height, self.image_size.width)
-        if self.masks.ndim != 3 or self.masks.shape[1:] != expected_shape:
-            raise ValueError(
-                f"masks must have shape (N, {expected_shape[0]}, {expected_shape[1]}). got {self.masks.shape}"
-            )
+        self._check_masks()
         object_count: int = int(self.masks.shape[0])
         if self.object_ids.shape != (object_count,) or self.presence_scores.shape != (object_count,):
             raise ValueError(
@@ -64,7 +58,6 @@ class TrackedFrame:
             raise ValueError(f"object_ids must be unique. got {self.object_ids.tolist()}")
         if bool(((self.presence_scores < 0.0) | (self.presence_scores > 1.0)).any()):
             raise ValueError(f"presence_scores must be in [0, 1]. got {self.presence_scores.tolist()}")
-        object.__setattr__(self, "pixel_xyxy", MaskBounds.pixel_xyxy(self.masks))
 
     @classmethod
     def empty(cls, frame_index: int, image_size: ImageSize) -> "TrackedFrame":
@@ -90,9 +83,6 @@ class TrackedFrame:
             presence_scores=np.zeros((0,), dtype=np.float64),
             image_size=image_size,
         )
-
-    def __len__(self) -> int:
-        return int(self.masks.shape[0])
 
     def __iter__(self) -> Iterator[TrackedObject]:
         for index in range(len(self)):
@@ -148,17 +138,6 @@ class TrackedFrame:
             image_size=self.image_size,
         )
 
-    def union_mask(self) -> BinaryImage:
-        """
-        Union of every object mask.
-
-        Returns
-        -------
-        BinaryImage
-            Pixels of any object; empty if there is none.
-        """
-        return BinaryImage(value=self.masks.any(axis=0))
-
     def object_map(self) -> Int64Array:
         """
         Label map of object identifiers.
@@ -170,10 +149,7 @@ class TrackedFrame:
         Int64Array
             Object id of each pixel, ``-1`` where no object lies, shape (H, W).
         """
-        object_map: Int64Array = np.full((self.image_size.height, self.image_size.width), -1, dtype=np.int64)
-        for index in range(len(self)):
-            object_map[self.masks[index]] = int(self.object_ids[index])
-        return object_map
+        return self._label_map(self.object_ids, range(len(self)))
 
     def _object_at(self, index: int) -> TrackedObject:
         is_empty: bool = not bool(self.masks[index].any())
@@ -181,11 +157,7 @@ class TrackedFrame:
             object_id=int(self.object_ids[index]),
             frame_index=self.frame_index,
             mask=self.masks[index],
-            box=(
-                None
-                if is_empty
-                else Box2D.register(value=self.pixel_xyxy[index].astype(np.float64), box2d_format=Box2DFormat.XYXY)
-            ),
+            box=(None if is_empty else self._box_at(index)),
             presence_score=float(self.presence_scores[index]),
         )
 

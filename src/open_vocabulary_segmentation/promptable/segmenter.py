@@ -1,22 +1,29 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Sequence
-from typing import ClassVar
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, ClassVar, Self
 
 import numpy as np
 from array_type import BoolArray
 from image_container import BinaryImage
-from image_size import ImageSize
+from image_tools import ImageSize
+from license_kit import LicenseExpression
 from PIL import Image
 
-from ..image import ImageInput, RgbImage
+from ..backends import PromptableBackend, PromptElement
+from ..image import ImageInput, RgbConverter
 from ..object_prompt import MaskLogits, ObjectAppearance, ObjectPrompt
-from ..options import MaskOutput, PromptableBackend, PromptElement
-from ..result import ObjectSegmentationResult
+from ..results import ObjectSegmentationResult
 from .encoded_image import EncodedImage
 from .input import PromptableInput
+from .mask_output import MaskOutput
 from .settings import PromptableSegmenterSettings
 
+if TYPE_CHECKING:
+    from ..backends.checkpoint import Checkpoint
 
+
+@dataclass(eq=False)
 class PromptableSegmenter(ABC):
     """
     Common base of every promptable segmenter: segments the single object each ``ObjectPrompt`` marks.
@@ -34,31 +41,51 @@ class PromptableSegmenter(ABC):
     ----------
     settings : PromptableSegmenterSettings
         Backend, weights, batching, device and precision.
-    source_weights_path : str
-        Checkpoint the model comes from, which encodings, mask logits and appearances name: an exported model is the
+    weights_name : str
+        Name of the weights, which encodings, mask logits and appearances record: an exported model has that of the
         checkpoint it was exported from, so its results and those of the checkpoint run with PyTorch mix.
+    license : LicenseExpression
+        License of the weights with the terms of their training datasets.
+
+    Raises
+    ------
+    ValueError
+        If the settings are for another backend.
     """
 
     BACKEND: ClassVar[PromptableBackend]
 
-    def __init__(self, settings: PromptableSegmenterSettings, source_weights_path: str | None = None) -> None:
+    settings: PromptableSegmenterSettings
+    weights_name: str
+    license: LicenseExpression
+
+    def __post_init__(self) -> None:
+        if self.settings.backend is not self.BACKEND:
+            raise ValueError(f"{type(self).__name__} needs {self.BACKEND} settings. got {self.settings.backend}")
+
+    @classmethod
+    @abstractmethod
+    def from_checkpoint(cls, settings: PromptableSegmenterSettings, checkpoint: "Checkpoint") -> Self:
         """
+        Load the model of a checkpoint and run it with PyTorch.
+
         Parameters
         ----------
         settings : PromptableSegmenterSettings
-            Backend, weights, batching, device and precision.
-        source_weights_path : str | None
-            Checkpoint the model comes from; None takes ``settings.weights_path``.
+            Backend, batching, device and precision.
+        checkpoint : Checkpoint
+            Checkpoint of ``settings.weights``.
+
+        Returns
+        -------
+        Self
+            Loaded segmenter.
 
         Raises
         ------
         ValueError
-            If the settings are for another backend.
+            If the settings are for another backend or the checkpoint has an architecture of another one.
         """
-        if settings.backend is not self.BACKEND:
-            raise ValueError(f"{type(self).__name__} needs {self.BACKEND} settings. got {settings.backend}")
-        self.settings: PromptableSegmenterSettings = settings
-        self.source_weights_path: str = settings.weights_path if source_weights_path is None else source_weights_path
 
     @property
     def supported_prompt_elements(self) -> frozenset[PromptElement]:
@@ -88,34 +115,24 @@ class PromptableSegmenter(ABC):
         """
         return self.encode_images([image])[0]
 
-    def encode_images(self, images: Sequence[ImageInput], *, batch_size: int | None = None) -> list[EncodedImage]:
+    def encode_images(self, images: Sequence[ImageInput]) -> list[EncodedImage]:
         """
-        Encode many images, processed in mini-batches.
+        Encode many images, ``settings.execution.batch_size`` per forward pass.
 
         Parameters
         ----------
         images : Sequence[ImageInput]
             Input images of arbitrary size.
-        batch_size : int | None
-            Most images per forward pass; None for ``settings.execution.batch_size``.
-
-        Raises
-        ------
-        ValueError
-            If ``batch_size`` is not positive.
 
         Returns
         -------
         list[EncodedImage]
             One encoding per image, in input order.
         """
-        if batch_size is not None and batch_size <= 0:
-            raise ValueError(f"batch_size must be positive. got {batch_size}")
-        pass_size: int = self.settings.execution.batch_size if batch_size is None else batch_size
         encodings: list[EncodedImage] = []
-        for start in range(0, len(images), pass_size):
-            mini_batch: Sequence[ImageInput] = images[start : start + pass_size]
-            encodings.extend(self._encode_mini_batch([RgbImage.from_input(image) for image in mini_batch]))
+        for start in range(0, len(images), self.settings.execution.batch_size):
+            mini_batch: Sequence[ImageInput] = images[start : start + self.settings.execution.batch_size]
+            encodings.extend(self._encode_mini_batch([RgbConverter.from_input(image) for image in mini_batch]))
         return encodings
 
     def learn_appearance(self, reference: PromptableInput, mask: BinaryImage) -> ObjectAppearance:
@@ -147,7 +164,7 @@ class PromptableSegmenter(ABC):
             reference_input = reference
             image_size = reference.image_size
         else:
-            reference_input = RgbImage.from_input(reference)
+            reference_input = RgbConverter.from_input(reference)
             image_size = ImageSize.from_image(reference_input)
         mask_value: BoolArray = np.asarray(mask.value, dtype=np.bool_)
         if mask_value.shape != (image_size.height, image_size.width):
@@ -353,9 +370,9 @@ class PromptableSegmenter(ABC):
             raise ValueError(f"{type(self).__name__} does not support appearance prompts.")
 
     def _validate_appearance(self, appearance: ObjectAppearance) -> None:
-        if not appearance.is_compatible_with(self.BACKEND, self.source_weights_path):
+        if not appearance.is_compatible_with(self.BACKEND, self.weights_name):
             raise ValueError(
-                f"appearances must come from this segmenter: got {appearance.backend} {appearance.weights_path}."
+                f"appearances must come from this segmenter: got {appearance.backend} {appearance.weights_name}."
             )
 
     def _encodings_of(self, images: Sequence[PromptableInput]) -> list[EncodedImage]:
@@ -363,16 +380,16 @@ class PromptableSegmenter(ABC):
             if isinstance(image, EncodedImage):
                 self._validate_encoding(image)
         raw_images: list[Image.Image] = [
-            RgbImage.from_input(image) for image in images if not isinstance(image, EncodedImage)
+            RgbConverter.from_input(image) for image in images if not isinstance(image, EncodedImage)
         ]
         encoded_raw: Iterator[EncodedImage] = iter(self._encode_mini_batch(raw_images) if raw_images else [])
         return [image if isinstance(image, EncodedImage) else next(encoded_raw) for image in images]
 
     def _validate_encoding(self, encoding: EncodedImage) -> None:
-        if encoding.backend is not self.BACKEND or encoding.weights_path != self.source_weights_path:
+        if encoding.backend is not self.BACKEND or encoding.weights_name != self.weights_name:
             raise ValueError(
-                f"the image was encoded by {encoding.backend} {encoding.weights_path}; this segmenter runs "
-                + f"{self.BACKEND} {self.source_weights_path}."
+                f"the image was encoded by {encoding.backend} {encoding.weights_name}; this segmenter runs "
+                + f"{self.BACKEND} {self.weights_name}."
             )
 
     def _validate_elements(self, prompts: Sequence[ObjectPrompt]) -> None:
@@ -394,10 +411,10 @@ class PromptableSegmenter(ABC):
         for prompt in prompts:
             prompt.validate_for(encoding.image_size)
             if isinstance(prompt.mask, MaskLogits) and not prompt.mask.is_compatible_with(
-                self.BACKEND, self.source_weights_path, encoding.image_size
+                self.BACKEND, self.weights_name, encoding.image_size
             ):
                 raise ValueError(
                     "mask logits must come from this segmenter and an image of the same size: got "
-                    + f"{prompt.mask.backend} {prompt.mask.weights_path} for a "
+                    + f"{prompt.mask.backend} {prompt.mask.weights_name} for a "
                     + f"{prompt.mask.image_size.width}x{prompt.mask.image_size.height} image."
                 )

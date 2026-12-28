@@ -1,13 +1,20 @@
 segmenter:
   backend: sam2
-  weights_path: facebook/sam2.1-hiera-large
+  weights:
+    name: sam2.1-hiera-large
+    license: null
+    revision: null
+    is_pickle_allowed: false
   thresholds:
     confidence_threshold: 0.0
     nms_iou_threshold: null
   box_detector:
     backend: grounding_dino
-    weights_path: IDEA-Research/grounding-dino-tiny
-    is_pickle_allowed: false
+    weights:
+      name: grounding-dino-tiny
+      license: null
+      revision: null
+      is_pickle_allowed: false
     thresholds:
       confidence_threshold: 0.35
       nms_iou_threshold: 0.5
