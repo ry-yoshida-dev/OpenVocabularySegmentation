@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 Needs InferenceEngine 0.6.0 and OpenVocabularyDetector 0.4.0.
 
 ### Changed
