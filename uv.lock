@@ -1123,7 +1123,7 @@ wheels = [
 
 [[package]]
 name = "inference-engine"
-version = "0.6.0"
+version = "0.7.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-utility" },
@@ -1131,9 +1131,9 @@ dependencies = [
     { name = "numpy" },
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.6.0/inference_engine-0.6.0.tar.gz", hash = "sha256:f99ccf452d81ba7e91cf590664d60e2c1862a3476a98e85b5881e179f63d3729" }
+sdist = { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.7.0/inference_engine-0.7.0.tar.gz", hash = "sha256:41fc5a806210c1635bd239c921a5bfb06ff4e6ae95917597e3287fb617631d33" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.6.0/inference_engine-0.6.0-py3-none-any.whl", hash = "sha256:4d5caa2599b1541406628ee305fb8d438e2879492fb3bac59f87bd06fd8daad4" },
+    { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.7.0/inference_engine-0.7.0-py3-none-any.whl", hash = "sha256:236f010d4c47533e9c4ddb4350f1d497e145b20a440511e39b939a4d6dca8536" },
 ]
 
 [package.optional-dependencies]
@@ -2198,9 +2198,9 @@ requires-dist = [
     { name = "image-container", specifier = ">=0.5.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "image-drawing", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "image-tools", specifier = ">=0.1.1", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "inference-engine", specifier = ">=0.6.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "inference-engine", extras = ["onnx"], marker = "extra == 'onnx'", specifier = ">=0.6.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "inference-engine", extras = ["triton"], marker = "extra == 'triton'", specifier = ">=0.6.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "inference-engine", specifier = ">=0.7.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "inference-engine", extras = ["onnx"], marker = "extra == 'onnx'", specifier = ">=0.7.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "inference-engine", extras = ["triton"], marker = "extra == 'triton'", specifier = ">=0.7.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "kernels", marker = "extra == 'kernels'" },
     { name = "license-kit", specifier = ">=0.5.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "model-downloader", specifier = ">=0.5.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },

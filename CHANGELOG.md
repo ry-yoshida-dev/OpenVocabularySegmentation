@@ -7,6 +7,12 @@ the API.
 
 ## [Unreleased]
 
+Needs InferenceEngine 0.7.0.
+
+### Changed
+
+- The presets write out `fixed_batch_size`, the Core ML option InferenceEngine 0.7.0 adds, at its default of null.
+
 ## [0.3.0] - 2026-12-28
 
 Needs InferenceEngine 0.6.0 and OpenVocabularyDetector 0.4.0.

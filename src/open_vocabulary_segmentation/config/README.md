@@ -68,6 +68,7 @@ promptable_segmenter:
         specialization_strategy: default
         is_low_precision_gpu_accumulation_allowed: false
         model_cache_directory: null
+        fixed_batch_size: null
     triton_url: localhost:8000
     triton_protocol: http
 ```
