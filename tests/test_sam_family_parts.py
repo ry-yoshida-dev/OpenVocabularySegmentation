@@ -237,3 +237,16 @@ def test_masks_and_appearances_decode_as_the_transformers_model(
             points=[[[15.0, 15.0]], [[35.0, 25.0]]], labels=[[POSITIVE], [POSITIVE]], appearances=[appearance] * 2
         ),
     )
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.parametrize("size", [(1000, 2), (2, 1000), (129, 1), (128, 1)])
+def test_very_elongated_images_are_segmented_at_their_size(
+    sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend, size: tuple[int, int]
+) -> None:
+    width, height = size
+    image: Image.Image = Image.fromarray(np.random.default_rng(0).integers(0, 256, (height, width, 3), dtype=np.uint8))
+    result: ObjectSegmentationResult = build_segmenter(sam_checkpoints[backend], backend).segment(
+        image, [ObjectPrompt.from_coordinates(box_xyxy=(0, 0, width, height))]
+    )
+    assert result.masks.shape == (1, height, width)

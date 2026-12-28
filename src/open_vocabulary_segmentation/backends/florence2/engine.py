@@ -245,6 +245,7 @@ class Florence2Engine:
         encoding: BatchEncoding = self.processor.tokenizer(
             list(task_texts), add_special_tokens=False, padding=True, return_tensors="pt"
         )
+        self._check_tokens(encoding["input_ids"], int(image_features.shape[1]), task_texts)
         input_ids: torch.Tensor = self.device_placement.to_device(encoding["input_ids"])
         attention_mask: torch.Tensor = self.device_placement.to_device(encoding["attention_mask"])
         generate: Callable[..., torch.Tensor] = cast(
@@ -261,6 +262,20 @@ class Florence2Engine:
             )
         generated_texts: list[str] = self.processor.tokenizer.batch_decode(generated_ids, skip_special_tokens=False)
         return generated_texts
+
+    def _check_tokens(self, input_ids: torch.Tensor, image_token_count: int, task_texts: Sequence[str]) -> None:
+        # The model itself fails with errors about tensor indices and shapes that do not name the text.
+        position_count: int = int(self.model.config.get_text_config().max_position_embeddings)
+        if input_ids.shape[1] > position_count:
+            raise ValueError(
+                f"Florence-2 reads at most {position_count} tokens of image and text. got {input_ids.shape[1]} for "
+                + f"{max(task_texts, key=len)!r}"
+            )
+        placeholder_counts: torch.Tensor = (input_ids == self.model.config.image_token_id).sum(dim=1)
+        if not bool((placeholder_counts == image_token_count).all()):
+            raise ValueError(
+                f"a text must not contain the image token {self.processor.image_token!r}. got {list(task_texts)}"
+            )
 
     def _encode_tasks(
         self, input_ids: torch.Tensor, attention_mask: torch.Tensor, image_features: torch.Tensor

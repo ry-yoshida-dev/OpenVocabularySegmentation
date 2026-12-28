@@ -13,7 +13,7 @@ from open_vocabulary_segmentation import (
     MaskGeneratorSettings,
     PromptableBackend,
 )
-from open_vocabulary_segmentation.postprocessing import RegionCleaner
+from open_vocabulary_segmentation.postprocessing import CropMerger, RegionCleaner
 from open_vocabulary_segmentation.preprocessing import CropBox
 
 IMAGE_SIZE: ImageSize = ImageSize(width=64, height=48)
@@ -33,7 +33,8 @@ def test_crop_layout_covers_the_image_with_overlapping_crops() -> None:
         assert crop.layer_index == 1
         covered[crop.y_min : crop.y_max, crop.x_min : crop.x_max] = True
     assert bool(covered.all())
-    assert crops[1].x_max > crops[3].x_min
+    assert crops[1].xyxy.tolist() == [0, 0, 40, 32]
+    assert crops[4].xyxy.tolist() == [24, 16, 64, 48]
 
 
 def test_point_grid_and_cut_detection() -> None:
@@ -61,6 +62,8 @@ def test_region_cleaner_fills_holes_and_erases_islands() -> None:
     lonely: BoolArray = np.zeros((10, 10), dtype=np.bool_)
     lonely[1, 1] = True
     assert bool(cleaner.clean_mask(lonely)[1, 1])
+    diagonal: BoolArray = np.eye(10, dtype=np.bool_)
+    assert cleaner.clean_mask(diagonal) is diagonal
 
 
 def test_generation_options_validate() -> None:
@@ -203,3 +206,55 @@ def test_scores_outside_the_unit_interval_are_refused(score: float) -> None:
             crop_xyxy=np.zeros((1, 4)),
             image_size=IMAGE_SIZE,
         )
+
+
+def crop_result(box: CropBox, xyxy: tuple[int, int, int, int], score: float) -> MaskGenerationResult:
+    x_min, y_min, x_max, y_max = xyxy
+    masks: BoolArray = np.zeros((1, box.size.height, box.size.width), dtype=np.bool_)
+    masks[0, y_min:y_max, x_min:x_max] = True
+    return MaskGenerationResult(
+        masks=masks,
+        scores=np.array([score]),
+        stability_scores=np.array([1.0]),
+        point_xy=np.zeros((1, 2)),
+        crop_xyxy=box.xyxy.astype(np.float64)[None],
+        image_size=box.size,
+    )
+
+
+def test_a_region_found_in_two_crops_is_kept_from_the_smaller_one() -> None:
+    whole: CropBox = CropBox(x_min=0, y_min=0, x_max=64, y_max=48, layer_index=0)
+    corner: CropBox = CropBox(x_min=30, y_min=20, x_max=64, y_max=48, layer_index=1)
+    results: list[MaskGenerationResult] = [
+        crop_result(whole, (40, 30, 50, 40), score=0.9),
+        crop_result(corner, (10, 10, 20, 19), score=0.6),
+    ]
+    merged: MaskGenerationResult = CropMerger(0.7).merge([whole, corner], results, IMAGE_SIZE)
+    assert merged.scores.tolist() == [0.6]
+    assert merged.pixel_xyxy.tolist() == [[40, 30, 50, 39]]
+    assert len(CropMerger(0.95).merge([whole, corner], results, IMAGE_SIZE)) == 2
+
+
+def test_masks_below_the_score_threshold_are_dropped_without_deduplication(segmenter: StubPromptableSegmenter) -> None:
+    options: MaskGenerationOptions = MaskGenerationOptions(
+        points_per_side=4, predicted_iou_threshold=0.85, stability_score_threshold=0.0, box_nms_threshold=1.0
+    )
+    result: MaskGenerationResult = AutomaticMaskGenerator(segmenter, options).generate(Image.new("RGB", (64, 48)))
+    assert result.scores.tolist() == pytest.approx([0.9] * 16)
+
+
+def test_masks_of_crops_lie_around_their_points_and_are_not_cut_by_the_crop(
+    segmenter: StubPromptableSegmenter,
+) -> None:
+    image_size: ImageSize = ImageSize(width=320, height=320)
+    options: MaskGenerationOptions = MaskGenerationOptions(
+        points_per_side=8, crop_layer_count=1, predicted_iou_threshold=0.85, crop_nms_threshold=1.0
+    )
+    result: MaskGenerationResult = AutomaticMaskGenerator(segmenter, options).generate(Image.new("RGB", (320, 320)))
+    assert len({tuple(xyxy) for xyxy in result.crop_xyxy.tolist()}) == 5
+    for mask, (x, y), xyxy, (x_min, y_min, x_max, y_max) in zip(
+        result.masks, result.point_xy.tolist(), result.pixel_xyxy, result.crop_xyxy.astype(int).tolist(), strict=True
+    ):
+        assert bool(mask[int(y), int(x)])
+        crop: CropBox = CropBox(x_min=x_min, y_min=y_min, x_max=x_max, y_max=y_max, layer_index=0)
+        assert not bool(crop.is_cutting(xyxy, image_size).any())

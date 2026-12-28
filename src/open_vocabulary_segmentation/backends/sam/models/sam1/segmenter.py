@@ -41,18 +41,27 @@ class SamPromptableSegmenter(MaskDecoderSegmenter[SamProcessor]):
         )
 
     def _preprocess(self, images: Sequence[Image.Image]) -> tuple[torch.Tensor, list[ModelInputPlacement]]:
-        inputs: BatchEncoding = self.processor(images=list(images), images_kwargs={"return_tensors": "pt"})
+        inputs: BatchEncoding = self.processor(
+            images=[self._with_visible_short_side(image) for image in images], images_kwargs={"return_tensors": "pt"}
+        )
         pixel_values: torch.Tensor = inputs["pixel_values"]
-        original_sizes: list[list[int]] = inputs["original_sizes"].tolist()
         reshaped_sizes: list[list[int]] = inputs["reshaped_input_sizes"].tolist()
         return pixel_values, [
             ModelInputPlacement(
-                image_size=ImageSize(width=original[1], height=original[0]),
+                image_size=ImageSize.from_image(image),
                 resized_size=ImageSize(width=reshaped[1], height=reshaped[0]),
                 input_size=int(pixel_values.shape[-1]),
             )
-            for original, reshaped in zip(original_sizes, reshaped_sizes, strict=True)
+            for image, reshaped in zip(images, reshaped_sizes, strict=True)
         ]
+
+    def _with_visible_short_side(self, image: Image.Image) -> Image.Image:
+        # The processor rounds the short side of a very elongated image to no pixel at all and then fails.
+        longest_edge: int = int(self.processor.image_processor.size["longest_edge"])
+        if 2 * min(image.size) * longest_edge >= max(image.size):
+            return image
+        is_wide: bool = image.width > image.height
+        return image.resize((longest_edge, 1) if is_wide else (1, longest_edge), Image.Resampling.BILINEAR)
 
     def _upscale(self, low_resolution_logits: torch.Tensor, placement: ModelInputPlacement) -> torch.Tensor:
         upscaled: list[torch.Tensor] = self.processor.post_process_masks(

@@ -16,7 +16,7 @@ from pathlib import Path
 from image_container import ArrayImageContainer, ImageContainerType
 from model_downloader import WeightsSettings
 from segment_directory import parse_prompt
-from track_video import frame_rate_of, read_frames, write_video
+from track_video import check_output, frame_rate_of, read_frames, write_video
 
 from open_vocabulary_segmentation import (
     ConceptFrame,
@@ -92,6 +92,9 @@ def main() -> None:
     parser.add_argument("--precision", type=Precision, choices=list(Precision), default=Precision.FLOAT32)
     arguments: argparse.Namespace = parser.parse_args()
 
+    check_output(arguments.video, arguments.output)
+    prompt: Prompt = parse_prompt(arguments.classes)
+
     tracker: ConceptTracker = ConceptTrackerLoader.load(
         ConceptTrackerSettings(
             weights=WeightsSettings(name=arguments.weights),
@@ -99,7 +102,6 @@ def main() -> None:
             execution=RuntimeSettings(device=arguments.device, precision=arguments.precision),
         )
     )
-    prompt: Prompt = parse_prompt(arguments.classes)
     frame_rate: float = frame_rate_of(arguments.video)
 
     if arguments.stream:

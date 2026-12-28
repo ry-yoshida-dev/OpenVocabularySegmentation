@@ -1124,7 +1124,7 @@ wheels = [
 
 [[package]]
 name = "inference-engine"
-version = "0.7.0"
+version = "0.8.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-utility" },
@@ -1132,9 +1132,9 @@ dependencies = [
     { name = "numpy" },
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.7.0/inference_engine-0.7.0.tar.gz", hash = "sha256:41fc5a806210c1635bd239c921a5bfb06ff4e6ae95917597e3287fb617631d33" }
+sdist = { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.8.0/inference_engine-0.8.0.tar.gz", hash = "sha256:7af27a7e58a623ecb11411475e34928593dc6999e77a56f32476f765b97c5e22" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.7.0/inference_engine-0.7.0-py3-none-any.whl", hash = "sha256:236f010d4c47533e9c4ddb4350f1d497e145b20a440511e39b939a4d6dca8536" },
+    { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.8.0/inference_engine-0.8.0-py3-none-any.whl", hash = "sha256:4e81d1835c11e43dd53469aec9c0ed709f0b710370053a182678f248c3adccf7" },
 ]
 
 [package.optional-dependencies]
@@ -1515,7 +1515,7 @@ wheels = [
 
 [[package]]
 name = "model-downloader"
-version = "0.5.0"
+version = "0.6.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "file-downloader" },
@@ -1523,9 +1523,9 @@ dependencies = [
     { name = "huggingface-hub" },
     { name = "license-kit" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.5.0/model_downloader-0.5.0.tar.gz", hash = "sha256:bd43f08b5ecd716580beb66660df9e4667bd25475894613bdaa531e65d1854f8" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.6.0/model_downloader-0.6.0.tar.gz", hash = "sha256:9c520abaf628375d1efda5eec33b15a06a6f1bf2b10c479a4da9c65e93f85f5c" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.5.0/model_downloader-0.5.0-py3-none-any.whl", hash = "sha256:920b038d2725a223a4b5379419efb6c953fab7bcbad2ed29dcd570fb32b08bdc" },
+    { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.6.0/model_downloader-0.6.0-py3-none-any.whl", hash = "sha256:577775e21d4017270a5fbb3d0829f37e4a5b715898682f2e37b133ce4dcbd3d7" },
 ]
 
 [[package]]

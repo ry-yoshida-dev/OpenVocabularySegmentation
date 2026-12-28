@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from array_type import BoolArray
+from array_type import BoolArray, Float32Array
 from geometry import Points2D
 from image_container import BinaryImage
 from inference_engine import Array
@@ -246,3 +246,18 @@ def test_a_bad_prompt_of_the_last_image_is_refused_before_the_first_is_encoded(
     with pytest.raises(ValueError, match="encoded by"):
         segmenter.segment_images([build_image(), build_image(), foreign], [good] * 3)
     assert segmenter.embedded_batch_sizes == []
+
+
+def test_stability_is_the_iou_of_the_masks_one_logit_above_and_below_the_threshold(
+    segmenter: StubPromptableSegmenter,
+) -> None:
+    logits: Float32Array = np.full((16, 16), -10.0, dtype=np.float32)
+    logits[:, :4], logits[:, 4:8], logits[:, 8:12] = 10.0, 0.5, -0.5
+    prompt: ObjectPrompt = ObjectPrompt(
+        mask=MaskLogits(
+            logits=logits, backend=PromptableBackend.SAM2, weights_name=segmenter.weights_name, image_size=IMAGE_SIZE
+        )
+    )
+    result: ObjectSegmentationResult = segmenter.segment(build_image(), [prompt], MaskOutput.SINGLE)
+    assert np.array_equal(result.masks[0], box_mask(0, 0, 16, 32))
+    assert result.stability_scores.tolist() == pytest.approx([1 / 3])

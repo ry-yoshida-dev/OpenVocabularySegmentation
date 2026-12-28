@@ -11,6 +11,7 @@ from transformers import Sam3VideoModel, Sam3VideoProcessor
 from transformers.models.sam3_video.modeling_sam3_video import Sam3VideoInferenceSession
 
 from .....loading.checkpoint import Checkpoint
+from .....preprocessing import VideoFrameConverter
 from .....video.concept_tracking import (
     ConceptTracker,
     ConceptTrackerSettings,
@@ -208,7 +209,7 @@ class Sam3ConceptTracker(ConceptTracker):
     def _start_offline(self, frames: Sequence[Image.Image], prompt: Prompt) -> ConceptTrackingSession:
         frame_device: torch.device = self._device_of(self.settings.is_frame_storage_on_device)
         inference_session: Sam3VideoInferenceSession = self.processor.init_video_session(
-            video=list(frames),
+            video=VideoFrameConverter.to_channels_first(frames),
             inference_device=self.device_placement.device,
             inference_state_device=self._device_of(self.settings.is_tracking_state_on_device),
             processing_device=frame_device,

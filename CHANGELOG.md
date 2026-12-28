@@ -39,6 +39,16 @@ Needs InferenceEngine 0.7.0.
   opened.
 - The streaming examples write each frame when it is tracked instead of keeping the whole rendered video in memory.
 - A text longer than the 32 tokens SAM 3 reads is refused with its name instead of an error about tensor shapes.
+- A text Florence-2 cannot read, because it is too long or contains the image token, is refused with its name instead of
+  an error about tensor indices.
+- SAM failed on images more than 2048 times as long as they are wide, or the reverse.
+- Offline sessions of the object and concept trackers read frames 1 or 3 pixels high with their axes swapped.
+- `segment_directory.py` names an overlay after the whole file name, `photo.jpg_overlay.png`, as `photo.jpg` and
+  `photo.png` overwrote each other's, and refuses to write into the image directory.
+- `track_video.py` and `track_concepts.py` refuse to overwrite the video they read and tell when the output cannot be
+  written; `track_video.py` refuses an object given twice and a `--frame` the video does not have, which it ignored with
+  `--stream`. `segment_objects.py` refuses a second box and a box in `--refine`, which it ignored. The examples read
+  their prompts before they load a model.
 
 ## [0.3.0] - 2026-12-28
 

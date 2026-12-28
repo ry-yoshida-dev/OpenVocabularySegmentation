@@ -123,7 +123,7 @@ def parse_elements(description: str) -> PromptElements:
     Raises
     ------
     ValueError
-        If an element is unknown or malformed.
+        If an element is unknown or malformed, or there is more than one box.
 
     Returns
     -------
@@ -140,11 +140,11 @@ def parse_elements(description: str) -> PromptElements:
             case "negative":
                 x, y = parse_coordinates(value, 2)
                 elements.negative_points.append((x, y))
-            case "box":
+            case "box" if elements.box_xyxy is None:
                 x_min, y_min, x_max, y_max = parse_coordinates(value, 4)
                 elements.box_xyxy = (x_min, y_min, x_max, y_max)
             case _:
-                raise ValueError(f"unknown prompt element {element!r}; use point=, negative= or box=.")
+                raise ValueError(f"unknown or repeated prompt element {element!r}; use point=, negative= or one box=.")
     return elements
 
 
@@ -224,6 +224,11 @@ def main() -> None:
     )
     arguments: argparse.Namespace = parser.parse_args()
 
+    prompts: list[ObjectPrompt] = [parse_object(description) for description in arguments.objects]
+    correction: PromptElements | None = None if arguments.refine is None else parse_elements(arguments.refine)
+    if correction is not None and correction.box_xyxy is not None:
+        raise ValueError("--refine takes corrective clicks, not a box.")
+
     segmenter: PromptableSegmenter = load_promptable_segmenter(
         PromptableSegmenterSettings(
             backend=arguments.backend,
@@ -248,12 +253,10 @@ def main() -> None:
     )
     image: Image.Image = PILImageContainer.from_path(str(arguments.image), high_bit_depth=HighBitDepth.STRETCH).value
     encoding: EncodedImage = segmenter.encode(image)
-    prompts: list[ObjectPrompt] = [parse_object(description) for description in arguments.objects]
     result: ObjectSegmentationResult = segmenter.segment(encoding, prompts, arguments.mask_output)
     print_result(f"{arguments.image.name}: {len(result)} masks", result)
 
-    if arguments.refine is not None:
-        correction: PromptElements = parse_elements(arguments.refine)
+    if correction is not None:
         refined_prompt: ObjectPrompt = (
             result.of_prompt(0)
             .best_per_prompt()[0]

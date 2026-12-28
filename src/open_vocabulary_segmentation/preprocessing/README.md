@@ -13,7 +13,7 @@ are converted to RGB for the trackers.
 | [crop_box.py](./crop_box.py) | `CropBox`: crop layout of every layer, point grids and detection of masks cut by a crop. |
 | [image_crop.py](./image_crop.py) | `ImageCrop`: RGB pixels of a crop with the image they come from; cuts images one at a time. |
 | [model_input_placement.py](./model_input_placement.py) | `ModelInputPlacement`: placement of the image in the square model input; maps points, boxes and binary masks (as logits or grid coverage) into it. |
-| [video_frame_converter.py](./video_frame_converter.py) | `VideoFrameConverter`: converts the frames of a whole video to RGB and checks that they share one size. |
+| [video_frame_converter.py](./video_frame_converter.py) | `VideoFrameConverter`: converts the frames of a whole video to RGB, checks that they share one size and stacks them for a video processor. |
 
 ## Examples
 

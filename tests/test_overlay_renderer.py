@@ -163,3 +163,23 @@ def test_render_without_masks_returns_the_image() -> None:
     )
     np.testing.assert_array_equal(rendered.value, pixels)
     assert not np.shares_memory(rendered.value, pixels)
+
+
+def test_small_generated_regions_are_drawn_over_large_ones() -> None:
+    renderer: MaskOverlayRenderer = MaskOverlayRenderer(
+        opacity=1.0, contour_thickness=0, palette=((255, 0, 0), (0, 255, 0))
+    )
+    masks: BoolArray = np.zeros((2, 10, 20), dtype=np.bool_)
+    masks[0, 2:4, 2:4] = True
+    masks[1, 0:8, 0:8] = True
+    generated: MaskGenerationResult = MaskGenerationResult(
+        masks=masks,
+        scores=np.array([0.9, 0.8]),
+        stability_scores=np.array([0.9, 0.9]),
+        point_xy=np.zeros((2, 2)),
+        crop_xyxy=np.zeros((2, 4)),
+        image_size=IMAGE_SIZE,
+    )
+    rendered: ArrayImageContainer = renderer.render_generated(build_canvas(), generated)
+    assert rendered.value[3, 3].tolist() == [255, 0, 0]
+    assert rendered.value[6, 6].tolist() == [0, 255, 0]

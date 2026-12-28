@@ -139,6 +139,10 @@ def test_mask_bounds_calculator_and_suppressor() -> None:
         masks, MaskBoundsCalculator.pixel_xyxy(masks), np.array([0.2, 0.9, 0.5]), 0.5, group_ids=np.array([0, 1, 0])
     )
     assert kept.tolist() == [1, 2, 0]
+    halves: BoolArray = np.array([[[True, True]], [[True, False]]])
+    bounds = MaskBoundsCalculator.pixel_xyxy(halves)
+    assert MaskSuppressor.kept_indices(halves, bounds, np.array([0.9, 0.8]), 0.5).tolist() == [0, 1]
+    assert MaskSuppressor.kept_indices(halves, bounds, np.array([0.9, 0.8]), 0.49).tolist() == [0]
     with pytest.raises(ValueError, match="iou_threshold"):
         MaskSuppressor.kept_indices(masks, MaskBoundsCalculator.pixel_xyxy(masks), np.zeros(3), 1.5)
 
@@ -154,6 +158,7 @@ def test_semantic_result_maps_classes() -> None:
         image_size=ImageSize(width=3, height=2),
     )
     assert semantic.class_map().tolist() == [[0, -1, -1], [-1, -1, 1]]
+    assert semantic.class_map(float(probabilities[1, 1, 2])).tolist() == [[0, -1, -1], [-1, -1, 1]]
     assert semantic.class_mask("dog", 0.5).value.tolist() == [[True, False, False], [False, False, True]]
     assert float(semantic.probability_of(" cat ")[0, 0]) == pytest.approx(0.9)
     with pytest.raises(KeyError):

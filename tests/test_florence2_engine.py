@@ -16,6 +16,7 @@ from open_vocabulary_segmentation import (
     ImageSize,
     ObjectPrompt,
     ObjectSegmentationResult,
+    OpenVocabularySegmenter,
     Prompt,
     PromptableBackend,
     PromptableSegmenter,
@@ -131,3 +132,20 @@ def test_an_encoded_image_is_not_encoded_again_for_its_boxes(florence2_checkpoin
         alone: ObjectSegmentationResult = segmenter.segment(encoding, [prompt])
         np.testing.assert_array_equal(alone.masks[0], together.masks[index])
     assert batch_sizes == [1]
+
+
+@pytest.mark.parametrize("backend", [SegmenterBackend.FLORENCE2, SegmenterBackend.FLORENCE2_REFERRING])
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("cat " * 600, "reads at most"),
+        # OpenVocabularyDetector newer than 0.4.0 refuses the token before the engine does, in words of its own.
+        ("a <image> frame", "must not contain (the image token )?'<image>'"),
+    ],
+)
+def test_a_text_the_model_cannot_read_is_named(
+    florence2_checkpoint: Path, backend: SegmenterBackend, text: str, message: str
+) -> None:
+    segmenter: OpenVocabularySegmenter = load_segmenter(segmenter_settings(backend, florence2_checkpoint))
+    with pytest.raises(ValueError, match=message):
+        segmenter.segment(IMAGES[0], Prompt.from_class_names((text,)))

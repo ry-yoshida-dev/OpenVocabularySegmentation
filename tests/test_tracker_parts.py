@@ -1,6 +1,7 @@
 from dataclasses import fields
 from pathlib import Path
 
+import numpy as np
 import pytest
 from image_tools import ImageSize
 from inference_engine import Device, ModelRuntime, Precision, TorchDevicePlacement
@@ -25,12 +26,14 @@ from open_vocabulary_segmentation import (
     ObjectTrackerLoader,
     ObjectTrackerSettings,
     ObjectTrackingSession,
+    PropagationDirection,
     TrackedFrame,
 )
 from open_vocabulary_segmentation.backends.sam.memory_tracker import (
     MemoryObjectTracker,
     MemoryTrackingSession,
 )
+from open_vocabulary_segmentation.backends.sam.memory_tracker.history_pruner import HistoryPruner
 from open_vocabulary_segmentation.backends.sam.memory_tracker.parts import MemoryTrackerParts
 from open_vocabulary_segmentation.loading.checkpoint import Checkpoint
 
@@ -162,3 +165,59 @@ def test_parts_require_every_image_feature(tracker_checkpoints: dict[ObjectTrack
             memory_attention=parts.memory_attention,
             memory_encoder=parts.memory_encoder,
         )
+
+
+@pytest.mark.parametrize("backend", list(ObjectTrackerBackend))
+@pytest.mark.parametrize("height", [1, 3, 20])
+def test_frames_of_any_height_are_read_alike_offline_and_streaming(
+    tracker_checkpoints: dict[ObjectTrackerBackend, Path], backend: ObjectTrackerBackend, height: int
+) -> None:
+    frame: Image.Image = noise_frames(1)[0].resize((60, height))
+    prompts: dict[int, ObjectPrompt] = {1: ObjectPrompt.from_coordinates(box_xyxy=(5.0, 0.0, 40.0, float(height)))}
+    tracker: ObjectTracker = ObjectTrackerLoader.load(settings_of(backend, tracker_checkpoints[backend]))
+    offline: TrackedFrame = tracker.start_session([frame, frame]).prompt_objects(0, prompts)
+    streamed: TrackedFrame = tracker.start_stream().track_next(frame, prompts)
+    assert_same_frames([offline], [streamed])
+
+
+@pytest.mark.parametrize("backend", list(ObjectTrackerBackend))
+def test_a_correction_on_a_tracked_frame_outlasts_the_next_propagation(
+    tracker_checkpoints: dict[ObjectTrackerBackend, Path], backend: ObjectTrackerBackend
+) -> None:
+    tracker: ObjectTracker = ObjectTrackerLoader.load(settings_of(backend, tracker_checkpoints[backend]))
+    session: ObjectTrackingSession = tracker.start_session(noise_frames(4))
+    session.prompt_object(0, 1, BOX_PROMPT)
+    tracked: list[TrackedFrame] = list(session.propagate())
+    corrected: TrackedFrame = session.prompt_object(
+        2, 1, ObjectPrompt.from_coordinates(box_xyxy=(30.0, 4.0, 60.0, 20.0))
+    )
+    assert not np.array_equal(corrected.masks, tracked[2].masks)
+    assert_same_frames([list(session.propagate(start_frame_index=0))[2]], [corrected])
+
+
+@pytest.mark.parametrize("backend", list(ObjectTrackerBackend))
+def test_a_backward_pass_from_the_first_frame_tracks_that_frame(
+    tracker_checkpoints: dict[ObjectTrackerBackend, Path], backend: ObjectTrackerBackend
+) -> None:
+    tracker: ObjectTracker = ObjectTrackerLoader.load(settings_of(backend, tracker_checkpoints[backend]))
+    session: ObjectTrackingSession = tracker.start_session(noise_frames(2))
+    prompted: TrackedFrame = session.prompt_object(0, 1, BOX_PROMPT)
+    assert_same_frames(list(session.propagate(PropagationDirection.BACKWARD)), [prompted])
+
+
+def test_a_stream_is_pruned_after_every_frame(
+    tracker_checkpoints: dict[ObjectTrackerBackend, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pruned_frame_indices: list[int] = []
+
+    def record(pruner: HistoryPruner, inference_session: object, frame_index: int) -> None:
+        pruned_frame_indices.append(frame_index)
+
+    monkeypatch.setattr(HistoryPruner, "prune", record)
+    backend: ObjectTrackerBackend = ObjectTrackerBackend.SAM2
+    stream: ObjectTrackingSession = ObjectTrackerLoader.load(
+        settings_of(backend, tracker_checkpoints[backend])
+    ).start_stream()
+    for frame_index, frame in enumerate(noise_frames(3)):
+        stream.track_next(frame, {1: BOX_PROMPT} if frame_index == 1 else None)
+    assert pruned_frame_indices == [0, 1, 2]
