@@ -57,7 +57,8 @@ class CropBox:
         Returns
         -------
         list[CropBox]
-            ``1 + 4 + 16 + ...`` crops.
+            ``1 + 4 + 16 + ...`` crops, fewer for an image only a few pixels wide or high, whose rounded-up crops
+            already cover it before the last column or row.
         """
         crops: list[CropBox] = [cls(x_min=0, y_min=0, x_max=image_size.width, y_max=image_size.height, layer_index=0)]
         short_side: int = min(image_size.width, image_size.height)
@@ -70,6 +71,8 @@ class CropBox:
                 for row in range(crops_per_side):
                     x_min: int = (crop_width - overlap) * column
                     y_min: int = (crop_height - overlap) * row
+                    if x_min >= image_size.width or y_min >= image_size.height:
+                        continue
                     crops.append(
                         cls(
                             x_min=x_min,
