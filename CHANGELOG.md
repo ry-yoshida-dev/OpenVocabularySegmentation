@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 ### Changed
 
 - **Breaking:** classes are named after what they do, and their modules with them. What they do, the settings and the
