@@ -94,11 +94,14 @@ class Florence2PromptableSegmenter(PromptableSegmenter):
             for index, image in enumerate(images)
         ]
 
+    @override
+    def _validate_mask_output(self, mask_output: MaskOutput) -> None:
+        if mask_output in (MaskOutput.BEST_OF_MULTIPLE, MaskOutput.ALL_CANDIDATES):
+            raise ValueError(f"{self.BACKEND} writes one mask per box and has no candidates for {mask_output}.")
+
     def _segment_encoded(
         self, encoding: EncodedImage, prompts: Sequence[ObjectPrompt], mask_output: MaskOutput
     ) -> ObjectSegmentationResult:
-        if mask_output in (MaskOutput.BEST_OF_MULTIPLE, MaskOutput.ALL_CANDIDATES):
-            raise ValueError(f"{self.BACKEND} writes one mask per box and has no candidates for {mask_output}.")
         image_size: ImageSize = encoding.image_size
         if not prompts:
             return ObjectSegmentationResult.empty(prompts, image_size)

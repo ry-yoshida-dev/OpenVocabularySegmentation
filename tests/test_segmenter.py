@@ -191,3 +191,14 @@ def test_exemplars_are_validated_and_passed_per_image() -> None:
         segmenter.segment(Image.new("RGB", (100, 50)), prompt, build_exemplars([[0, 0, 5, 5]], "bird"))
     with pytest.raises(ValueError, match="inside the 100x50 image"):
         segmenter.segment(Image.new("RGB", (100, 50)), prompt, build_exemplars([[0, 0, 105, 5]]))
+
+
+def test_bad_exemplars_of_the_last_image_are_refused_before_any_image_is_segmented() -> None:
+    segmenter: ExemplarSegmenter = ExemplarSegmenter(build_settings())
+    with pytest.raises(ValueError, match="inside the 100x50 image"):
+        segmenter.segment_images(
+            [Image.new("RGB", (100, 50))] * 3,
+            Prompt.from_class_names(("cat", "dog")),
+            [None, None, build_exemplars([[0, 0, 105, 5]])],
+        )
+    assert segmenter.mini_batch_sizes == []
