@@ -12,15 +12,15 @@ from torch.nn import functional
 from transformers import ProcessorMixin
 
 from open_vocabulary_segmentation import ImageSize, PromptableBackend, PromptableSegmenterSettings
-from open_vocabulary_segmentation.backends.checkpoint import Checkpoint
-from open_vocabulary_segmentation.backends.mask_decoder import (
+from open_vocabulary_segmentation.backends.sam.mask_decoder import (
     MaskDecoderParts,
     MaskDecoderSegmenter,
     PointLabel,
     PromptArrays,
 )
-from open_vocabulary_segmentation.backends.parts import SegmenterModule
-from open_vocabulary_segmentation.promptable import ModelInputPlacement
+from open_vocabulary_segmentation.backends.sam.parts import SegmenterModule
+from open_vocabulary_segmentation.loading.checkpoint import Checkpoint
+from open_vocabulary_segmentation.preprocessing import ModelInputPlacement
 
 INPUT_SIZE: int = 16
 EMBEDDING_SIZE: int = 4

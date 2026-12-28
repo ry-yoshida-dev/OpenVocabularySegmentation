@@ -27,12 +27,12 @@ from open_vocabulary_segmentation import (
     ObjectTrackingSession,
     TrackedFrame,
 )
-from open_vocabulary_segmentation.backends.checkpoint import Checkpoint
-from open_vocabulary_segmentation.backends.memory_tracker import (
+from open_vocabulary_segmentation.backends.sam.memory_tracker import (
     MemoryObjectTracker,
     MemoryTrackingSession,
 )
-from open_vocabulary_segmentation.backends.memory_tracker.parts import MemoryTrackerParts
+from open_vocabulary_segmentation.backends.sam.memory_tracker.parts import MemoryTrackerParts
+from open_vocabulary_segmentation.loading.checkpoint import Checkpoint
 
 
 def plain_session(

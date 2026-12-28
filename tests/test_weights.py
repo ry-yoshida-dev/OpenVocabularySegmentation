@@ -28,13 +28,15 @@ from open_vocabulary_segmentation import (
     ObjectTrackerLoader,
     PromptableBackend,
     PromptableSegmenter,
-    PromptableSegmenterLoader,
     PromptableSegmenterSettings,
     RuntimeKind,
     RuntimeSettings,
     SegmenterBackend,
+    load_promptable_segmenter,
 )
-from open_vocabulary_segmentation.backends.mask_decoder.export.onnx import PromptableSegmenterOnnxExporter
+from open_vocabulary_segmentation.backends.sam.mask_decoder.export.onnx import (
+    PromptableSegmenterOnnxExporter,
+)
 
 PRESET_DIRECTORY: Path = Path(open_vocabulary_segmentation.__file__).parent / "config"
 COMMERCIAL_USE: ModelDownloader = ModelDownloader(
@@ -102,7 +104,7 @@ def test_loaded_models_show_the_license_of_their_weights(
     sam3_video_checkpoint: Path,
 ) -> None:
     settings: PromptableSegmenterSettings = local_settings(sam_checkpoints[PromptableBackend.SAM2], License.MIT)
-    assert PromptableSegmenterLoader.load(settings, COMMERCIAL_USE).license is License.MIT
+    assert load_promptable_segmenter(settings, COMMERCIAL_USE).license is License.MIT
     assert MaskGeneratorLoader.load(MaskGeneratorSettings(segmenter=settings)).license is License.MIT
     tracker_settings = settings_of(ObjectTrackerBackend.SAM2, tracker_checkpoints[ObjectTrackerBackend.SAM2])
     assert ObjectTrackerLoader.load(tracker_settings).license is UNDECLARED_LICENSE
@@ -114,7 +116,7 @@ def test_a_use_the_license_does_not_permit_is_refused(
 ) -> None:
     settings: PromptableSegmenterSettings = local_settings(sam_checkpoints[PromptableBackend.SAM2])
     with pytest.raises(UseRestrictionError):
-        PromptableSegmenterLoader.load(settings, COMMERCIAL_USE)
+        load_promptable_segmenter(settings, COMMERCIAL_USE)
     with pytest.raises(UseRestrictionError):
         ConceptTrackerLoader.load(concept_settings_of(sam3_video_checkpoint), COMMERCIAL_USE)
     with pytest.raises(UseRestrictionError):
@@ -132,19 +134,19 @@ def test_an_export_has_the_license_of_the_weights_it_was_made_from(
         weights=WeightsSettings(name=str(tmp_path), license=License.MIT),
         execution=RuntimeSettings(device=Device.CPU, runtime=RuntimeKind.ONNX),
     )
-    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(exported, COMMERCIAL_USE)
+    segmenter: PromptableSegmenter = load_promptable_segmenter(exported, COMMERCIAL_USE)
     assert segmenter.license is License.MIT
     assert segmenter.weights_name == settings.weights.name
     with pytest.raises(UseRestrictionError):
-        PromptableSegmenterLoader.load(
+        load_promptable_segmenter(
             dataclasses.replace(exported, weights=WeightsSettings(name=str(tmp_path))), COMMERCIAL_USE
         )
-    manifest: Path = tmp_path / "promptable_export.json"
-    manifest.write_text(
-        manifest.read_text(encoding="utf-8").replace(settings.weights.name, "facebook/sam2.1-hiera-tiny"),
+    exported_models: Path = tmp_path / "promptable_export.json"
+    exported_models.write_text(
+        exported_models.read_text(encoding="utf-8").replace(settings.weights.name, "facebook/sam2.1-hiera-tiny"),
         encoding="utf-8",
     )
     catalog_export: PromptableSegmenterSettings = dataclasses.replace(
         exported, weights=WeightsSettings(name=str(tmp_path))
     )
-    assert PromptableSegmenterLoader.load(catalog_export, COMMERCIAL_USE).license is License.APACHE_2_0
+    assert load_promptable_segmenter(catalog_export, COMMERCIAL_USE).license is License.APACHE_2_0

@@ -8,7 +8,7 @@ from stub_sam3 import StubSam3
 from transformers import Sam3Processor
 
 from open_vocabulary_segmentation import Prompt, TextQuery, VisualQuery, VisualReference
-from open_vocabulary_segmentation.backends.sam3 import PromptEncoder, PromptEncoding
+from open_vocabulary_segmentation.backends.sam.models.sam3 import PromptEncoder, PromptEncoding
 
 
 def distinct_values(tensor: torch.Tensor) -> set[float]:

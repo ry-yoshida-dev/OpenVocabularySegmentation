@@ -1,3 +1,4 @@
+from .encoded_image import EncodedImage
 from .generated_mask import GeneratedMask
 from .instances import SegmentationResult
 from .mask_bounds_calculator import MaskBoundsCalculator
@@ -14,6 +15,7 @@ from .semantic import SemanticSegmentationResult
 from .source_image_validator import SourceImageValidator
 
 __all__ = [
+    "EncodedImage",
     "GeneratedMask",
     "MaskBoundsCalculator",
     "MaskContourTracer",

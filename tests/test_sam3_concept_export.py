@@ -29,7 +29,6 @@ from open_vocabulary_segmentation import (
     Prompt,
     RuntimeKind,
     SegmenterBackend,
-    SegmenterLoader,
     SegmenterSettings,
     SemanticSegmentationResult,
     TextQuery,
@@ -37,12 +36,15 @@ from open_vocabulary_segmentation import (
     TritonProtocol,
     VisualQuery,
     VisualReference,
+    load_segmenter,
 )
-from open_vocabulary_segmentation.backends.checkpoint import Checkpoint
-from open_vocabulary_segmentation.backends.sam3 import Sam3Segmenter
-from open_vocabulary_segmentation.backends.sam3.concept_export import ConceptExportManifest
-from open_vocabulary_segmentation.backends.sam3.concept_export.onnx import Sam3ConceptOnnxExporter
-from open_vocabulary_segmentation.backends.sam3.parts import Sam3ConceptParts, Sam3DetectorModule
+from open_vocabulary_segmentation.backends.sam.models.sam3 import Sam3Segmenter
+from open_vocabulary_segmentation.backends.sam.models.sam3.concept_export import ExportedConceptModels
+from open_vocabulary_segmentation.backends.sam.models.sam3.concept_export.onnx import (
+    Sam3ConceptOnnxExporter,
+)
+from open_vocabulary_segmentation.backends.sam.models.sam3.parts import Sam3ConceptParts, Sam3DetectorModule
+from open_vocabulary_segmentation.loading.checkpoint import Checkpoint
 
 # Absolute tolerance on logits: the export runs eager attention and ONNX Runtime kernels, PyTorch SDPA.
 TOLERANCE: float = 1e-4
@@ -110,10 +112,10 @@ def recorded_segmenter(
 
 def exported_parts(settings: SegmenterSettings) -> Sam3ConceptParts[ModelRuntime]:
     directory: Path = Path(settings.weights.name)
-    manifest: ConceptExportManifest = ConceptExportManifest.read(directory)
+    exported_models: ExportedConceptModels = ExportedConceptModels.read(directory)
     parts: list[ModelRuntime] = [
         settings.execution.open_model(directory, name)
-        for name in (manifest.vision, manifest.text, manifest.geometry, manifest.detector)
+        for name in (exported_models.vision, exported_models.text, exported_models.geometry, exported_models.detector)
     ]
     return Sam3ConceptParts(vision=parts[0], text=parts[1], geometry=parts[2], detector=parts[3])
 
@@ -162,9 +164,11 @@ def triton_export(sam3_concept_checkpoint: Path, tmp_path_factory: pytest.TempPa
     return directory
 
 
-def test_onnx_export_writes_the_parts_processor_and_manifest(sam3_concept_checkpoint: Path, onnx_export: Path) -> None:
-    manifest: ConceptExportManifest = ConceptExportManifest.read(onnx_export)
-    assert manifest == ConceptExportManifest(
+def test_onnx_export_writes_the_parts_processor_and_exported_models(
+    sam3_concept_checkpoint: Path, onnx_export: Path
+) -> None:
+    exported_models: ExportedConceptModels = ExportedConceptModels.read(onnx_export)
+    assert exported_models == ExportedConceptModels(
         source_weights_path=str(sam3_concept_checkpoint),
         runtime=RuntimeKind.ONNX,
         vision="vision.onnx",
@@ -173,7 +177,7 @@ def test_onnx_export_writes_the_parts_processor_and_manifest(sam3_concept_checkp
         detector="detector.onnx",
     )
     assert (onnx_export / "processor_config.json").is_file()
-    segmenter: OpenVocabularySegmenter = SegmenterLoader.load(
+    segmenter: OpenVocabularySegmenter = load_segmenter(
         exported_settings(sam3_concept_checkpoint, onnx_export, RuntimeKind.ONNX)
     )
     assert isinstance(segmenter, Sam3Segmenter)
@@ -205,7 +209,7 @@ def test_triton_segmenter_matches_the_pytorch_segmenter(
     settings: SegmenterSettings = exported_settings(
         sam3_concept_checkpoint, triton_export, RuntimeKind.TRITON, protocol
     )
-    assert isinstance(SegmenterLoader.load(settings), Sam3Segmenter)
+    assert isinstance(load_segmenter(settings), Sam3Segmenter)
     segmenter, detector = recorded_segmenter(settings, exported_parts(settings))
     run_everything(segmenter)
     assert_same_detections(detector.calls, expected[1].calls)
@@ -223,18 +227,18 @@ def test_triton_export_serves_geometry_and_detector_without_server_batching(
             triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
         ),
     )
-    manifest: ConceptExportManifest = ConceptExportManifest.read(tmp_path)
+    exported_models: ExportedConceptModels = ExportedConceptModels.read(tmp_path)
     prefix: str = sam3_concept_checkpoint.name
-    assert manifest.runtime is RuntimeKind.TRITON
-    assert manifest.vision == f"{prefix}_vision"
+    assert exported_models.runtime is RuntimeKind.TRITON
+    assert exported_models.vision == f"{prefix}_vision"
     repository: Path = tmp_path / "model_repository"
 
     def config_of(name: str) -> str:
         return (repository / name / "config.pbtxt").read_text(encoding="utf-8")
 
-    for batched in (manifest.vision, manifest.text):
+    for batched in (exported_models.vision, exported_models.text):
         assert "max_batch_size: 4" in config_of(batched)
-    for unbatched in (manifest.geometry, manifest.detector):
+    for unbatched in (exported_models.geometry, exported_models.detector):
         assert "max_batch_size: 0" in config_of(unbatched)
         assert 'value: "FP16"' in config_of(unbatched)
 
@@ -243,9 +247,9 @@ def test_exports_load_with_their_own_runtime_only(
     monkeypatch: pytest.MonkeyPatch, sam3_concept_checkpoint: Path, onnx_export: Path, triton_export: Path
 ) -> None:
     with pytest.raises(ValueError, match="exported for runtime onnx, not triton"):
-        SegmenterLoader.load(exported_settings(sam3_concept_checkpoint, onnx_export, RuntimeKind.TRITON))
+        load_segmenter(exported_settings(sam3_concept_checkpoint, onnx_export, RuntimeKind.TRITON))
     with pytest.raises(ValueError, match="exported for runtime triton, not onnx"):
-        SegmenterLoader.load(exported_settings(sam3_concept_checkpoint, triton_export, RuntimeKind.ONNX))
+        load_segmenter(exported_settings(sam3_concept_checkpoint, triton_export, RuntimeKind.ONNX))
 
 
 def test_only_pytorch_sam3_checkpoints_are_exported(sam3_concept_checkpoint: Path, tmp_path: Path) -> None:

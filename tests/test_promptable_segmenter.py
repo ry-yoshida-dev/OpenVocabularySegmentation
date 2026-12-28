@@ -23,8 +23,8 @@ from open_vocabulary_segmentation import (
     ObjectPrompt,
     ObjectSegmentationResult,
     PromptableBackend,
-    PromptableSegmenterLoader,
     PromptElement,
+    load_promptable_segmenter,
 )
 
 IMAGE_SIZE: ImageSize = ImageSize(width=32, height=32)
@@ -185,7 +185,7 @@ def test_empty_prompt_list_returns_an_empty_result(segmenter: StubPromptableSegm
 def test_settings_and_checkpoint_are_checked(monkeypatch: pytest.MonkeyPatch) -> None:
     patch_checkpoint(monkeypatch, "sam")
     with pytest.raises(ValueError, match="is a 'sam' checkpoint"):
-        PromptableSegmenterLoader.load(build_promptable_settings())
+        load_promptable_segmenter(build_promptable_settings())
     with pytest.raises(ValueError, match="needs sam2 settings"):
         StubPromptableSegmenter(build_promptable_settings(PromptableBackend.SAM))
     with pytest.raises(ValueError, match="decode_batch_size"):

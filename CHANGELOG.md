@@ -7,6 +7,62 @@ the API.
 
 ## [Unreleased]
 
+Needs InferenceEngine 0.6.0 and OpenVocabularyDetector 0.4.0.
+
+### Changed
+
+- **Breaking:** `generation` is `postprocessing.mask_generation`, and the presets under `config/generation` are under
+  `config/mask_generation`. `CropBox` is in `preprocessing` and `RegionCleaner` in `postprocessing`.
+- **Breaking:** modules are grouped by role; everything exported at the top level still is, except the classes
+  `SegmenterLoader` and `PromptableSegmenterLoader`, which are the functions `load_segmenter` and
+  `load_promptable_segmenter`.
+
+  | Before | After |
+  | ------ | ----- |
+  | `object_prompt`, `exemplars` | `prompt` |
+  | `segmenter` | `backends.segmenter` |
+  | `segmenter_loader.SegmenterLoader.load(settings)` | `loading.load_segmenter(settings)` |
+  | `promptable.PromptableSegmenter` | `backends.promptable_segmenter` |
+  | `promptable.PromptableSegmenterLoader.load(settings)` | `loading.load_promptable_segmenter(settings)` |
+  | `promptable.EncodedImage` | `results` |
+  | `promptable.PromptableSegmenterSettings` | `settings` |
+  | `promptable.MaskOutput` | `prompt` |
+  | `promptable.ModelInputPlacement` | `preprocessing` |
+  | `backends.checkpoint` | `loading.checkpoint` |
+  | `backends.PromptElement` | `prompt` |
+  | `backends.sam` | `backends.sam.models.sam1` |
+  | `backends.sam2`, `sam3`, `edgetam` | `backends.sam.models.sam2`, `sam3`, `edgetam` |
+  | `backends.mask_decoder`, `memory_tracker`, `parts`, `tracker_export` | the same names in `backends.sam` |
+
+- **Breaking:** what was called an export manifest is named after what it holds, as in InferenceEngine. The JSON files
+  are unchanged, so existing exports load.
+
+  | Before | After |
+  | ------ | ----- |
+  | `backends.export_manifest.SegmenterExportManifest` | `export.ExportedSegmenterModels` |
+  | `PromptableExportManifest` | `ExportedPromptableModels` |
+  | `ObjectTrackerExportManifest` | `ExportedObjectTrackerModels` |
+  | `ConceptExportManifest` | `ExportedConceptModels` |
+  | `ConceptTrackerExportManifest` | `ExportedConceptTrackerModels` |
+  | `manifest` in the `export` folders | `models` in the same folders |
+
+- **Breaking:** `RegionCleaner` cleans and deduplicates a `MaskGenerationResult` with `clean`, and takes the
+  `iou_threshold` of the deduplication; one mask is cleaned by `clean_mask`, which replaces `clean` and `remove`.
+- `AutomaticMaskGenerator` encodes `execution.batch_size` crops at once, across images in `generate_images`.
+
+### Fixed
+
+- Masks cleaned of small regions are deduplicated by the larger of `box_nms_threshold` and `crop_nms_threshold`, as in
+  SAM, instead of `box_nms_threshold`.
+
+### Removed
+
+- **Breaking:** `PromptableInput`. Write `ImageInput | EncodedImage`, which it stood for.
+- **Breaking:** `open_vocabulary_segmentation.image`. Import `ImageInput` from `open_vocabulary_segmentation` or
+  `image_container`, and replace `RgbConverter.from_input(image)` with
+  `PILImageContainer.from_input(image, high_bit_depth=HighBitDepth.STRETCH).value` of `image_container`. How images are
+  converted is unchanged.
+
 ## [0.2.0] - 2026-12-28
 
 ### Changed

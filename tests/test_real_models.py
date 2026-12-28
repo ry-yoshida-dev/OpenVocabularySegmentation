@@ -32,18 +32,18 @@ from open_vocabulary_segmentation import (
     Prompt,
     PromptableBackend,
     PromptableSegmenter,
-    PromptableSegmenterLoader,
     PromptableSegmenterSettings,
     PropagationDirection,
     RuntimeSettings,
     SegmentationResult,
     SegmenterBackend,
-    SegmenterLoader,
     SegmenterSettings,
     SemanticSegmentationResult,
     TrackedFrame,
+    load_promptable_segmenter,
+    load_segmenter,
 )
-from open_vocabulary_segmentation.backends.sam3 import Sam3Segmenter
+from open_vocabulary_segmentation.backends.sam.models.sam3 import Sam3Segmenter
 
 pytestmark = pytest.mark.slow
 
@@ -131,7 +131,7 @@ def build_settings(backend: SegmenterBackend, weights_name: str) -> SegmenterSet
 )
 def test_real_model_segments_a_circle(backend: SegmenterBackend, weights_name: str) -> None:
     skip_if_gated(weights_name)
-    segmenter: OpenVocabularySegmenter = SegmenterLoader.load(build_settings(backend, weights_name))
+    segmenter: OpenVocabularySegmenter = load_segmenter(build_settings(backend, weights_name))
     images: list[Image.Image] = [build_circle_image(), Image.new("RGB", (IMAGE_WIDTH, IMAGE_HEIGHT), (255, 255, 255))]
     results: list[SegmentationResult] = segmenter.segment_images(images, Prompt.from_class_names(("circle",)))
     assert len(results) == len(images)
@@ -156,7 +156,7 @@ def test_real_model_segments_a_circle(backend: SegmenterBackend, weights_name: s
 )
 def test_promptable_model_segments_points_boxes_and_refinements(backend: PromptableBackend, weights_name: str) -> None:
     skip_if_gated(weights_name)
-    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(
+    segmenter: PromptableSegmenter = load_promptable_segmenter(
         PromptableSegmenterSettings(
             backend=backend, weights=WeightsSettings(name=weights_name), execution=RuntimeSettings(device=Device.CPU)
         )
@@ -190,7 +190,7 @@ def test_appearance_finds_the_reference_object_on_another_image(
     backend: PromptableBackend, weights_name: str, is_distractor_drawn: bool
 ) -> None:
     skip_if_gated(weights_name)
-    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(
+    segmenter: PromptableSegmenter = load_promptable_segmenter(
         PromptableSegmenterSettings(
             backend=backend, weights=WeightsSettings(name=weights_name), execution=RuntimeSettings(device=Device.CPU)
         )
@@ -211,7 +211,7 @@ def test_appearance_finds_the_reference_object_on_another_image(
 
 
 def test_florence2_segments_boxes() -> None:
-    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(
+    segmenter: PromptableSegmenter = load_promptable_segmenter(
         PromptableSegmenterSettings(
             backend=PromptableBackend.FLORENCE2,
             weights=WeightsSettings(name=FLORENCE2_WEIGHTS),
@@ -226,7 +226,7 @@ def test_florence2_segments_boxes() -> None:
 
 
 def test_automatic_mask_generation_finds_the_circle() -> None:
-    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(
+    segmenter: PromptableSegmenter = load_promptable_segmenter(
         PromptableSegmenterSettings(
             backend=PromptableBackend.SAM2,
             weights=WeightsSettings(name="facebook/sam2.1-hiera-tiny"),
@@ -310,7 +310,7 @@ def test_concept_tracker_keeps_identities() -> None:
 
 def test_sam3_exemplars_and_semantics() -> None:
     skip_if_gated(GATED_SAM3_WEIGHTS)
-    segmenter: OpenVocabularySegmenter = SegmenterLoader.load(build_settings(SegmenterBackend.SAM3, GATED_SAM3_WEIGHTS))
+    segmenter: OpenVocabularySegmenter = load_segmenter(build_settings(SegmenterBackend.SAM3, GATED_SAM3_WEIGHTS))
     assert isinstance(segmenter, Sam3Segmenter)
     image: Image.Image = Image.new("RGB", (IMAGE_WIDTH, IMAGE_HEIGHT), (255, 255, 255))
     drawing: ImageDraw.ImageDraw = ImageDraw.Draw(image)

@@ -22,14 +22,14 @@ from open_vocabulary_segmentation import (
     OnnxRuntimeOptions,
     Precision,
     PromptableBackend,
-    PromptableSegmenterLoader,
     PromptableSegmenterSettings,
     RuntimeKind,
     RuntimeSettings,
     SegmenterBackend,
-    SegmenterLoader,
     SegmenterSettings,
     TritonProtocol,
+    load_promptable_segmenter,
+    load_segmenter,
 )
 
 # Every ONNX Runtime option is written out at its default, so Hydra overrides of any of them need no "+".
@@ -40,7 +40,7 @@ FAMILY_SECTIONS: dict[str, tuple[str, type[object]]] = {
     "promptable": ("promptable_segmenter", PromptableSegmenterSettings),
     "tracker": ("object_tracker", ObjectTrackerSettings),
     "concept_tracker": ("concept_tracker", ConceptTrackerSettings),
-    "generation": ("mask_generator", MaskGeneratorSettings),
+    "mask_generation": ("mask_generator", MaskGeneratorSettings),
 }
 
 
@@ -128,7 +128,7 @@ def test_family_preset_matches_settings_schema(path: Path) -> None:
     section: dict[str, object] = load_section(path, key)
     assert_matches_schema(section, schema)
     backend_section: dict[str, object] = (
-        to_section(section["segmenter"]) if path.parent.parent.name == "generation" else section
+        to_section(section["segmenter"]) if path.parent.parent.name == "mask_generation" else section
     )
     if "backend" in backend_section:
         assert backend_section["backend"] == path.parent.name
@@ -142,7 +142,7 @@ def test_family_presets_cover_every_backend() -> None:
     assert backends_of("promptable") == {backend.value for backend in PromptableBackend}
     assert backends_of("tracker") == {backend.value for backend in ObjectTrackerBackend}
     assert backends_of("concept_tracker") == {"sam3"}
-    assert backends_of("generation") == {
+    assert backends_of("mask_generation") == {
         backend.value for backend in PromptableBackend if backend is not PromptableBackend.FLORENCE2
     }
 
@@ -175,7 +175,7 @@ def test_box_detector_must_match_the_backend() -> None:
         thresholds=DetectionThresholds(confidence_threshold=0.35, nms_iou_threshold=0.5),
     )
     with pytest.raises(ValueError, match="needs box_detector settings"):
-        SegmenterLoader.load(
+        load_segmenter(
             SegmenterSettings(
                 backend=SegmenterBackend.SAM,
                 weights=WeightsSettings(name="facebook/sam-vit-base"),
@@ -183,7 +183,7 @@ def test_box_detector_must_match_the_backend() -> None:
             )
         )
     with pytest.raises(ValueError, match="takes no box_detector settings"):
-        SegmenterLoader.load(
+        load_segmenter(
             SegmenterSettings(
                 backend=SegmenterBackend.SAM3,
                 weights=WeightsSettings(name="facebook/sam3"),
@@ -242,7 +242,7 @@ def test_florence2_segmenters_run_with_pytorch_only(backend: SegmenterBackend) -
         execution=RuntimeSettings(device=Device.CPU, runtime=RuntimeKind.ONNX),
     )
     with pytest.raises(ValueError, match=f"{backend} is not exported"):
-        SegmenterLoader.load(settings)
+        load_segmenter(settings)
 
 
 def test_florence2_promptable_segmenter_runs_with_pytorch_only() -> None:
@@ -252,4 +252,4 @@ def test_florence2_promptable_segmenter_runs_with_pytorch_only() -> None:
         execution=RuntimeSettings(device=Device.CPU, runtime=RuntimeKind.ONNX),
     )
     with pytest.raises(ValueError, match="florence2 segmenters are not exported"):
-        PromptableSegmenterLoader.load(settings)
+        load_promptable_segmenter(settings)

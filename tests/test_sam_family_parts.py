@@ -25,12 +25,12 @@ from open_vocabulary_segmentation import (
     ObjectSegmentationResult,
     PromptableBackend,
     PromptableSegmenter,
-    PromptableSegmenterLoader,
     PromptableSegmenterSettings,
+    load_promptable_segmenter,
 )
-from open_vocabulary_segmentation.backends.mask_decoder import AppearanceGuidance
-from open_vocabulary_segmentation.object_prompt import MaskLogits
-from open_vocabulary_segmentation.promptable import EncodedImage
+from open_vocabulary_segmentation.backends.sam.mask_decoder import AppearanceGuidance
+from open_vocabulary_segmentation.prompt import MaskLogits
+from open_vocabulary_segmentation.results import EncodedImage
 
 BACKENDS: list[PromptableBackend] = [
     PromptableBackend.SAM,
@@ -66,7 +66,7 @@ def input_size_of(backend: PromptableBackend) -> int:
 
 
 def build_segmenter(checkpoint: Path, backend: PromptableBackend) -> PromptableSegmenter:
-    return PromptableSegmenterLoader.load(
+    return load_promptable_segmenter(
         PromptableSegmenterSettings(
             backend=backend, weights=WeightsSettings(name=str(checkpoint)), execution=RuntimeSettings(device=Device.CPU)
         )

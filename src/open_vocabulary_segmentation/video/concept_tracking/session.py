@@ -1,11 +1,11 @@
 from abc import abstractmethod
 from collections.abc import Iterator
 
+from image_container import ImageInput
 from image_tools import ImageSize
 from open_vocabulary_detector import Prompt
 from PIL import Image
 
-from ...image import ImageInput
 from ..propagation_direction import PropagationDirection
 from ..session import VideoSession
 from .frame import ConceptFrame

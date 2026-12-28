@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from array_type import BoolArray
 from geometry import Box2D, Points2D
 
-from ..object_prompt import MaskLogits, ObjectPrompt
+from ..prompt import MaskLogits, ObjectPrompt
 from .object_mask import ObjectMask
 
 

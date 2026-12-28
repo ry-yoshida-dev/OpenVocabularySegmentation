@@ -11,8 +11,10 @@ from open_vocabulary_segmentation import (
     Prompt,
     SegmentationResult,
 )
-from open_vocabulary_segmentation.backends.sam3 import PromptEncoder
-from open_vocabulary_segmentation.backends.sam3.prediction_accumulator import Sam3PredictionAccumulator
+from open_vocabulary_segmentation.backends.sam.models.sam3 import PromptEncoder
+from open_vocabulary_segmentation.backends.sam.models.sam3.prediction_accumulator import (
+    Sam3PredictionAccumulator,
+)
 
 IMAGE_SIZE: ImageSize = ImageSize(width=100, height=50)
 

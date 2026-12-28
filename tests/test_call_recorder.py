@@ -3,7 +3,7 @@ import torch
 from inference_engine import Array, ModelRuntime
 from recording_runtime import RecordingRuntime
 
-from open_vocabulary_segmentation.backends.tracker_export import CallRecorder
+from open_vocabulary_segmentation.backends.sam.tracker_export import CallRecorder
 
 
 class MetaModule(ModelRuntime):

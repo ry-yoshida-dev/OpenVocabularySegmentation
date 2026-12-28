@@ -5,7 +5,7 @@ import torch
 from inference_engine import Device, ModelRuntime, Precision, TorchDevicePlacement, TorchModelRuntime
 from PIL import Image
 
-from open_vocabulary_segmentation.backends.sam3.parts import (
+from open_vocabulary_segmentation.backends.sam.models.sam3.parts import (
     Sam3ConceptParts,
     Sam3DetectorModule,
     Sam3GeometryModule,

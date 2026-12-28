@@ -10,9 +10,9 @@ from open_vocabulary_detector import Prompt, PromptKind
 from PIL import Image
 
 from ...backends import SegmenterBackend
-from ...exemplars import ImageExemplars
+from ...prompt import ImageExemplars
 from ...results import SegmentationResult
-from ...segmenter import OpenVocabularySegmenter
+from ..segmenter import OpenVocabularySegmenter
 from .detected_region import DetectedRegion
 from .engine import Florence2Engine
 

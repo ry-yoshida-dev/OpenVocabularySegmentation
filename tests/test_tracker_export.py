@@ -32,9 +32,9 @@ from open_vocabulary_segmentation import (
     ObjectTrackerSettings,
     TrackedFrame,
 )
-from open_vocabulary_segmentation.backends.memory_tracker.export import ObjectTrackerExportManifest
-from open_vocabulary_segmentation.backends.memory_tracker.export.onnx import ObjectTrackerOnnxExporter
 from open_vocabulary_segmentation.backends.model_weights_serializer import ModelWeightsSerializer
+from open_vocabulary_segmentation.backends.sam.memory_tracker.export import ExportedObjectTrackerModels
+from open_vocabulary_segmentation.backends.sam.memory_tracker.export.onnx import ObjectTrackerOnnxExporter
 
 # ONNX Runtime and PyTorch sum in another order: presence scores agree to float32 rounding, masks exactly here.
 TOLERANCE: float = 1e-5
@@ -83,7 +83,7 @@ def test_onnx_export_writes_the_parts_and_the_rest_of_the_model(
     tracker_checkpoints: dict[ObjectTrackerBackend, Path], onnx_exports: dict[ObjectTrackerBackend, Path]
 ) -> None:
     for backend, directory in onnx_exports.items():
-        assert ObjectTrackerExportManifest.read(directory) == ObjectTrackerExportManifest(
+        assert ExportedObjectTrackerModels.read(directory) == ExportedObjectTrackerModels(
             source_weights_path=str(tracker_checkpoints[backend]),
             runtime=RuntimeKind.ONNX,
             vision="vision.onnx",
@@ -166,15 +166,15 @@ def test_triton_export_serves_every_part_without_server_batching(
             triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
         ),
     )
-    manifest: ObjectTrackerExportManifest = ObjectTrackerExportManifest.read(tmp_path)
-    assert manifest.runtime is RuntimeKind.TRITON
-    assert manifest.vision == f"{tracker_checkpoints[ObjectTrackerBackend.SAM2].name}_vision"
+    exported_models: ExportedObjectTrackerModels = ExportedObjectTrackerModels.read(tmp_path)
+    assert exported_models.runtime is RuntimeKind.TRITON
+    assert exported_models.vision == f"{tracker_checkpoints[ObjectTrackerBackend.SAM2].name}_vision"
     for part in (
-        manifest.vision,
-        manifest.single_mask_decoder,
-        manifest.multi_mask_decoder,
-        manifest.memory_attention,
-        manifest.memory_encoder,
+        exported_models.vision,
+        exported_models.single_mask_decoder,
+        exported_models.multi_mask_decoder,
+        exported_models.memory_attention,
+        exported_models.memory_encoder,
     ):
         config: str = (tmp_path / "model_repository" / part / "config.pbtxt").read_text(encoding="utf-8")
         assert "max_batch_size: 0" in config

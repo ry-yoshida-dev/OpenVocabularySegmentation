@@ -19,7 +19,7 @@ class ObjectTrackerSettings:
         Model family able to load ``weights``.
     weights : WeightsSettings
         Checkpoint to load; with ``execution.runtime`` ``ONNX`` or ``TRITON``,
-        a directory ``ObjectTrackerOnnxExporter`` of ``backends.memory_tracker.export.onnx`` wrote for that runtime.
+        a directory ``ObjectTrackerOnnxExporter`` of ``backends.sam.memory_tracker.export.onnx`` wrote for that runtime.
     is_frame_storage_on_device : bool
         Whether a whole video given to ``start_session`` is preprocessed and kept on the model device; faster on a
         GPU, but a preprocessed frame takes about 12 MB, so long videos are kept on the CPU by default.

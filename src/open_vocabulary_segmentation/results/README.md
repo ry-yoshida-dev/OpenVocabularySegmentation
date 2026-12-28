@@ -2,10 +2,10 @@
 
 ## Overview
 
-Model-independent segmentation output: instances of open-vocabulary segmenters (`SegmentationResult`), masks of
-object prompts (`ObjectSegmentationResult`), regions of automatic mask generation (`MaskGenerationResult`) and class
-probabilities of SAM 3's semantic head (`SemanticSegmentationResult`). Masks are boolean arrays at the resolution of the
-source image; boxes are derived from the masks and exposed as `geometry.Boxes2D` in absolute XYXY pixel coordinates.
+What the segmenters return: instances of open-vocabulary segmenters (`SegmentationResult`), masks of object prompts
+(`ObjectSegmentationResult`), regions of automatic mask generation (`MaskGenerationResult`), class probabilities of SAM 3's
+semantic head (`SemanticSegmentationResult`) and the reusable embedding of an image (`EncodedImage`). Masks are boolean
+arrays at the resolution of the source image; boxes are derived from the masks and exposed as `geometry.Boxes2D` in absolute XYXY pixel coordinates.
 Masks combined into one image (per class, foreground) are returned as
 [ImageContainer](https://github.com/ry-yoshida-dev/ImageContainer) `BinaryImage`s, and the source image is passed as
 any `ImageContainer` (array, PIL or tensor, any channel order) to crop or cut instances out of it.
@@ -36,6 +36,7 @@ with its prompts; `prompt_indices` maps each mask to its prompt, three per promp
 | [object.py](./object.py) | `ObjectSegmentation`: one mask of one prompt; `refine` builds the next prompt from corrective clicks and its logits. |
 | [mask_generation.py](./mask_generation.py) | `MaskGenerationResult`: regions of automatic mask generation with scores, prompting points and crops. |
 | [generated_mask.py](./generated_mask.py) | `GeneratedMask`: one generated region. |
+| [encoded_image.py](./encoded_image.py) | `EncodedImage`: image embedding a promptable segmenter returns from `encode`, reusable for any number of its prompts. |
 | [semantic.py](./semantic.py) | `SemanticSegmentationResult`: per-class probability maps, class masks and class map. |
 | [mask_bounds_calculator.py](./mask_bounds_calculator.py) | `MaskBoundsCalculator`: pixel bounding boxes of masks. |
 | [mask_suppressor.py](./mask_suppressor.py) | `MaskSuppressor`: greedy mask NMS, optionally per group. |

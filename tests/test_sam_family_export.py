@@ -22,16 +22,18 @@ from open_vocabulary_segmentation import (
     Precision,
     PromptableBackend,
     PromptableSegmenter,
-    PromptableSegmenterLoader,
     PromptableSegmenterSettings,
     RuntimeKind,
     RuntimeSettings,
     TritonModelConfig,
     TritonProtocol,
+    load_promptable_segmenter,
 )
-from open_vocabulary_segmentation.backends.mask_decoder.export import PromptableExportManifest
-from open_vocabulary_segmentation.backends.mask_decoder.export.onnx import PromptableSegmenterOnnxExporter
-from open_vocabulary_segmentation.object_prompt import MaskLogits
+from open_vocabulary_segmentation.backends.sam.mask_decoder.export import ExportedPromptableModels
+from open_vocabulary_segmentation.backends.sam.mask_decoder.export.onnx import (
+    PromptableSegmenterOnnxExporter,
+)
+from open_vocabulary_segmentation.prompt import MaskLogits
 
 BACKENDS: list[PromptableBackend] = [
     PromptableBackend.SAM,
@@ -158,16 +160,14 @@ def backend(request: pytest.FixtureRequest) -> PromptableBackend:
 
 @pytest.fixture(scope="module")
 def guidance(sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend) -> list[Guidance]:
-    return guidance_of(PromptableSegmenterLoader.load(torch_settings(sam_checkpoints[backend], backend)))
+    return guidance_of(load_promptable_segmenter(torch_settings(sam_checkpoints[backend], backend)))
 
 
 @pytest.fixture(scope="module")
 def expected_results(
     sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend, guidance: list[Guidance]
 ) -> list[ObjectSegmentationResult]:
-    return segment_everything(
-        PromptableSegmenterLoader.load(torch_settings(sam_checkpoints[backend], backend)), guidance
-    )
+    return segment_everything(load_promptable_segmenter(torch_settings(sam_checkpoints[backend], backend)), guidance)
 
 
 @pytest.fixture(scope="module")
@@ -192,22 +192,22 @@ def triton_export(
     return directory
 
 
-def test_onnx_export_writes_the_three_parts_the_processor_and_the_manifest(
+def test_onnx_export_writes_the_three_parts_the_processor_and_the_exported_models(
     sam_checkpoints: dict[PromptableBackend, Path], backend: PromptableBackend, onnx_export: Path
 ) -> None:
-    manifest: PromptableExportManifest = PromptableExportManifest.read(onnx_export)
-    assert manifest.backend is backend
-    assert manifest.source_weights_path == str(sam_checkpoints[backend])
-    assert manifest.runtime is RuntimeKind.ONNX
-    assert (manifest.image_encoder, manifest.single_mask_decoder, manifest.multi_mask_decoder) == (
+    exported_models: ExportedPromptableModels = ExportedPromptableModels.read(onnx_export)
+    assert exported_models.backend is backend
+    assert exported_models.source_weights_path == str(sam_checkpoints[backend])
+    assert exported_models.runtime is RuntimeKind.ONNX
+    assert (exported_models.image_encoder, exported_models.single_mask_decoder, exported_models.multi_mask_decoder) == (
         "image_encoder.onnx",
         "single_mask_decoder.onnx",
         "multi_mask_decoder.onnx",
     )
     for name in (
-        manifest.image_encoder,
-        manifest.single_mask_decoder,
-        manifest.multi_mask_decoder,
+        exported_models.image_encoder,
+        exported_models.single_mask_decoder,
+        exported_models.multi_mask_decoder,
         "processor_config.json",
     ):
         assert (onnx_export / name).is_file()
@@ -223,7 +223,7 @@ def test_onnx_segmenter_matches_the_pytorch_segmenter(
     settings: PromptableSegmenterSettings = exported_settings(
         torch_settings(sam_checkpoints[backend], backend), onnx_export, RuntimeKind.ONNX
     )
-    segmenter: PromptableSegmenter = PromptableSegmenterLoader.load(settings)
+    segmenter: PromptableSegmenter = load_promptable_segmenter(settings)
     assert segmenter.weights_name == str(sam_checkpoints[backend])
     assert_same_segmentations(segment_everything(segmenter, guidance), expected_results)
 
@@ -242,7 +242,7 @@ def test_triton_segmenter_matches_the_pytorch_segmenter(
     settings: PromptableSegmenterSettings = exported_settings(
         torch_settings(sam_checkpoints[backend], backend), triton_export, RuntimeKind.TRITON, protocol
     )
-    assert_same_segmentations(segment_everything(PromptableSegmenterLoader.load(settings), guidance), expected_results)
+    assert_same_segmentations(segment_everything(load_promptable_segmenter(settings), guidance), expected_results)
     assert set(server.requests) == {
         "segmenter_image_encoder",
         "segmenter_single_mask_decoder",
@@ -261,11 +261,11 @@ def test_triton_export_serves_the_decoders_without_server_batching(
             triton_model=TritonModelConfig(max_batch_size=4, tensorrt_precision=Precision.FLOAT16),
         ),
     )
-    manifest: PromptableExportManifest = PromptableExportManifest.read(tmp_path)
+    exported_models: ExportedPromptableModels = ExportedPromptableModels.read(tmp_path)
     prefix: str = sam_checkpoints[PromptableBackend.SAM2].name
-    assert manifest.runtime is RuntimeKind.TRITON
-    assert manifest.image_encoder == f"{prefix}_image_encoder"
-    repository: Path = tmp_path / PromptableExportManifest.TRITON_REPOSITORY_DIRECTORY
+    assert exported_models.runtime is RuntimeKind.TRITON
+    assert exported_models.image_encoder == f"{prefix}_image_encoder"
+    repository: Path = tmp_path / ExportedPromptableModels.TRITON_REPOSITORY_DIRECTORY
     assert sorted(path.name for path in repository.iterdir()) == [
         f"{prefix}_image_encoder",
         f"{prefix}_multi_mask_decoder",
@@ -275,8 +275,8 @@ def test_triton_export_serves_the_decoders_without_server_batching(
     def config_of(name: str) -> str:
         return (repository / name / "config.pbtxt").read_text(encoding="utf-8")
 
-    assert "max_batch_size: 4" in config_of(manifest.image_encoder)
-    for decoder in (manifest.single_mask_decoder, manifest.multi_mask_decoder):
+    assert "max_batch_size: 4" in config_of(exported_models.image_encoder)
+    for decoder in (exported_models.single_mask_decoder, exported_models.multi_mask_decoder):
         assert "max_batch_size: 0" in config_of(decoder)
         assert 'value: "FP16"' in config_of(decoder)
 
@@ -292,15 +292,15 @@ def test_exports_load_with_their_own_runtime_and_backend_only(
         settings, tmp_path / "triton", OnnxExportSettings(runtime=RuntimeKind.TRITON)
     )
     with pytest.raises(ValueError, match="exported for runtime triton, not onnx"):
-        PromptableSegmenterLoader.load(exported_settings(settings, tmp_path / "triton", RuntimeKind.ONNX))
+        load_promptable_segmenter(exported_settings(settings, tmp_path / "triton", RuntimeKind.ONNX))
     serve(monkeypatch, tmp_path / "onnx", TritonProtocol.HTTP)
     with pytest.raises(ValueError, match="exported for runtime onnx, not triton"):
-        PromptableSegmenterLoader.load(exported_settings(settings, tmp_path / "onnx", RuntimeKind.TRITON))
+        load_promptable_segmenter(exported_settings(settings, tmp_path / "onnx", RuntimeKind.TRITON))
     other_backend: PromptableSegmenterSettings = dataclasses.replace(
         exported_settings(settings, tmp_path / "onnx", RuntimeKind.ONNX), backend=PromptableBackend.EDGETAM
     )
     with pytest.raises(ValueError, match="exported from a sam2 checkpoint"):
-        PromptableSegmenterLoader.load(other_backend)
+        load_promptable_segmenter(other_backend)
 
 
 def test_only_sam_family_checkpoints_loaded_with_pytorch_are_exported(

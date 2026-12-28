@@ -2,16 +2,20 @@
 
 ## Overview
 
-Segment Anything through `transformers.SamModel` (`PromptableBackend.SAM`). SAM resizes the longest image side to
-1024 and pads the rest, so prompts are scaled by the resize factor and masks are cropped back from the padded frame.
-Checkpoints must have `model_type` `sam`; SAM-HQ checkpoints are rejected because `transformers` returns corrupted
-masks for them. SAM was trained with mask prompts only next to points, so a mask alone is rejected.
+The SAM family. The models are in `models/`; the other folders hold what several of them share.
 
 ## Components
 
 | Component | Description |
 | --------- | ----------- |
-| [weights.py](./weights.py) | `SAM_WEIGHTS`: the checkpoints, pinned and verified, with their license. |
-| [segmenter.py](./segmenter.py) | `SamPromptableSegmenter`. |
-| [image_encoder.py](./image_encoder.py) | `SamImageEncoder`: image embedding part. |
-| [mask_decoder.py](./mask_decoder.py) | `SamMaskDecoderModule`: prompt encoder and mask decoder part of one mask head. |
+| [models/](./models/README.md) | SAM, SAM 2, SAM 3 and EdgeTAM, one folder each. |
+| [mask_decoder/](./mask_decoder/README.md) | `MaskDecoderSegmenter`: shared prompt grouping, decoding and scoring of SAM-family promptable segmenters. |
+| [memory_tracker/](./memory_tracker/README.md) | Video object tracker of SAM 2 and the SAM 3 tracker. |
+| [parts/](./parts/README.md) | `SegmenterModule`, `ImageEncoderModule` and `ModelParts`: what the parts of every SAM-family model share. |
+| [tracker_export/](./tracker_export/README.md) | `RecordedParts` and `TrackerOnnxSource`: what the exporters of the object and concept trackers share, recording an example run to trace the parts on. |
+
+## Examples
+
+```python
+from open_vocabulary_segmentation.backends.sam.models.sam2 import Sam2PromptableSegmenter
+```

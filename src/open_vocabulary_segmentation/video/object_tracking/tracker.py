@@ -2,10 +2,11 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from image_container import ImageInput
 from license_kit import LicenseExpression
 from PIL import Image
 
-from ...image import ImageInput, RgbConverter
+from ...preprocessing import VideoFrameConverter
 from .session import ObjectTrackingSession
 from .settings import ObjectTrackerSettings
 
@@ -49,7 +50,7 @@ class ObjectTracker(ABC):
         ObjectTrackingSession
             Session over the video, without objects yet.
         """
-        return self._start_offline(RgbConverter.from_video(frames))
+        return self._start_offline(VideoFrameConverter.to_rgb(frames))
 
     def start_stream(self) -> ObjectTrackingSession:
         """

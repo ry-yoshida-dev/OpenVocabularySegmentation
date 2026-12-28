@@ -15,13 +15,17 @@ from open_vocabulary_segmentation import (
     ConceptTrackerSettings,
     ConceptTrackingSession,
 )
-from open_vocabulary_segmentation.backends.checkpoint import Checkpoint
-from open_vocabulary_segmentation.backends.memory_tracker.parts import MemoryTrackerParts
-from open_vocabulary_segmentation.backends.sam3 import PromptEncoder, Sam3ConceptTracker, Sam3ConceptTrackingSession
-from open_vocabulary_segmentation.backends.sam3.parts import (
+from open_vocabulary_segmentation.backends.sam.memory_tracker.parts import MemoryTrackerParts
+from open_vocabulary_segmentation.backends.sam.models.sam3 import (
+    PromptEncoder,
+    Sam3ConceptTracker,
+    Sam3ConceptTrackingSession,
+)
+from open_vocabulary_segmentation.backends.sam.models.sam3.parts import (
     Sam3ConceptParts,
     Sam3VideoParts,
 )
+from open_vocabulary_segmentation.loading.checkpoint import Checkpoint
 
 PROMPT: Prompt = Prompt.from_class_names(("car",))
 

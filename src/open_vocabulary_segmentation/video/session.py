@@ -1,9 +1,8 @@
 from abc import ABC
 
+from image_container import HighBitDepth, ImageInput, PILImageContainer
 from image_tools import ImageSize
 from PIL import Image
-
-from ..image import ImageInput, RgbConverter
 
 
 class VideoSession(ABC):
@@ -79,7 +78,7 @@ class VideoSession(ABC):
             raise ValueError(f"max_frame_count must not be negative. got {max_frame_count}")
 
     def _rgb_frame_of(self, frame: ImageInput) -> Image.Image:
-        rgb_frame: Image.Image = RgbConverter.from_input(frame)
+        rgb_frame: Image.Image = PILImageContainer.from_input(frame, high_bit_depth=HighBitDepth.STRETCH).value
         frame_size: ImageSize = ImageSize.from_image(rgb_frame)
         if self._image_size is not None and frame_size != self._image_size:
             raise ValueError(

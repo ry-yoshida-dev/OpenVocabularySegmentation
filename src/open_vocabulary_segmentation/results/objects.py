@@ -5,7 +5,7 @@ import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
 from image_tools import ImageSize
 
-from ..object_prompt import MaskLogits, ObjectPrompt
+from ..prompt import MaskLogits, ObjectPrompt
 from .mask_stack import MaskStack
 from .mask_suppressor import MaskSuppressor
 from .object import ObjectSegmentation

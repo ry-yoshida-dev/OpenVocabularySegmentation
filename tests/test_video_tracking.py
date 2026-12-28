@@ -34,8 +34,8 @@ from open_vocabulary_segmentation import (
     SegmentationResult,
     TrackedFrame,
 )
-from open_vocabulary_segmentation.backends.memory_tracker import MemoryObjectTracker, MemoryTrackerModel
-from open_vocabulary_segmentation.backends.memory_tracker.history_pruner import HistoryPruner
+from open_vocabulary_segmentation.backends.sam.memory_tracker import MemoryObjectTracker, MemoryTrackerModel
+from open_vocabulary_segmentation.backends.sam.memory_tracker.history_pruner import HistoryPruner
 
 FRAME_SIZE: ImageSize = ImageSize(width=20, height=10)
 

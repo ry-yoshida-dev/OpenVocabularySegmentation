@@ -16,11 +16,10 @@ from open_vocabulary_detector import (
 from PIL import Image
 
 from ...backends import SegmenterBackend
-from ...exemplars import ImageExemplars
-from ...object_prompt import ObjectPrompt
-from ...promptable import EncodedImage, MaskOutput, PromptableSegmenter
-from ...results import ObjectSegmentationResult, SegmentationResult
-from ...segmenter import OpenVocabularySegmenter
+from ...prompt import ImageExemplars, MaskOutput, ObjectPrompt
+from ...results import EncodedImage, ObjectSegmentationResult, SegmentationResult
+from ..promptable_segmenter import PromptableSegmenter
+from ..segmenter import OpenVocabularySegmenter
 
 
 @dataclass(eq=False)
