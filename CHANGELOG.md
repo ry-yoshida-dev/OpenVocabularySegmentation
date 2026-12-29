@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Added
 
 - `postprocessing.MaskBinarizer` upscales predicted masks to the image and binarizes them a few at a time.
