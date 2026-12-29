@@ -7,13 +7,16 @@ the API.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Added
 
 - `postprocessing.MaskBinarizer` upscales predicted masks to the image and binarizes them a few at a time.
 
 ### Changed
 
-- Needs InferenceEngine 0.8.0, ModelDownloader 0.6.0, ModelLoader 0.2.0, ImageContainer 0.5.1 and ImageTools 0.3.0.
+- Needs OpenVocabularyDetector 0.5.0, InferenceEngine 0.8.0, ModelDownloader 0.6.0, ModelLoader 0.2.0,
+  ImageContainer 0.5.1 and ImageTools 0.3.0.
 - The presets list `fixed_batch_size` of the Core ML settings.
 - **Breaking:** `SegmentationResult` and `MaskGenerationResult` refuse confidences and scores outside `[0, 1]`, which
   they always documented, and `SegmentationResult.from_masks` refuses masks of another height and width than the image
