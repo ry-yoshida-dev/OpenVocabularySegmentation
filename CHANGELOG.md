@@ -7,14 +7,14 @@ the API.
 
 ## [Unreleased]
 
-Needs InferenceEngine 0.7.0.
-
 ### Added
 
 - `postprocessing.MaskBinarizer` upscales predicted masks to the image and binarizes them a few at a time.
 
 ### Changed
 
+- Needs InferenceEngine 0.8.0, ModelDownloader 0.6.0, ModelLoader 0.2.0, ImageContainer 0.5.1 and ImageTools 0.3.0.
+- The presets list `fixed_batch_size` of the Core ML settings.
 - **Breaking:** `SegmentationResult` and `MaskGenerationResult` refuse confidences and scores outside `[0, 1]`, which
   they always documented, and `SegmentationResult.from_masks` refuses masks of another height and width than the image
   instead of reshaping them into scrambled ones.
@@ -22,7 +22,6 @@ Needs InferenceEngine 0.7.0.
 - **Breaking:** `Florence2Engine.detect_regions`, `segment_regions` and `segment_referred` take the image features of the
   new `encode_images` instead of pixel values, and the Florence-2 `EncodedImage` holds them.
 - Florence-2 encodes each image once for all its queries and boxes instead of once per generation.
-- The presets write out `fixed_batch_size`, the Core ML option InferenceEngine 0.7.0 adds, at its default of null.
 
 ### Fixed
 
