@@ -25,6 +25,9 @@ the API.
 - **Breaking:** `Florence2Engine.detect_regions`, `segment_regions` and `segment_referred` take the image features of the
   new `encode_images` instead of pixel values, and the Florence-2 `EncodedImage` holds them.
 - Florence-2 encodes each image once for all its queries and boxes instead of once per generation.
+- In half precision, Florence-2 polygons no longer depend on how many boxes are generated together, so they can differ
+  from those of 0.3.0.
+- In half precision, SAM 3 instance masks are upscaled in 32 bits, which moves a few pixels at their borders.
 
 ### Fixed
 
