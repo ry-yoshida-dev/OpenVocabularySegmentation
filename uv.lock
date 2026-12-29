@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-22T10:39:18.409225Z"
+exclude-newer = "2026-12-22T23:15:41.474569Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -568,14 +568,14 @@ nvtx = [
 
 [[package]]
 name = "dataclass-initializer"
-version = "0.2.0"
+version = "0.3.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "omegaconf" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/DataclassInitializer/releases/download/v0.2.0/dataclass_initializer-0.2.0.tar.gz", hash = "sha256:e471548483a072163c7c70720b8d772d0e9f2d0b645a64b6333183fc1ac8ccb8" }
+sdist = { url = "https://github.com/ry-yoshida-dev/DataclassInitializer/releases/download/v0.3.0/dataclass_initializer-0.3.0.tar.gz", hash = "sha256:137c22f33172d4693ae43ce43eab7836734bade79fdff487d543c408578fa6e1" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/DataclassInitializer/releases/download/v0.2.0/dataclass_initializer-0.2.0-py3-none-any.whl", hash = "sha256:d241c87261b79e8d8381783d80c3af28aee506b7b3444673f8908ec7ce5fa90e" },
+    { url = "https://github.com/ry-yoshida-dev/DataclassInitializer/releases/download/v0.3.0/dataclass_initializer-0.3.0-py3-none-any.whl", hash = "sha256:77db1c90bbea08e6c4d1fb08ec9f15f6e40c80d598a649d7b80b4b7c7f641071" },
 ]
 
 [[package]]
@@ -2116,7 +2116,7 @@ wheels = [
 
 [[package]]
 name = "open-vocabulary-detector"
-version = "0.5.0"
+version = "0.5.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -2134,9 +2134,9 @@ dependencies = [
     { name = "torchvision" },
     { name = "transformers" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.5.0/open_vocabulary_detector-0.5.0.tar.gz", hash = "sha256:8dddc1a10d9b1fb121cd1b1aa1aeef99221d8330dca2594dbf3c4769b0958ced" }
+sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.5.1/open_vocabulary_detector-0.5.1.tar.gz", hash = "sha256:3599a11d09ffe7f5dbbc2588f83be90db89a122ba97f0f88125ee174c2108d53" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.5.0/open_vocabulary_detector-0.5.0-py3-none-any.whl", hash = "sha256:f7d94899192ed1f43224ccbe6b28977e565bc38d5273b3cad6d6cb0b885d9cb4" },
+    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.5.1/open_vocabulary_detector-0.5.1-py3-none-any.whl", hash = "sha256:20198e88019013be4ca395886ee0d5b637e0168d3cb80608695b4175953b3dee" },
 ]
 
 [[package]]
