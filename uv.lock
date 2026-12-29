@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-21T23:56:04.522218Z"
+exclude-newer = "2026-12-22T10:34:13.201539Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -580,15 +580,16 @@ wheels = [
 
 [[package]]
 name = "dictconfig-handler"
-version = "0.3.0"
+version = "0.3.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "dataclass-initializer" },
     { name = "omegaconf" },
+    { name = "pyyaml" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.3.0/dictconfig_handler-0.3.0.tar.gz", hash = "sha256:018ffc64389a24227628cfa4d2f024547a29c8c2883cf9ee1a9555c9cf748455" }
+sdist = { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.3.1/dictconfig_handler-0.3.1.tar.gz", hash = "sha256:ec5b3921c42368fcc2ee2f8202f9132c7b4dd5c3bc95f88cf07619647a358405" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.3.0/dictconfig_handler-0.3.0-py3-none-any.whl", hash = "sha256:4cc0211afc3d991b37820dc59b4f5b8b8fa91cedebe3dd36312e158c0d2c478d" },
+    { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.3.1/dictconfig_handler-0.3.1-py3-none-any.whl", hash = "sha256:e32600cc79dd832737a85e786ba1a008c8fe549527e2a1fd6b780c8ecb0e0fa5" },
 ]
 
 [[package]]
@@ -1073,7 +1074,7 @@ wheels = [
 
 [[package]]
 name = "image-container"
-version = "0.5.1"
+version = "0.5.2"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "numpy" },
@@ -1082,9 +1083,9 @@ dependencies = [
     { name = "pillow-heif" },
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.5.1/image_container-0.5.1.tar.gz", hash = "sha256:4741acdc0d089d20004b95e8a4cbaa164648438626983d3fb14fba506c1170a5" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.5.2/image_container-0.5.2.tar.gz", hash = "sha256:5fcf668af5393afaddd0816bd7e5ca989dbe248d4a68052f0826bdd69ad20212" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.5.1/image_container-0.5.1-py3-none-any.whl", hash = "sha256:59bf43f14be3b48ac2628ca39861dfecf57addf6e08a0ced913a9ebd1af6167b" },
+    { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.5.2/image_container-0.5.2-py3-none-any.whl", hash = "sha256:928cfcd001973bc321c02839e3e86550dc1b8eeb247e78861b276034ec0d3d3c" },
 ]
 
 [[package]]
@@ -2115,7 +2116,7 @@ wheels = [
 
 [[package]]
 name = "open-vocabulary-detector"
-version = "0.4.0"
+version = "0.5.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -2133,9 +2134,9 @@ dependencies = [
     { name = "torchvision" },
     { name = "transformers" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.4.0/open_vocabulary_detector-0.4.0.tar.gz", hash = "sha256:d542c40718c82c3b750eb4f002d1ce905c6adc8a72a7ac9786f8aea139e5cad4" }
+sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.5.0/open_vocabulary_detector-0.5.0.tar.gz", hash = "sha256:8dddc1a10d9b1fb121cd1b1aa1aeef99221d8330dca2594dbf3c4769b0958ced" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.4.0/open_vocabulary_detector-0.4.0-py3-none-any.whl", hash = "sha256:57d8dd76eaf9340bbb5f578145488d06eac03ae954b11b3729dcf86af3921354" },
+    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.5.0/open_vocabulary_detector-0.5.0-py3-none-any.whl", hash = "sha256:f7d94899192ed1f43224ccbe6b28977e565bc38d5273b3cad6d6cb0b885d9cb4" },
 ]
 
 [[package]]
@@ -2207,7 +2208,7 @@ requires-dist = [
     { name = "model-loader", extras = ["transformers"], specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "mypy", marker = "extra == 'dev'" },
     { name = "numpy" },
-    { name = "open-vocabulary-detector", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "open-vocabulary-detector", specifier = ">=0.5.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "open-vocabulary-segmentation", extras = ["onnx", "triton"], marker = "extra == 'dev'" },
     { name = "opencv-contrib-python" },
     { name = "pillow" },

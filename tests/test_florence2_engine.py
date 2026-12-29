@@ -137,11 +137,7 @@ def test_an_encoded_image_is_not_encoded_again_for_its_boxes(florence2_checkpoin
 @pytest.mark.parametrize("backend", [SegmenterBackend.FLORENCE2, SegmenterBackend.FLORENCE2_REFERRING])
 @pytest.mark.parametrize(
     ("text", "message"),
-    [
-        ("cat " * 600, "reads at most"),
-        # OpenVocabularyDetector newer than 0.4.0 refuses the token before the engine does, in words of its own.
-        ("a <image> frame", "must not contain (the image token )?'<image>'"),
-    ],
+    [("cat " * 600, "reads at most"), ("a <image> frame", "must not contain '<image>'")],
 )
 def test_a_text_the_model_cannot_read_is_named(
     florence2_checkpoint: Path, backend: SegmenterBackend, text: str, message: str
