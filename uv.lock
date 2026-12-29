@@ -580,15 +580,16 @@ wheels = [
 
 [[package]]
 name = "dictconfig-handler"
-version = "0.3.0"
+version = "0.3.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "dataclass-initializer" },
     { name = "omegaconf" },
+    { name = "pyyaml" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.3.0/dictconfig_handler-0.3.0.tar.gz", hash = "sha256:018ffc64389a24227628cfa4d2f024547a29c8c2883cf9ee1a9555c9cf748455" }
+sdist = { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.3.1/dictconfig_handler-0.3.1.tar.gz", hash = "sha256:ec5b3921c42368fcc2ee2f8202f9132c7b4dd5c3bc95f88cf07619647a358405" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.3.0/dictconfig_handler-0.3.0-py3-none-any.whl", hash = "sha256:4cc0211afc3d991b37820dc59b4f5b8b8fa91cedebe3dd36312e158c0d2c478d" },
+    { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.3.1/dictconfig_handler-0.3.1-py3-none-any.whl", hash = "sha256:e32600cc79dd832737a85e786ba1a008c8fe549527e2a1fd6b780c8ecb0e0fa5" },
 ]
 
 [[package]]
