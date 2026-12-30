@@ -26,14 +26,14 @@ with the same code and results.
 | `sam` | Segment Anything | `vit_base`, `vit_large`, `vit_huge` | promptable, mask generation, open-vocabulary with a box detector |
 | `sam2` | SAM 2.1 | `hiera_tiny`, `hiera_small`, `hiera_base_plus`, `hiera_large` | promptable, mask generation, object tracking, open-vocabulary with a box detector |
 | `sam3` | SAM 3 | `original` | open-vocabulary (text, visual, box exemplars, semantic maps), promptable, mask generation, object and concept tracking |
-| `sam3` | SAM 3.1 | `v3_1` | open-vocabulary (text, visual, box exemplars, semantic maps), promptable, mask generation |
+| `sam3` | SAM 3.1 | `v3_1` | open-vocabulary (text, visual, box exemplars, semantic maps), promptable, mask generation, object tracking (PyTorch only) |
 | `sam3` | SAM 3-LiteText | `litetext_s0`, `litetext_s1`, `litetext_l` | open-vocabulary |
 | `edgetam` | EdgeTAM | `original` | promptable, mask generation, object tracking, open-vocabulary with a box detector |
 | `florence2`, `florence2_referring` | Florence-2 | `base`, `base_ft`, `large`, `large_ft` | open-vocabulary (every instance, referring expressions), promptable from boxes |
 
 Box detectors are the models of [OpenVocabularyDetector](https://github.com/ry-yoshida-dev/OpenVocabularyDetector)
-(Grounded-SAM style, e.g. Grounding DINO + SAM 2.1). SAM-HQ and the video tracker of SAM 3.1 are not
-supported, since `transformers` cannot run them. Module details are in
+(Grounded-SAM style, e.g. Grounding DINO + SAM 2.1). SAM-HQ is not supported, since `transformers` cannot run it, nor is
+concept tracking with SAM 3.1. Module details are in
 [src/open_vocabulary_segmentation/](src/open_vocabulary_segmentation/README.md).
 
 ## Installation
@@ -191,6 +191,14 @@ tracker = ObjectTrackerLoader.load(
 tracker parts, keeping only the small heads of its tracker as weights.
 
 Command-line examples for every interface are in [examples/](examples/README.md).
+
+## License
+
+The package is under the [MIT License](LICENSE), except for the video tracker of SAM 3.1 in
+[multiplex_tracker/](src/open_vocabulary_segmentation/backends/sam/models/sam3/multiplex_tracker/README.md): that folder is
+a derivative work of [SAM 3](https://github.com/facebookresearch/sam3) by Meta and is under the
+[SAM License](src/open_vocabulary_segmentation/backends/sam/models/sam3/multiplex_tracker/LICENSE), which restricts what it
+may be used for. Whoever distributes the package distributes both. Model weights have licenses of their own.
 
 ## Development
 

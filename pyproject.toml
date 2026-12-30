@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -10,10 +10,15 @@ authors = [
 ]
 description = "Unified interface for open-vocabulary, promptable and video segmentation with SAM, SAM 2, SAM 3, EdgeTAM and Florence-2."
 readme = "README.md"
+license = "MIT AND LicenseRef-SAM"
+license-files = [
+    "LICENSE",
+    "src/open_vocabulary_segmentation/backends/sam/models/sam3/multiplex_tracker/LICENSE",
+    "src/open_vocabulary_segmentation/backends/sam/models/sam3/multiplex_tracker/NOTICE",
+]
 requires-python = ">=3.12"
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
 ]
 dependencies = [
@@ -61,7 +66,13 @@ edgetam = ["timm"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-open_vocabulary_segmentation = ["py.typed", "config/*/*.yaml", "config/*/*/*.yaml"]
+open_vocabulary_segmentation = [
+    "py.typed",
+    "config/*/*.yaml",
+    "config/*/*/*.yaml",
+    "backends/sam/models/sam3/multiplex_tracker/LICENSE",
+    "backends/sam/models/sam3/multiplex_tracker/NOTICE",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
