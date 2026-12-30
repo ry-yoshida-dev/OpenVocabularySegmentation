@@ -7,6 +7,7 @@ from transformers import Sam3Model, Sam3VideoModel
 from ....memory_tracker.parts import TrackerVisionModule
 from ....parts import ImageEncoderModule
 from ..model_outputs import Sam3VisionOutput
+from .cls_token import ClsTokenEncoder
 from .vision import Sam3VisionModule
 
 
@@ -33,6 +34,7 @@ class Sam3VideoVisionModule(ImageEncoderModule):
         """
         super().__init__()
         self.model: Sam3VideoModel = model
+        self.cls_token_encoder: ClsTokenEncoder = ClsTokenEncoder(detector)
         self._get_vision_features: Callable[..., Sam3VisionOutput] = detector.get_vision_features
         # transformers annotates the vision output it takes as a tensor.
         self._get_tracker_features: Callable[..., tuple[list[torch.Tensor], list[torch.Tensor]]] = (
@@ -51,8 +53,8 @@ class Sam3VideoVisionModule(ImageEncoderModule):
         Returns
         -------
         tuple[torch.Tensor, ...]
-            The detector features of ``Sam3VisionModule``, then the tracker feature maps and their position encodings,
-            each of shape (h·w, B, C).
+            The outputs of ``Sam3VisionModule``, then the tracker feature maps and their position encodings, each of
+            shape (h·w, B, C).
 
         Raises
         ------
@@ -65,4 +67,6 @@ class Sam3VideoVisionModule(ImageEncoderModule):
             raise ValueError(
                 f"expected 3 tracker feature maps and position encodings. got {len(maps)}, {len(positions)}"
             )
-        return (*Sam3VisionModule.detector_features(vision), *maps, *positions)
+        first, second, third, position_encoding = Sam3VisionModule.detector_features(vision)
+        cls_token: torch.Tensor = self.cls_token_encoder(third, position_encoding)
+        return (first, second, third, position_encoding, cls_token, *maps, *positions)

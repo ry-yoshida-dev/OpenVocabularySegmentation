@@ -18,7 +18,7 @@ class Sam3ConceptParts[PartT: SegmenterModule | ModelRuntime](ModelParts[PartT])
     Attributes
     ----------
     vision : PartT
-        Takes ``pixel_values`` and returns the FPN levels and position encoding of ``Sam3VisionModule``.
+        Takes ``pixel_values`` and returns the outputs of ``Sam3VisionModule``, and maybe others.
     text : PartT
         Takes ``input_ids`` and ``attention_mask`` and returns ``text_features``.
     geometry : PartT
@@ -29,8 +29,8 @@ class Sam3ConceptParts[PartT: SegmenterModule | ModelRuntime](ModelParts[PartT])
     Raises
     ------
     ValueError
-        If the geometry encoder or the detector takes an input that is neither its own (boxes, prompt rows) nor
-        returned by the vision encoder.
+        If the vision encoder returns no CLS token, or the geometry encoder or the detector takes an input that is
+        neither its own (boxes, prompt rows) nor returned by the vision encoder.
     """
 
     vision: PartT
@@ -39,6 +39,11 @@ class Sam3ConceptParts[PartT: SegmenterModule | ModelRuntime](ModelParts[PartT])
     detector: PartT
 
     def __post_init__(self) -> None:
+        if Sam3VisionModule.CLS_TOKEN_NAME not in self.vision.output_names:
+            raise ValueError(
+                f"the vision encoder must return {Sam3VisionModule.CLS_TOKEN_NAME}; export the checkpoint again if its "
+                + "export was made without it."
+            )
         for name, part, own_names in (
             ("geometry encoder", self.geometry, Sam3GeometryModule.BOX_INPUT_NAMES),
             ("detector", self.detector, Sam3DetectorModule.PROMPT_INPUT_NAMES),

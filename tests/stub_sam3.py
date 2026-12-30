@@ -17,7 +17,8 @@ from open_vocabulary_segmentation.backends.sam.models.sam3.parts import (
 class StubVision(torch.nn.Module):
     def forward(self, pixel_values: torch.Tensor) -> tuple[torch.Tensor, ...]:
         features: torch.Tensor = torch.zeros(len(pixel_values), 1, 2, 2)
-        return features, features, features, features
+        cls_token: torch.Tensor = torch.zeros(len(pixel_values), 1, StubSam3.HIDDEN_SIZE)
+        return features, features, features, features, cls_token
 
 
 class StubText(torch.nn.Module):

@@ -10,9 +10,10 @@ Every capability of SAM 3 in `transformers`, from one checkpoint (`facebook/sam3
   by the SAM 3 geometry encoder (`PromptEncoder`). Concepts can be refined by positive and negative box exemplars
   drawn on the image, or defined by boxes alone (the text `"visual"`). The
   semantic head gives a probability map per class (`segment_semantic_images`). The model runs as four parts
-  (vision, text, geometry, detector; [parts/](./parts/README.md)) whose outputs equal `Sam3Model.forward`. Images
-  of a mini-batch are encoded once, text queries once per prompt, and the detector runs once per query over the
-  images without exemplars of its class and once over those with exemplars; the exemplars of each image are encoded
+  (vision, text, geometry, detector; [parts/](./parts/README.md)). As in Meta's code, every prompt ends with the CLS
+  token the geometry encoder gives the segmented image, which `Sam3Model.forward` leaves out of prompts without
+  boxes. Images of a mini-batch are encoded once, text queries once per prompt, and the detector runs once per query
+  over the images without exemplars of its class and once over those with exemplars; the exemplars of each image are encoded
   on it and the prompt rows padded to the longest with masked-out tokens. An instance scores its query match times
   the presence of the concept; masks are binarized at `MASK_THRESHOLD` (0.5). `sam3_lite_text` checkpoints load
   through `Sam3LiteTextModel`.
@@ -20,12 +21,12 @@ Every capability of SAM 3 in `transformers`, from one checkpoint (`facebook/sam3
   at 1008x1008 with 288x288 mask logits.
 - **Video concept tracking** (`Sam3ConceptTracker`, `Sam3VideoModel`): detection and tracking of every instance of
   the text and visual queries with stable track ids and per-frame tracker scores; each query is registered with
-  its encoded features under its own prompt key. A backward pass starts on its start frame,
-  although `transformers` starts one frame earlier. Streams drop lost tracks and free the per-frame fusion records,
-  since SAM 3 removes no track of a stream. The vision encoder, the detector and the heavy modules of the tracker
-  run as parts ([parts/](./parts/README.md)), tracking exactly as the video model alone; with ONNX Runtime or
-  Triton, the model is rebuilt from an export without the weights of its parts. Mask post-processing
-  (hole filling, NMS) needs the optional `kernels` package.
+  its encoded features under its own prompt key, and read with the CLS token of each frame. A backward pass starts
+  on its start frame, although `transformers` starts one frame earlier. Streams drop lost tracks and free the
+  per-frame fusion records, since SAM 3 removes no track of a stream. The vision encoder, the detector and the heavy
+  modules of the tracker run as parts ([parts/](./parts/README.md)), tracking as the video model alone but for that
+  token; with ONNX Runtime or Triton, the model is rebuilt from an export without the weights of its parts. Mask
+  post-processing (hole filling, NMS) needs the optional `kernels` package.
 
 Video object tracking with the SAM 3 tracker is in [memory_tracker/](../../memory_tracker/README.md).
 SAM 3.1 (`facebook/sam3.1`) segments concepts and prompted objects with the same classes, its weights read from Meta's
@@ -50,4 +51,4 @@ both trackers refuse it.
 | [prompt_encoding.py](./prompt_encoding.py) | `PromptEncoding`: prompt features of every query of a prompt, reused across image batches; pads prompt rows to the longest. |
 | [prompt_tokens.py](./prompt_tokens.py) | `PromptTokens`: tokens of the detector prompt with their attention mask: a text, the boxes of one image, or parts joined into one prompt row. |
 | [prediction_accumulator.py](./prediction_accumulator.py) | `Sam3PredictionAccumulator`: instances and semantic probabilities accumulated query by query. |
-| [model_outputs.py](./model_outputs.py) | Type aliases of the detectors `Sam3Model` and `Sam3LiteTextModel` and of their vision and segmentation outputs. |
+| [model_outputs.py](./model_outputs.py) | Type aliases of the detectors `Sam3Model` and `Sam3LiteTextModel`, of their geometry encoders and of their vision and segmentation outputs. |

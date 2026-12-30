@@ -5,6 +5,7 @@ from transformers.models.sam3.modeling_sam3 import Sam3ImageSegmentationOutput
 
 from ....memory_tracker.parts import RuntimeAdapter
 from .detector import Sam3DetectorModule
+from .vision import Sam3VisionModule
 
 
 class DetectorAdapter(RuntimeAdapter):
@@ -13,8 +14,9 @@ class DetectorAdapter(RuntimeAdapter):
     the detector part on those features and a prompt row.
 
     The prompt rows are ``PromptEncoding`` rows the session gives the video model as text embeddings, so the detector
-    never encodes text itself. The video model hands the features on without reading them, so they are the named
-    outputs of the vision part instead of a vision encoder output.
+    never encodes text itself; the CLS token of the frame is put at the end of each row. The video model hands the
+    features on without reading them, so they are the named outputs of the vision part instead of a vision encoder
+    output.
     """
 
     def __init__(self, vision: ModelRuntime, detector: ModelRuntime) -> None:
@@ -98,10 +100,11 @@ class DetectorAdapter(RuntimeAdapter):
         prompt_features: torch.Tensor | None = text_embeds.pooler_output
         if prompt_features is None:
             raise TypeError("the prompt row has no tokens as pooler_output.")
+        cls_token: torch.Tensor = vision_embeds[Sam3VisionModule.CLS_TOKEN_NAME].to(prompt_features)
         inputs: dict[str, torch.Tensor] = {
             **vision_embeds,
-            "prompt_features": prompt_features,
-            "prompt_mask": attention_mask,
+            "prompt_features": torch.cat([prompt_features, cls_token], dim=1),
+            "prompt_mask": torch.cat([attention_mask, attention_mask.new_ones(cls_token.shape[:2])], dim=1),
         }
         return Sam3DetectorModule.model_output(
             self.run(self._detector, self._detector.select_inputs(inputs), prompt_features)

@@ -12,7 +12,7 @@ from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Sam3Processor, Sam3VideoProcessor
 
 from .....prompt import BoxExemplars
-from .parts import Sam3ConceptParts, Sam3TextModule
+from .parts import Sam3ConceptParts, Sam3TextModule, Sam3VisionModule
 from .prompt_encoding import PromptEncoding
 from .prompt_tokens import PromptTokens
 
@@ -25,7 +25,8 @@ class PromptEncoder:
     A text query reads its phrase. A visual query reads the text ``VISUAL_TEXT`` followed by the geometry tokens of
     the boxes of each of its references, encoded on the reference image itself. Box exemplars of a segmented image
     are encoded the same way on that image (``geometry``), so the concept shown on the reference images is found on
-    any other image. Rows are padded to the longest query and the padding is masked out.
+    any other image. Rows are padded to the longest query and the padding is masked out. The CLS token that ends the
+    prompt of an image without exemplars comes with its features (``cls_token``).
 
     The geometry of a reference is kept while consecutive prompts still use it, so editing the phrases of a prompt
     does not encode its reference images again.
@@ -136,6 +137,26 @@ class PromptEncoder:
         inputs.update(self.box_inputs(exemplars, image_size))
         outputs: dict[str, torch.Tensor] = part.run_tensors(part.select_inputs(inputs))
         return PromptTokens(features=outputs["geometry_features"][0], attention_mask=outputs["geometry_mask"][0].long())
+
+    @staticmethod
+    def cls_token(features: Mapping[str, torch.Tensor], image_index: int) -> PromptTokens:
+        """
+        Geometry token of an image without box exemplars.
+
+        Parameters
+        ----------
+        features : Mapping[str, torch.Tensor]
+            Image features of a mini-batch, from ``encode_images``.
+        image_index : int
+            Index of the image in the mini-batch.
+
+        Returns
+        -------
+        PromptTokens
+            The CLS token.
+        """
+        token: torch.Tensor = features[Sam3VisionModule.CLS_TOKEN_NAME][image_index]
+        return PromptTokens(features=token, attention_mask=torch.ones(1, dtype=torch.long, device=token.device))
 
     @staticmethod
     def box_inputs(exemplars: BoxExemplars, image_size: ImageSize) -> dict[str, torch.Tensor]:

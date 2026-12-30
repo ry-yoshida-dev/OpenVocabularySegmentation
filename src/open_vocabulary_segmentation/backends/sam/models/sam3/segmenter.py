@@ -270,7 +270,8 @@ class Sam3Segmenter(OpenVocabularySegmenter):
     ) -> list[dict[int, PromptTokens]]:
         """
         Prompt row of every image for one query, by image index, in the groups the detector runs on together: images
-        without exemplars, with exemplars refining the query, and with exemplars replacing its text.
+        without exemplars, with exemplars refining the query, and with exemplars replacing its text. Every row ends with
+        the geometry of its image, which is the CLS token alone without exemplars.
         """
         class_ids: Sequence[int] = encoding.prompt.query_class_ids
         class_id: int = class_ids[query_id]
@@ -283,7 +284,7 @@ class Sam3Segmenter(OpenVocabularySegmenter):
                 None if image_exemplars is None else image_exemplars.of_class(encoding.prompt.class_names[class_id])
             )
             if boxes is None:
-                plain[index] = text_row
+                plain[index] = PromptTokens.joined((text_row, self._prompt_encoder.cls_token(features, index)))
                 continue
             # Every query of the class would find the same instances from the boxes alone, so only the first one runs.
             if boxes.is_text_ignored and class_ids.index(class_id) != query_id:

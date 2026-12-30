@@ -15,14 +15,15 @@ class Sam3DetectorModule(SegmenterModule):
     Detector of SAM 3 concept segmentation: the image features of a mini-batch and one row of prompt tokens per image
     in, the instance masks, boxes and scores, the presence of the concept and the semantic map out.
 
-    A prompt row is the text tokens of a query, followed by the geometry tokens of its reference boxes or of the box
-    exemplars of the image, padded and masked out to the longest row; the image and token counts stay dynamic. The
-    part is ``Sam3Model.forward`` itself, given the rows as precomputed ``text_embeds`` and no boxes, so the
-    combined prompt is exactly the rows. The detector does not read the fourth FPN level nor the position encodings
-    of the first three, so the features are repeated in their place.
+    A prompt row is the text tokens of a query, followed by the geometry tokens of its reference boxes, then by those of
+    the image: one per box exemplar and the CLS token, which an image without exemplars has too. Rows are padded and
+    masked out to the longest; the image and token counts stay dynamic. The part is ``Sam3Model.forward`` itself, given
+    the rows as precomputed ``text_embeds`` and no boxes, so the combined prompt is exactly the rows. The detector does
+    not read the fourth FPN level nor the position encodings of the first three, so the features are repeated in their
+    place.
     """
 
-    FEATURE_NAMES: ClassVar[tuple[str, ...]] = Sam3VisionModule.OUTPUT_NAMES
+    FEATURE_NAMES: ClassVar[tuple[str, ...]] = Sam3VisionModule.FEATURE_NAMES
     PROMPT_INPUT_NAMES: ClassVar[tuple[str, ...]] = ("prompt_features", "prompt_mask")
     OUTPUT_NAMES: ClassVar[tuple[str, ...]] = (
         "pred_masks",

@@ -15,6 +15,18 @@ the API.
   refuse it.
 - `Checkpoint.has_file` and `Checkpoint.load_pickled_tensors`, which scans a pickle before it reads its tensors.
 
+### Changed
+
+- **Breaking:** exports of SAM 3 concept segmentation and concept tracking made before must be made again: their vision
+  part now also returns `cls_token`, and exports without it are refused.
+
+### Fixed
+
+- **Breaking:** SAM 3, SAM 3.1 and SAM 3-LiteText give the scores and masks of Meta's code for text and visual queries,
+  in images and in concept tracking. Prompts without box exemplars lacked the CLS token of the geometry encoder, as they
+  do in `transformers`. Scores of found objects move by about 0.01 to 0.13, so check your thresholds; prompts with box
+  exemplars give the same results as before.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added
