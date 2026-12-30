@@ -7,6 +7,20 @@ the API.
 
 ## [Unreleased]
 
+### Added
+
+- Video object tracking with SAM 3.1 through `ObjectTrackerLoader` and the `tracker/sam3/v3_1` preset, offline and
+  streaming, from points, boxes and masks, with PyTorch only. Objects given by masks on one frame are tracked up to 16 in
+  one pass. SAM 3 stays the default of the `sam3` backend. Concept tracking and the export of the object tracker still
+  refuse SAM 3.1.
+
+### Changed
+
+- **License:** the package is now under `MIT AND LicenseRef-SAM`. The new folder
+  `backends/sam/models/sam3/multiplex_tracker` is a derivative work of Meta's SAM 3 under the SAM License, whose text and
+  notice are in the folder and in the wheel; everything else stays under the MIT License.
+- Building the package needs setuptools 77.
+
 ## [0.5.0] - 2026-12-31
 
 ### Added
