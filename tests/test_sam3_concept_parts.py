@@ -320,7 +320,10 @@ def test_instances_are_those_of_the_transformers_post_processing(
             **no_box_inputs(1),
         )
     scores: torch.Tensor = outputs.pred_logits.sigmoid() * outputs.presence_logits.sigmoid()
-    threshold: float = float(scores.median())
+    # In the widest gap between two scores, so that rounding moves none of them across the threshold.
+    ordered: torch.Tensor = scores.flatten().sort().values
+    gap: int = int(ordered.diff().argmax())
+    threshold: float = float(ordered[gap : gap + 2].mean())
     expected = processor.post_process_instance_segmentation(outputs, threshold=threshold, target_sizes=[(70, 90)])[0]
     segmenter: Sam3Segmenter = Sam3Segmenter.from_checkpoint(
         SegmenterSettings(
