@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
 ### Added
 
 - SAM 3.1 (`facebook/sam3.1`): concept segmentation, promptable segmentation and mask generation through the `sam3`
