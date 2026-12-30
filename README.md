@@ -26,13 +26,14 @@ with the same code and results.
 | `sam` | Segment Anything | `vit_base`, `vit_large`, `vit_huge` | promptable, mask generation, open-vocabulary with a box detector |
 | `sam2` | SAM 2.1 | `hiera_tiny`, `hiera_small`, `hiera_base_plus`, `hiera_large` | promptable, mask generation, object tracking, open-vocabulary with a box detector |
 | `sam3` | SAM 3 | `original` | open-vocabulary (text, visual, box exemplars, semantic maps), promptable, mask generation, object and concept tracking |
+| `sam3` | SAM 3.1 | `v3_1` | open-vocabulary (text, visual, box exemplars, semantic maps), promptable, mask generation |
 | `sam3` | SAM 3-LiteText | `litetext_s0`, `litetext_s1`, `litetext_l` | open-vocabulary |
 | `edgetam` | EdgeTAM | `original` | promptable, mask generation, object tracking, open-vocabulary with a box detector |
 | `florence2`, `florence2_referring` | Florence-2 | `base`, `base_ft`, `large`, `large_ft` | open-vocabulary (every instance, referring expressions), promptable from boxes |
 
 Box detectors are the models of [OpenVocabularyDetector](https://github.com/ry-yoshida-dev/OpenVocabularyDetector)
-(Grounded-SAM style, e.g. Grounding DINO + SAM 2.1). SAM 3.1 and SAM-HQ are not supported, since `transformers`
-cannot load or correctly run their published checkpoints. Module details are in
+(Grounded-SAM style, e.g. Grounding DINO + SAM 2.1). SAM-HQ and the video tracker of SAM 3.1 are not
+supported, since `transformers` cannot run them. Module details are in
 [src/open_vocabulary_segmentation/](src/open_vocabulary_segmentation/README.md).
 
 ## Installation
@@ -45,7 +46,8 @@ uv pip install "open-vocabulary-segmentation[onnx]" --extra-index-url https://ry
 uv pip install "open-vocabulary-segmentation[onnx,triton]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # also the Triton Inference Server client
 ```
 
-`facebook/sam3` is gated on the Hugging Face Hub: request access and run `hf auth login` before first use.
+`facebook/sam3` and `facebook/sam3.1` are gated on the Hugging Face Hub: request access and run `hf auth login` before
+first use. SAM 3.1 is published as a pickle, so its settings need `weights.is_pickle_allowed: true`.
 
 ## Usage
 
