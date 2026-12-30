@@ -130,7 +130,7 @@ class MemoryObjectTracker(ObjectTracker):
         Raises
         ------
         ValueError
-            If the checkpoint is not one of the backend's model types.
+            If the checkpoint is not one of the backend's model types, or one of SAM 3.1.
         """
         checkpoint.require_model_type(backend.model_types)
         match backend:
@@ -140,6 +140,10 @@ class MemoryObjectTracker(ObjectTracker):
                     checkpoint.load_processor(Sam2VideoProcessor),
                 )
             case ObjectTrackerBackend.SAM3:
+                # The package of SAM 3 imports this one.
+                from ..models.sam3.multiplex_checkpoint import MultiplexCheckpoint
+
+                MultiplexCheckpoint.refuse_tracking(checkpoint)
                 return (
                     checkpoint.load_model(Sam3TrackerVideoModel),
                     checkpoint.load_processor(Sam3TrackerVideoProcessor),

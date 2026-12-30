@@ -9,6 +9,10 @@ the API.
 
 ### Added
 
+- SAM 3.1 (`facebook/sam3.1`): concept segmentation, promptable segmentation and mask generation through the `sam3`
+  backend, with exports and the `v3_1` presets. Meta's checkpoint file is converted in memory while it is loaded; it is a
+  pickle, so the settings need `weights.is_pickle_allowed: true`. Its video tracker is not supported, and both trackers
+  refuse it.
 - `Checkpoint.has_file` and `Checkpoint.load_pickled_tensors`, which scans a pickle before it reads its tensors.
 
 ## [0.4.0] - 2026-12-29

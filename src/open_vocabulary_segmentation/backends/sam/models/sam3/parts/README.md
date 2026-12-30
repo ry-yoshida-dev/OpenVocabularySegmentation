@@ -6,7 +6,7 @@ SAM 3 concept segmentation as four parts, run by PyTorch or exported to ONNX: th
 `transformers` detector are the parts exported. Together they compute `Sam3Model.forward` (and
 `Sam3LiteTextModel.forward`) exactly.
 
-- **Vision**: `pixel_values` of a mini-batch in, the three FPN levels the detector reads and the position encoding of
+- **Vision**: `pixel_values` of a mini-batch in, the three FPN levels the detector reads (all of SAM 3.1, all but the last of SAM 3) and the position encoding of
   the last one out.
 - **Text**: token ids and attention masks in, the text features projected to the detector width out.
 - **Geometry**: the normalized CXCYWH boxes of one image with their labels, and the last FPN level of that image in,

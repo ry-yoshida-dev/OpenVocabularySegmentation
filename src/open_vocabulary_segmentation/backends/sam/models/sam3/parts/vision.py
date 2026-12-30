@@ -11,7 +11,7 @@ class Sam3VisionModule(ImageEncoderModule):
     Vision encoder of SAM 3 concept segmentation: the three FPN levels the detector reads, from the highest resolution
     to the one the geometry encoder and the DETR encoder attend to, and the position encoding of that level.
 
-    The fourth FPN level of the vision encoder is not read by the detector and is not returned.
+    SAM 3 has a fourth FPN level, which the detector does not read and which is not returned; SAM 3.1 has only three.
     """
 
     OUTPUT_NAMES: ClassVar[tuple[str, ...]] = (
@@ -48,7 +48,7 @@ class Sam3VisionModule(ImageEncoderModule):
         Raises
         ------
         ValueError
-            If the model returns another number of feature maps.
+            If the model returns fewer feature maps.
         """
         return self.detector_features(
             self.model.get_vision_features(pixel_values=cast(torch.FloatTensor, pixel_values))
@@ -74,10 +74,10 @@ class Sam3VisionModule(ImageEncoderModule):
         Raises
         ------
         ValueError
-            If the vision encoder returns another number of FPN levels.
+            If the vision encoder returns fewer FPN levels.
         """
-        features: tuple[torch.Tensor, ...] = tuple(vision.fpn_hidden_states[:-1])
-        positions: tuple[torch.Tensor, ...] = tuple(vision.fpn_position_encoding[:-1])
-        if len(features) != len(cls.OUTPUT_NAMES) - 1:
-            raise ValueError(f"expected {len(cls.OUTPUT_NAMES)} FPN levels. got {len(features) + 1}")
-        return features[0], features[1], features[2], positions[-1]
+        level_count: int = len(cls.OUTPUT_NAMES) - 1
+        if len(vision.fpn_hidden_states) < level_count:
+            raise ValueError(f"expected at least {level_count} FPN levels. got {len(vision.fpn_hidden_states)}")
+        first, second, third = vision.fpn_hidden_states[:level_count]
+        return first, second, third, vision.fpn_position_encoding[level_count - 1]

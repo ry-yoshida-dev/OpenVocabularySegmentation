@@ -22,6 +22,7 @@ from .....settings import SegmenterSettings
 from ....segmenter import OpenVocabularySegmenter
 from ...parts import SegmenterModule
 from .model_outputs import Sam3ConceptModel
+from .multiplex_checkpoint import MultiplexCheckpoint
 from .parts import Sam3ConceptParts, Sam3DetectorModule
 from .prediction_accumulator import Sam3PredictionAccumulator
 from .prompt_encoder import PromptEncoder
@@ -32,7 +33,8 @@ from .prompt_tokens import PromptTokens
 @dataclass(eq=False)
 class Sam3Segmenter(OpenVocabularySegmenter):
     """
-    SAM 3 promptable concept segmentation backed by ``transformers.Sam3Model`` (or ``Sam3LiteTextModel``).
+    SAM 3 promptable concept segmentation backed by ``transformers.Sam3Model`` (or ``Sam3LiteTextModel``),
+    which SAM 3.1 checkpoints are loaded into too (``MultiplexCheckpoint``).
 
     SAM 3 finds and masks every instance of a concept on its own. A concept is a text query or a visual query, whose
     reference boxes are encoded on their reference images (``PromptEncoder``), optionally with box exemplars drawn on
@@ -143,6 +145,8 @@ class Sam3Segmenter(OpenVocabularySegmenter):
             If the checkpoint is not one of ``MODEL_TYPES``.
         """
         model_type: str = checkpoint.require_model_type(cls.MODEL_TYPES)
+        if MultiplexCheckpoint.is_present_in(checkpoint):
+            return Sam3ConceptParts.modules_of(MultiplexCheckpoint(checkpoint).load_detector(attention_implementation))
         model_class: type[Sam3Model | Sam3LiteTextModel] = (
             Sam3LiteTextModel if model_type == cls.LITE_TEXT_MODEL_TYPE else Sam3Model
         )

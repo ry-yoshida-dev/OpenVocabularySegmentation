@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 import torch
 from geometry import Box2DFormat, Boxes2D
+from multiplex_checkpoint_writer import write_multiplex_weights
 from PIL import Image
 from transformers import (
     BartTokenizer,
@@ -117,6 +118,7 @@ VIDEO_MEMORY_CONFIG: dict[str, object] = {
     "max_object_pointers_in_encoder": 4,
 }
 # Masks of the tiny SAM 3 video model at its 16-cell resolution, every detection kept and tracked without a hot start.
+SAM3_SCALE_FACTORS: tuple[float, ...] = (4.0, 2.0, 1.0, 0.5)
 SAM3_VIDEO_CONFIG: dict[str, object] = {
     "low_res_mask_size": 16,
     "hotstart_delay": 0,
@@ -325,35 +327,62 @@ def save_sam3_concept(directory: Path) -> None:
     ).save_pretrained(directory)
 
 
-def save_sam3_video(directory: Path) -> None:
+def sam3_video_config(scale_factors: tuple[float, ...]) -> Sam3VideoConfig:
     """
-    Save a tiny random SAM 3 video model, its detector and tracker as wide as ``VIDEO_HIDDEN_SIZE``, detecting every
-    query from the first frame (``SAM3_VIDEO_CONFIG``).
+    Tiny SAM 3 video model, its detector and tracker as wide as ``VIDEO_HIDDEN_SIZE`` with the given feature levels,
+    detecting every query from the first frame (``SAM3_VIDEO_CONFIG``).
     """
+    vision: dict[str, object] = {**sam3_vision_config(VIDEO_HIDDEN_SIZE), "scale_factors": list(scale_factors)}
+    detector: dict[str, object] = sam3_detector_config(VIDEO_HIDDEN_SIZE, query_count=1).to_dict()
     tracker: dict[str, object] = {
         **VIDEO_MEMORY_CONFIG,
-        "vision_config": sam3_vision_config(VIDEO_HIDDEN_SIZE),
+        "vision_config": vision,
         "prompt_encoder_config": video_prompt_encoder_config(SAM3_INPUT_SIZE, 14),
         "mask_decoder_config": VIDEO_MASK_DECODER_CONFIG,
         "image_size": SAM3_INPUT_SIZE,
         "memory_attention_feed_forward_hidden_size": 64,
     }
-    randomized(
-        Sam3VideoModel(
-            Sam3VideoConfig.from_dict(
-                {
-                    **SAM3_VIDEO_CONFIG,
-                    "detector_config": sam3_detector_config(VIDEO_HIDDEN_SIZE, query_count=1).to_dict(),
-                    "tracker_config": tracker,
-                }
-            )
-        )
-    ).save_pretrained(directory)
+    return Sam3VideoConfig.from_dict(
+        {**SAM3_VIDEO_CONFIG, "detector_config": {**detector, "vision_config": vision}, "tracker_config": tracker}
+    )
+
+
+def save_sam3_video_processor(directory: Path) -> None:
     Sam3VideoProcessor(
         image_processor=sam3_image_processor(),
         video_processor=Sam2VideoVideoProcessor(size={"height": SAM3_INPUT_SIZE, "width": SAM3_INPUT_SIZE}),
         tokenizer=CLIPTokenizer(vocab=sam3_vocabulary(), merges=[]),
     ).save_pretrained(directory)
+
+
+def save_sam3_video(directory: Path) -> None:
+    """Save a tiny random SAM 3 video model with its processor."""
+    randomized(Sam3VideoModel(sam3_video_config(SAM3_SCALE_FACTORS))).save_pretrained(directory)
+    save_sam3_video_processor(directory)
+
+
+@pytest.fixture(scope="session")
+def sam31_reference() -> Sam3VideoModel:
+    """
+    Tiny random SAM 3 video model with the three feature levels of SAM 3.1.
+    """
+    model: Sam3VideoModel = randomized(Sam3VideoModel(sam3_video_config(SAM3_SCALE_FACTORS[:3])))
+    # One table of the promptable heads encodes the prompts and the image positions.
+    prompt_table: torch.nn.Module = model.get_submodule("tracker_model.prompt_encoder.shared_embedding")
+    model.get_submodule("tracker_model.shared_image_embedding").load_state_dict(prompt_table.state_dict())
+    return model
+
+
+@pytest.fixture(scope="session")
+def sam31_checkpoint(tmp_path_factory: pytest.TempPathFactory, sam31_reference: Sam3VideoModel) -> Path:
+    """
+    Weights of ``sam31_reference`` as Meta publishes SAM 3.1: its own pickle next to the configuration of SAM 3.
+    """
+    directory: Path = tmp_path_factory.mktemp("sam31")
+    write_multiplex_weights(directory, sam31_reference.state_dict())
+    sam3_video_config(SAM3_SCALE_FACTORS).save_pretrained(directory)
+    save_sam3_video_processor(directory)
+    return directory
 
 
 @pytest.fixture(scope="session")
