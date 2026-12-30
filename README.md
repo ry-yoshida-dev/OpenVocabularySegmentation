@@ -26,7 +26,7 @@ with the same code and results.
 | `sam` | Segment Anything | `vit_base`, `vit_large`, `vit_huge` | promptable, mask generation, open-vocabulary with a box detector |
 | `sam2` | SAM 2.1 | `hiera_tiny`, `hiera_small`, `hiera_base_plus`, `hiera_large` | promptable, mask generation, object tracking, open-vocabulary with a box detector |
 | `sam3` | SAM 3 | `original` | open-vocabulary (text, visual, box exemplars, semantic maps), promptable, mask generation, object and concept tracking |
-| `sam3` | SAM 3.1 | `v3_1` | open-vocabulary (text, visual, box exemplars, semantic maps), promptable, mask generation, object tracking (PyTorch only) |
+| `sam3` | SAM 3.1 | `v3_1` | open-vocabulary (text, visual, box exemplars, semantic maps), promptable, mask generation, object tracking (`sam31-tracking` extra, PyTorch only) |
 | `sam3` | SAM 3-LiteText | `litetext_s0`, `litetext_s1`, `litetext_l` | open-vocabulary |
 | `edgetam` | EdgeTAM | `original` | promptable, mask generation, object tracking, open-vocabulary with a box detector |
 | `florence2`, `florence2_referring` | Florence-2 | `base`, `base_ft`, `large`, `large_ft` | open-vocabulary (every instance, referring expressions), promptable from boxes |
@@ -41,6 +41,7 @@ concept tracking with SAM 3.1. Module details are in
 ```bash
 uv pip install open-vocabulary-segmentation --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
 uv pip install "open-vocabulary-segmentation[edgetam]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # timm, for EdgeTAM's image encoder
+uv pip install "open-vocabulary-segmentation[sam31-tracking]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # object tracking with SAM 3.1, under the SAM License
 uv pip install "open-vocabulary-segmentation[kernels]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # SAM 3 video mask post-processing
 uv pip install "open-vocabulary-segmentation[onnx]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # ONNX export and ONNX Runtime; use onnxruntime-gpu>=1.32 instead of onnxruntime for CUDA and TensorRT
 uv pip install "open-vocabulary-segmentation[onnx,triton]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/  # also the Triton Inference Server client
@@ -194,11 +195,10 @@ Command-line examples for every interface are in [examples/](examples/README.md)
 
 ## License
 
-The package is under the [MIT License](LICENSE), except for the video tracker of SAM 3.1 in
-[multiplex_tracker/](src/open_vocabulary_segmentation/backends/sam/models/sam3/multiplex_tracker/README.md): that folder is
-a derivative work of [SAM 3](https://github.com/facebookresearch/sam3) by Meta and is under the
-[SAM License](src/open_vocabulary_segmentation/backends/sam/models/sam3/multiplex_tracker/LICENSE), which restricts what it
-may be used for. Whoever distributes the package distributes both. Model weights have licenses of their own.
+The package is under the [MIT License](LICENSE). The `sam31-tracking` extra installs
+[sam31-tracker](https://github.com/ry-yoshida-dev/sam31-tracker), which is a derivative work of Meta's SAM 3 under the
+[SAM License](https://github.com/ry-yoshida-dev/sam31-tracker/blob/main/LICENSE); it forbids some uses and has to be passed
+on under the same license. No other extra installs it. Model weights have licenses of their own.
 
 ## Development
 

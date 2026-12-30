@@ -23,8 +23,8 @@ written by [`ObjectTrackerOnnxExporter`](../../backends/sam/memory_tracker/expor
 tracker runs the exported parts.
 
 The `sam3` backend tracks with SAM 3 or with [SAM 3.1](../../backends/sam/models/sam3/multiplex_tracker/README.md),
-whichever `weights` names. SAM 3 takes one pass per object; SAM 3.1 tracks up to 16 objects given by masks in one, and runs
-with PyTorch only.
+whichever `weights` names. SAM 3 takes one pass per object; SAM 3.1 tracks up to 16 objects given by masks in one, needs
+the `sam31-tracking` extra and runs with PyTorch only.
 
 ## Components
 

@@ -13,12 +13,11 @@ the API.
   streaming, from points, boxes and masks, with PyTorch only. Objects given by masks on one frame are tracked up to 16 in
   one pass. SAM 3 stays the default of the `sam3` backend. Concept tracking and the export of the object tracker still
   refuse SAM 3.1.
+- The `sam31-tracking` extra, which this tracker needs. It installs sam31-tracker, a package under Meta's SAM License;
+  this package stays under the MIT License.
 
 ### Changed
 
-- **License:** the package is now under `MIT AND LicenseRef-SAM`. The new folder
-  `backends/sam/models/sam3/multiplex_tracker` is a derivative work of Meta's SAM 3 under the SAM License, whose text and
-  notice are in the folder and in the wheel; everything else stays under the MIT License.
 - Building the package needs setuptools 77.
 
 ## [0.5.0] - 2026-12-31

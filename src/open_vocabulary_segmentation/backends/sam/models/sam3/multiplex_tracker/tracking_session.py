@@ -7,15 +7,13 @@ from array_type import BoolArray, Float64Array
 from image_tools import ImageSize
 from inference_engine import TorchDevicePlacement
 from PIL import Image
+from sam31_tracker import BucketMasks, BucketPool, FrameEncoding, MultiplexTrackerModel
 from transformers import BatchEncoding, Sam3TrackerVideoProcessor
 
 from ......postprocessing import MaskBinarizer
 from ......prompt import ObjectPrompt
 from ......video.object_tracking import ObjectTrackingSession, TrackedFrame
-from .bucket_masks import BucketMasks
-from .bucket_pool import BucketPool
-from .frame_encoding import FrameEncoding
-from .network import MultiplexTrackerModel
+from .prompt_converter import PromptConverter
 
 
 class MultiplexTrackingSession(ObjectTrackingSession):
@@ -90,7 +88,7 @@ class MultiplexTrackingSession(ObjectTrackingSession):
     def _prompt(self, frame_index: int, prompts: Mapping[int, ObjectPrompt]) -> TrackedFrame:
         with torch.inference_mode():
             encoding: FrameEncoding = self._encoding_of(frame_index)
-            self._pool.prompt(frame_index, encoding, prompts, self._require_image_size())
+            self._add_prompts(frame_index, encoding, prompts)
             return self._tracked_frame_of(frame_index, self._pool.look_at(frame_index, encoding, self._frame_count))
 
     def _propagate(
@@ -116,7 +114,7 @@ class MultiplexTrackingSession(ObjectTrackingSession):
         with torch.inference_mode():
             encoding: FrameEncoding = FrameEncoding(self._model, self._pixels_of(frame), self._storage_device)
             if prompts:
-                self._pool.prompt(frame_index, encoding, prompts, image_size)
+                self._add_prompts(frame_index, encoding, prompts)
             tracked: TrackedFrame = self._tracked_frame_of(
                 frame_index, self._pool.track(frame_index, encoding, is_reverse=False, frame_count=None)
             )
@@ -126,6 +124,16 @@ class MultiplexTrackingSession(ObjectTrackingSession):
 
     def _reset(self) -> None:
         self._pool.clear()
+
+    def _add_prompts(self, frame_index: int, encoding: FrameEncoding, prompts: Mapping[int, ObjectPrompt]) -> None:
+        image_size: ImageSize = self._require_image_size()
+        self._pool.prompt(
+            frame_index,
+            encoding,
+            {object_id: PromptConverter.convert(prompt) for object_id, prompt in prompts.items()},
+            frame_height=image_size.height,
+            frame_width=image_size.width,
+        )
 
     def _pixels_of(self, frame: Image.Image) -> torch.Tensor:
         inputs: BatchEncoding = self._processor(images=frame, return_tensors="pt")

@@ -5,6 +5,7 @@ from typing import ClassVar, Self
 import torch
 from inference_engine import Device, TorchDevicePlacement
 from PIL import Image
+from sam31_tracker import BucketPool, MemoryLimits, MultiplexTrackerModel
 from transformers import Sam3TrackerVideoConfig, Sam3TrackerVideoProcessor
 
 from ......loading.checkpoint import Checkpoint
@@ -15,9 +16,6 @@ from ......video.object_tracking import (
     ObjectTrackingSession,
 )
 from ..multiplex_checkpoint import MultiplexCheckpoint
-from .bucket_pool import BucketPool
-from .memory_limits import MemoryLimits
-from .network import MultiplexTrackerModel
 from .tracking_session import MultiplexTrackingSession
 
 
@@ -94,7 +92,9 @@ class MultiplexObjectTracker(ObjectTracker):
         multiplex_checkpoint: MultiplexCheckpoint = MultiplexCheckpoint(checkpoint)
         config: Sam3TrackerVideoConfig = multiplex_checkpoint.load_tracker_configuration()
         attended_count: int | None = settings.parameters.attended_conditioning_frame_count
-        model: MultiplexTrackerModel = MultiplexTrackerModel.from_checkpoint(multiplex_checkpoint)
+        model: MultiplexTrackerModel = MultiplexTrackerModel.from_checkpoint_tensors(
+            config, multiplex_checkpoint.load_promptable_model(), multiplex_checkpoint.load_tracker_tensors()
+        )
         device_placement: TorchDevicePlacement = TorchDevicePlacement(
             settings.execution.device, settings.execution.precision
         )

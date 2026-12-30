@@ -10,12 +10,8 @@ authors = [
 ]
 description = "Unified interface for open-vocabulary, promptable and video segmentation with SAM, SAM 2, SAM 3, EdgeTAM and Florence-2."
 readme = "README.md"
-license = "MIT AND LicenseRef-SAM"
-license-files = [
-    "LICENSE",
-    "src/open_vocabulary_segmentation/backends/sam/models/sam3/multiplex_tracker/LICENSE",
-    "src/open_vocabulary_segmentation/backends/sam/models/sam3/multiplex_tracker/NOTICE",
-]
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 classifiers = [
     "Programming Language :: Python :: 3",
@@ -51,7 +47,7 @@ Homepage = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation"
 onnx = ["inference-engine[onnx]>=0.8.0"]
 triton = ["inference-engine[triton]>=0.8.0"]
 dev = [
-    "open-vocabulary-segmentation[onnx,triton]",
+    "open-vocabulary-segmentation[onnx,triton,sam31-tracking]",
     "pytest>=8.0",
     "pyyaml",
     "types-PyYAML",
@@ -61,18 +57,14 @@ dev = [
 ]
 kernels = ["kernels"]
 edgetam = ["timm"]
+# Object tracking with SAM 3.1. The package is under the SAM License, not MIT.
+sam31-tracking = ["sam31-tracker>=0.1.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-open_vocabulary_segmentation = [
-    "py.typed",
-    "config/*/*.yaml",
-    "config/*/*/*.yaml",
-    "backends/sam/models/sam3/multiplex_tracker/LICENSE",
-    "backends/sam/models/sam3/multiplex_tracker/NOTICE",
-]
+open_vocabulary_segmentation = ["py.typed", "config/*/*.yaml", "config/*/*/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -115,7 +107,7 @@ target-version = "py312"
 
 [tool.uv]
 exclude-newer = "7 days"
-exclude-newer-package = {array-type = false, array-utility = false, cartesian-axis-3d = false, color = false, dataclass-initializer = false, dictconfig-handler = false, file-downloader = false, geometry = false, handedness-rotation = false, hugging-face-account = false, image-container = false, image-drawing = false, image-tools = false, inference-engine = false, license-kit = false, model-downloader = false, model-loader = false, open-vocabulary-detector = false, rotation = false, units = false}
+exclude-newer-package = {array-type = false, array-utility = false, cartesian-axis-3d = false, color = false, dataclass-initializer = false, dictconfig-handler = false, file-downloader = false, geometry = false, handedness-rotation = false, hugging-face-account = false, image-container = false, image-drawing = false, image-tools = false, inference-engine = false, license-kit = false, model-downloader = false, model-loader = false, open-vocabulary-detector = false, rotation = false, sam31-tracker = false, units = false}
 
 [[tool.uv.index]]
 name = "ry-yoshida-dev"
@@ -135,3 +127,4 @@ license-kit = {index = "ry-yoshida-dev"}
 model-downloader = {index = "ry-yoshida-dev"}
 model-loader = {index = "ry-yoshida-dev"}
 open-vocabulary-detector = {index = "ry-yoshida-dev"}
+sam31-tracker = {index = "ry-yoshida-dev"}

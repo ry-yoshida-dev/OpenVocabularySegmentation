@@ -31,7 +31,8 @@ Every capability of SAM 3 in `transformers`, from one checkpoint (`facebook/sam3
 Video object tracking with the SAM 3 tracker is in [memory_tracker/](../../memory_tracker/README.md).
 SAM 3.1 (`facebook/sam3.1`) segments concepts and prompted objects with the same classes, its weights read from Meta's
 own checkpoint file ([multiplex_checkpoint/](./multiplex_checkpoint/README.md)), and tracks prompted objects through a
-video with a tracker of its own ([multiplex_tracker/](./multiplex_tracker/README.md)); concept tracking refuses it.
+video with a tracker of its own ([multiplex_tracker/](./multiplex_tracker/README.md)), which needs the `sam31-tracking`
+extra; concept tracking refuses it.
 
 ## Components
 
@@ -41,7 +42,7 @@ video with a tracker of its own ([multiplex_tracker/](./multiplex_tracker/README
 | [segmenter.py](./segmenter.py) | `Sam3Segmenter`: text, visual, exemplar and visual-only concepts on its parts; instances and semantic probabilities; loads the part modules of a checkpoint. |
 | [parts/](./parts/README.md) | The four parts of concept segmentation and the parts of video concept tracking. |
 | [multiplex_checkpoint/](./multiplex_checkpoint/README.md) | Loading of SAM 3.1 from Meta's checkpoint file into the models of `transformers`. |
-| [multiplex_tracker/](./multiplex_tracker/README.md) | Video object tracking with SAM 3.1; under the SAM License, not the MIT License. |
+| [multiplex_tracker/](./multiplex_tracker/README.md) | Video object tracking with SAM 3.1 by the `sam31-tracker` package (`sam31-tracking` extra). |
 | [concept_export/](./concept_export/README.md) | Export of concept segmentation to ONNX Runtime and Triton, and loading of the exports. |
 | [concept_tracker_export/](./concept_tracker_export/README.md) | Export of video concept tracking to ONNX Runtime and Triton, and loading of the exports. |
 | [promptable.py](./promptable.py) | `Sam3PromptableSegmenter`: interactive segmentation with the SAM 3 tracker, the SAM 2 segmenter with its own model and processor. |

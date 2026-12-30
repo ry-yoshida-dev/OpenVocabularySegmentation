@@ -66,3 +66,24 @@ class TensorConverter:
         if unexpected:
             raise ValueError(f"{len(unexpected)} unexpected tensors in the SAM 3.1 checkpoint: {unexpected[:5]}")
         return weights | {target: torch.cat(parts) for target, parts in rows.items()}
+
+    def unconverted(self, tensors: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+        """
+        Give the tensors no rule covers and that some other model computes with.
+
+        Parameters
+        ----------
+        tensors : Mapping[str, torch.Tensor]
+            Tensors by their name in Meta's checkpoint.
+
+        Returns
+        -------
+        dict[str, torch.Tensor]
+            Tensors besides those of ``rules`` and ``UNUSED_TENSORS``, by the same names.
+        """
+        return {
+            name: tensor
+            for name, tensor in tensors.items()
+            if not any(rule.is_for(name) for rule in self.rules)
+            and not any(fnmatchcase(name, pattern) for pattern in UNUSED_TENSORS)
+        }

@@ -25,8 +25,8 @@ class MultiplexCheckpoint:
     Its configuration and processor files are those of SAM 3, so the file of its weights is what tells it from SAM 3.
     The tensors are given the names of ``transformers`` in memory each time a model is loaded; nothing is written to the
     disk. The detector and promptable segmentation are the architecture of SAM 3 with one feature level less. The
-    tracker, which follows up to 16 objects at once, is another architecture that ``transformers`` does not have; it
-    is in ``multiplex_tracker``.
+    tracker, which follows up to 16 objects at once, is another architecture that ``transformers`` does not have;
+    it is in the ``sam31-tracker`` package.
 
     Attributes
     ----------
@@ -135,14 +135,14 @@ class MultiplexCheckpoint:
         """
         return self._load_model(Sam3TrackerModel, None)
 
-    def load_tensors(self) -> Mapping[str, torch.Tensor]:
+    def load_tracker_tensors(self) -> dict[str, torch.Tensor]:
         """
-        Read every tensor of the weights file.
+        Read the tensors neither the detector nor promptable segmentation computes with.
 
         Returns
         -------
-        Mapping[str, torch.Tensor]
-            Tensors by their name in Meta's checkpoint, mapped from the file.
+        dict[str, torch.Tensor]
+            Tensors of the tracker, and any unknown ones, by their name in Meta's checkpoint, mapped from the file.
 
         Raises
         ------
@@ -151,7 +151,7 @@ class MultiplexCheckpoint:
         model_downloader.UnsafePickleError
             If the pickle imports anything but tensors.
         """
-        return self.checkpoint.load_pickled_tensors(self.WEIGHTS_FILE, self.COMPLEX_STORAGE)
+        return TensorConverter().unconverted(self._load_tensors())
 
     def load_configuration(self) -> Sam3VideoConfig:
         """
@@ -181,10 +181,13 @@ class MultiplexCheckpoint:
         """
         return cast(Sam3TrackerVideoConfig, self.load_configuration().tracker_config)
 
+    def _load_tensors(self) -> Mapping[str, torch.Tensor]:
+        return self.checkpoint.load_pickled_tensors(self.WEIGHTS_FILE, self.COMPLEX_STORAGE)
+
     def _load_model[ModelT: PreTrainedModel](
         self, model_class: type[ModelT], attention_implementation: str | None
     ) -> ModelT:
-        weights: dict[str, torch.Tensor] = TensorConverter().convert(self.load_tensors())
+        weights: dict[str, torch.Tensor] = TensorConverter().convert(self._load_tensors())
         from_pretrained: Callable[..., tuple[ModelT, Mapping[str, Collection[object]]]] = cast(
             Callable[..., tuple[ModelT, Mapping[str, Collection[object]]]], model_class.from_pretrained
         )

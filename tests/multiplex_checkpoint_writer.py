@@ -5,6 +5,8 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import torch
+from sam31_tracker.network import TRACKER_NAMES
+from sam31_tracker.network.tensor_name import TensorName
 
 WEIGHTS_FILE: str = "sam3.1_multiplex.pt"
 
@@ -98,59 +100,6 @@ RENAMINGS: tuple[tuple[str, str], ...] = (
     (r"\.layer2\.", ".layers.1."),
     (r"\.layer3\.", ".layers.2."),
 )
-# The same for the tracker, whose names in this package are those of ``MultiplexTrackerModel``.
-TRACKER_RENAMINGS: tuple[tuple[str, str], ...] = (
-    (r"^propagation\.neck\.fpn_layers\.", "detector.backbone.vision_backbone.propagation_convs."),
-    *(pair for pair in RENAMINGS if pair[0].startswith(("convs", r"(convs"))),
-    (r"^prompting\.mask_downsampling", "tracker.model.interactive_mask_downsample"),
-    (r"^pointers\.propagated", "tracker.model.obj_ptr_proj"),
-    (r"^pointers\.prompted", "tracker.model.interactive_obj_ptr_proj"),
-    (r"^pointers\.absent", "tracker.model.no_obj_ptr_linear"),
-    # Memory attention.
-    (r"^propagation\.memory_attention\.age_codes", "tracker.model.maskmem_tpos_enc"),
-    (r"^propagation\.memory_attention\.pointer_age_projection", "tracker.model.obj_ptr_tpos_proj"),
-    (r"^propagation\.memory_attention\.", "tracker.model.transformer.encoder."),
-    (r"\.self_(query|key|value|output)\.", r".self_attn_\1_proj."),
-    (r"\.memory_(query|key|value|output)\.", r".cross_attn_\1_proj."),
-    (r"\.image_(query|key)\.", r".image_cross_attn_\1_proj."),
-    (r"_attn_(q|k|v)(?:uery|ey|alue)_proj", r"_attn_\1_proj"),
-    (r"_attn_output_proj", "_attn_out_proj"),
-    (r"\.feed_forward_in\.", ".linear1."),
-    (r"\.feed_forward_out\.", ".linear2."),
-    (r"\.self_norm\.", ".norm1."),
-    (r"\.memory_norm\.", ".norm2."),
-    (r"\.feed_forward_norm\.", ".norm3."),
-    # Memory encoder.
-    (r"^propagation\.memory_encoder\.absent_codes", "tracker.model.no_obj_embed_spatial"),
-    (r"^propagation\.memory_encoder\.mask_downsampling", "tracker.model.maskmem_backbone.mask_downsampler.encoder"),
-    (r"^propagation\.memory_encoder\.image_projection", "tracker.model.maskmem_backbone.pix_feat_proj"),
-    (r"^propagation\.memory_encoder\.fuser", "tracker.model.maskmem_backbone.fuser"),
-    (r"(fuser\.layers\.\d)\.scale", r"\1.gamma"),
-    (r"(fuser\.layers\.\d)\.depthwise_conv", r"\1.dwconv"),
-    (r"(fuser\.layers\.\d)\.layer_norm", r"\1.norm"),
-    (r"(fuser\.layers\.\d)\.pointwise_conv", r"\1.pwconv"),
-    # Mask decoder.
-    (
-        r"^propagation\.position_table\.positional_embedding",
-        "tracker.model.image_pe_layer.positional_encoding_gaussian_matrix",
-    ),
-    (r"^propagation\.mask_decoder\.used_codes", "tracker.model.output_valid_embed"),
-    (r"^propagation\.mask_decoder\.unused_codes", "tracker.model.output_invalid_embed"),
-    (r"^propagation\.mask_decoder\.", "tracker.model.sam_mask_decoder."),
-    (r"\.presence_tokens$", ".obj_score_token.weight"),
-    (r"\.iou_tokens$", ".iou_token.weight"),
-    (r"\.mask_tokens$", ".mask_tokens.weight"),
-    (r"\.fine_projection", ".conv_s0"),
-    (r"\.middle_projection", ".conv_s1"),
-    (r"\.middle_upscaling", ".output_upscaling.0"),
-    (r"\.middle_norm", ".output_upscaling.1"),
-    (r"\.fine_upscaling", ".output_upscaling.3"),
-    (r"\.mask_heads", ".output_hypernetworks_mlps"),
-    (r"\.iou_head", ".iou_prediction_head"),
-    (r"\.presence_head", ".pred_obj_score_head"),
-    (r"sam_mask_decoder\.transformer\.(.*)\.o_proj", r"sam_mask_decoder.transformer.\1.out_proj"),
-    *(pair for pair in RENAMINGS if pair[0].startswith((r"^(tracker\..*)", r"transformer\.layer_norm"))),
-)
 SPLIT_IN_META_TOO: str = "tracker."
 UNUSED_TENSORS: dict[str, torch.Tensor] = {
     "detector.backbone.vision_backbone.trunk.blocks.0.attn.freqs_cis": torch.ones(4, 2, dtype=torch.complex64),
@@ -160,13 +109,13 @@ UNUSED_TENSORS: dict[str, torch.Tensor] = {
 
 def tracker_tensors(weights: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
     """Weights only the video tracker has, out of a ``MultiplexTrackerModel``, as Meta names them."""
+    inverse: list[TensorName] = [TensorName(entry.target, entry.source) for entry in TRACKER_NAMES]
     tensors: dict[str, torch.Tensor] = {}
     for name, weight in weights.items():
         if name.startswith(("prompting.promptable.", "prompting.pointers.", "propagation.pointers.")):
             continue
-        for pattern, replacement in TRACKER_RENAMINGS:
-            name = re.sub(pattern, replacement, name)
-        tensors[name] = weight.detach().clone()
+        meta_name: str = next(filter(None, (entry.translate(name) for entry in inverse)))
+        tensors[meta_name] = weight.detach().clone()
     return tensors
 
 

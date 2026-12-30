@@ -10,6 +10,7 @@ import torch
 from geometry import Box2DFormat, Boxes2D
 from multiplex_checkpoint_writer import write_multiplex_weights
 from PIL import Image
+from sam31_tracker import MultiplexTrackerModel
 from transformers import (
     BartTokenizer,
     CLIPImageProcessor,
@@ -58,7 +59,6 @@ from open_vocabulary_segmentation import (
     VisualQuery,
     VisualReference,
 )
-from open_vocabulary_segmentation.backends.sam.models.sam3.multiplex_tracker.network import MultiplexTrackerModel
 
 RUN_SLOW_OPTION: str = "--run-slow"
 SLOW_MARKER: str = "slow"
