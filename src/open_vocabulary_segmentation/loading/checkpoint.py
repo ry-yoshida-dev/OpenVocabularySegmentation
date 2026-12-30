@@ -1,11 +1,22 @@
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Self, cast
 
+import torch
 from license_kit import LicenseExpression
-from model_downloader import ModelCatalog, ModelDownloader, TransformersLocation, WeightsSettings
+from model_downloader import (
+    ModelCatalog,
+    ModelDownloader,
+    PickleScanner,
+    TransformersLocation,
+    UnsafeFormatError,
+    WeightFormat,
+    WeightsSettings,
+)
 from model_loader.transformers import TransformersLoader
 from transformers import ProcessorMixin
+from transformers.utils import hub
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -19,10 +30,13 @@ class Checkpoint(TransformersLoader):
         Name of the weights; for an export directory, of the weights it was made from.
     license : LicenseExpression
         License of the weights with the terms of their training datasets.
+    pickle_scanner : PickleScanner | None
+        Scanner of the pickles ``load_pickled_tensors`` reads; None reads them unscanned.
     """
 
     name: str
     license: LicenseExpression
+    pickle_scanner: PickleScanner | None = field(default_factory=PickleScanner)
 
     @classmethod
     def locate(cls, catalog: ModelCatalog, weights: WeightsSettings, model_downloader: ModelDownloader | None) -> Self:
@@ -57,6 +71,7 @@ class Checkpoint(TransformersLoader):
             is_pickle_allowed=location.is_pickle_allowed,
             name=weights.name,
             license=location.license,
+            pickle_scanner=downloader.format_policy.pickle_scanner,
         )
 
     @classmethod
@@ -125,6 +140,83 @@ class Checkpoint(TransformersLoader):
         if model_type not in model_types:
             raise ValueError(f"{self.location} is a {model_type!r} checkpoint. expected one of {sorted(model_types)}")
         return model_type
+
+    def has_file(self, name: str) -> bool:
+        """
+        Whether the checkpoint has a file, without downloading it.
+
+        Parameters
+        ----------
+        name : str
+            Name of the file.
+
+        Returns
+        -------
+        bool
+            True if it is in the folder or repository; offline, if it is in the cache.
+        """
+        return bool(
+            hub.has_file(
+                self.location,
+                name,
+                revision=self.keywords["revision"],
+                token=self.keywords["token"],
+                cache_dir=self.keywords["cache_dir"],
+                local_files_only=self.keywords["local_files_only"],
+            )
+        )
+
+    def load_pickled_tensors(
+        self, name: str, additional_globals: frozenset[str] = frozenset()
+    ) -> Mapping[str, torch.Tensor]:
+        """
+        Read a file of tensors pickled by PyTorch, downloading it if necessary.
+
+        Parameters
+        ----------
+        name : str
+            Name of the file.
+        additional_globals : frozenset[str], optional
+            ``<module>.<name>`` imports known to only build data that ``pickle_scanner`` allows for this file too.
+
+        Returns
+        -------
+        Mapping[str, torch.Tensor]
+            Tensors by name, on the CPU and mapped from the file.
+
+        Raises
+        ------
+        model_downloader.UnsafeFormatError
+            If ``is_pickle_allowed`` is False; nothing is downloaded then.
+        model_downloader.UnsafePickleError
+            If the pickle imports names the scanner does not allow.
+        FileNotFoundError
+            If the checkpoint does not have the file.
+        ValueError
+            If the file holds anything but named tensors.
+        """
+        if not self.is_pickle_allowed:
+            error: UnsafeFormatError = UnsafeFormatError(f"{self.location}/{name}", WeightFormat.PICKLE)
+            error.add_note(
+                "The checkpoint has no safetensors weights; set weights.is_pickle_allowed to read its pickle."
+            )
+            raise error
+        path: Path | None = self._cached_file(name)
+        if path is None:
+            raise FileNotFoundError(f"{self.location} has no {name}")
+        if self.pickle_scanner is not None:
+            scanner: PickleScanner = replace(
+                self.pickle_scanner, allowed_globals=self.pickle_scanner.allowed_globals | additional_globals
+            )
+            scanner.scan(path, self.name)
+        content: object = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
+        values: dict[object, object] = cast(dict[object, object], content) if isinstance(content, dict) else {}
+        tensors: dict[str, torch.Tensor] = {
+            key: value for key, value in values.items() if isinstance(key, str) and isinstance(value, torch.Tensor)
+        }
+        if not tensors or len(tensors) != len(values):
+            raise ValueError(f"{name} of {self.location} holds other values than named tensors.")
+        return tensors
 
     def load_processor[ProcessorT: ProcessorMixin](self, processor_class: type[ProcessorT]) -> ProcessorT:
         """

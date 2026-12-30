@@ -7,6 +7,10 @@ the API.
 
 ## [Unreleased]
 
+### Added
+
+- `Checkpoint.has_file` and `Checkpoint.load_pickled_tensors`, which scans a pickle before it reads its tensors.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added
