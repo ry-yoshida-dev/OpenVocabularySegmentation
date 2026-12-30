@@ -18,7 +18,7 @@ so theirs leaves out `batch_size`.
 | [florence2/](./florence2) | `segmenter` | `SegmenterSettings` | `base`, `base_ft`, `large`, `large_ft` |
 | [florence2_referring/](./florence2_referring) | `segmenter` | `SegmenterSettings` | `base`, `base_ft`, `large`, `large_ft` |
 | [promptable/](./promptable) | `promptable_segmenter` | `PromptableSegmenterSettings` | `sam/`, `sam2/`, `sam3/`, `edgetam/`, `florence2/` variants |
-| [tracker/](./tracker) | `object_tracker` | `ObjectTrackerSettings` | `sam2/` SAM 2.1 variants, `sam3/original`, `edgetam/original` |
+| [tracker/](./tracker) | `object_tracker` | `ObjectTrackerSettings` | `sam2/` SAM 2.1 variants, `sam3/original`, `sam3/v3_1`, `edgetam/original` |
 | [concept_tracker/](./concept_tracker) | `concept_tracker` | `ConceptTrackerSettings` | `sam3/original` |
 | [mask_generation/](./mask_generation) | `mask_generator` | `MaskGeneratorSettings` | `sam/`, `sam2/`, `sam3/`, `edgetam/` variants with SAM's (SAM) or SAM 2's (SAM 2, SAM 3, EdgeTAM) defaults |
 
@@ -30,7 +30,7 @@ checkpoint with ONNX Runtime or Triton, export it (box-prompted segmenters expor
 `execution.runtime` and point `weights.name` at the export directory.
 A checkpoint the package declares is named without its Hub owner and is pinned and verified; `license`, `revision` and
 `is_pickle_allowed` are for others.
-SAM 3.1 has no tracker presets, since its video tracker is not supported.
+SAM 3.1 has no concept tracker preset, since only its object tracker is supported.
 A preset is a starting point to copy into an application config.
 
 ## Examples

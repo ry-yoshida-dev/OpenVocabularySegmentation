@@ -257,6 +257,7 @@ def test_automatic_mask_generation_finds_the_circle() -> None:
     [
         (ObjectTrackerBackend.SAM2, "facebook/sam2.1-hiera-tiny"),
         (ObjectTrackerBackend.SAM3, GATED_SAM3_WEIGHTS),
+        (ObjectTrackerBackend.SAM3, GATED_SAM31_WEIGHTS),
         (ObjectTrackerBackend.EDGETAM, EDGETAM_WEIGHTS),
     ],
 )
