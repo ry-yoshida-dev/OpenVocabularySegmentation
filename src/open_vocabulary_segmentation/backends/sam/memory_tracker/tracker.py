@@ -143,7 +143,7 @@ class MemoryObjectTracker(ObjectTracker):
                 # The package of SAM 3 imports this one.
                 from ..models.sam3.multiplex_checkpoint import MultiplexCheckpoint
 
-                MultiplexCheckpoint.refuse_tracking(checkpoint)
+                MultiplexCheckpoint.refuse(checkpoint, "exporting its tracker, which runs with PyTorch only")
                 return (
                     checkpoint.load_model(Sam3TrackerVideoModel),
                     checkpoint.load_processor(Sam3TrackerVideoProcessor),

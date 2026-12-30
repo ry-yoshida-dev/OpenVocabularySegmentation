@@ -134,7 +134,7 @@ class Sam3ConceptTracker(ConceptTracker):
             If the checkpoint is not a ``sam3_video`` checkpoint, or one of SAM 3.1.
         """
         checkpoint.require_model_type(cls.MODEL_TYPES)
-        MultiplexCheckpoint.refuse_tracking(checkpoint)
+        MultiplexCheckpoint.refuse(checkpoint, "concept tracking, only for object tracking")
         return (
             checkpoint.load_model(Sam3VideoModel, attn_implementation=attention_implementation),
             checkpoint.load_processor(Sam3VideoProcessor),

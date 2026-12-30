@@ -101,9 +101,8 @@ def test_presets_of_a_backend_name_every_checkpoint_it_declares(family: str) -> 
             ]["weights"]["name"]
             for path in (PRESET_DIRECTORY / family / backend.value).glob("*.yaml")
         }
-        # The SAM License of SAM 3 is not in license_kit, so its presets name the Hub repositories. No tracker runs 3.1.
-        sam3_names: set[str] = {"facebook/sam3", "facebook/sam3.1"} if family == "promptable" else {"facebook/sam3"}
-        assert names == (set(backend.catalog.names) or sam3_names)
+        # The SAM License of SAM 3 is not in license_kit, so its presets name the Hub repositories.
+        assert names == (set(backend.catalog.names) or {"facebook/sam3", "facebook/sam3.1"})
 
 
 def test_box_detectors_of_the_presets_are_declared_by_the_detector_package() -> None:

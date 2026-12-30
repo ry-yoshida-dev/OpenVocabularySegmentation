@@ -58,6 +58,7 @@ from open_vocabulary_segmentation import (
     VisualQuery,
     VisualReference,
 )
+from open_vocabulary_segmentation.backends.sam.models.sam3.multiplex_tracker.network import MultiplexTrackerModel
 
 RUN_SLOW_OPTION: str = "--run-slow"
 SLOW_MARKER: str = "slow"
@@ -374,12 +375,28 @@ def sam31_reference() -> Sam3VideoModel:
 
 
 @pytest.fixture(scope="session")
-def sam31_checkpoint(tmp_path_factory: pytest.TempPathFactory, sam31_reference: Sam3VideoModel) -> Path:
+def sam31_tracker_reference() -> MultiplexTrackerModel:
     """
-    Weights of ``sam31_reference`` as Meta publishes SAM 3.1: its own pickle next to the configuration of SAM 3.
+    Tiny random video tracker of SAM 3.1; its promptable model is not that of ``sam31_reference``.
+    """
+    config: Sam3TrackerVideoConfig = cast(
+        Sam3TrackerVideoConfig, sam3_video_config(SAM3_SCALE_FACTORS[:3]).tracker_config
+    )
+    return randomized(MultiplexTrackerModel(config, Sam3TrackerModel(cast(Sam3TrackerConfig, config))))
+
+
+@pytest.fixture(scope="session")
+def sam31_checkpoint(
+    tmp_path_factory: pytest.TempPathFactory,
+    sam31_reference: Sam3VideoModel,
+    sam31_tracker_reference: MultiplexTrackerModel,
+) -> Path:
+    """
+    Weights of ``sam31_reference`` and ``sam31_tracker_reference`` as Meta publishes SAM 3.1: its own pickle next to
+    the configuration of SAM 3.
     """
     directory: Path = tmp_path_factory.mktemp("sam31")
-    write_multiplex_weights(directory, sam31_reference.state_dict())
+    write_multiplex_weights(directory, sam31_reference.state_dict(), sam31_tracker_reference.state_dict())
     sam3_video_config(SAM3_SCALE_FACTORS).save_pretrained(directory)
     save_sam3_video_processor(directory)
     return directory

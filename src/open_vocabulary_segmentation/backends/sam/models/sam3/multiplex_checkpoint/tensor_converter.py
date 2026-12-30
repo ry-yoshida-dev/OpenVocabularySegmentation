@@ -5,7 +5,7 @@ from fnmatch import fnmatchcase
 import torch
 
 from .tensor_layout import TensorLayout
-from .tensor_names import TENSOR_RULES, UNUSED_TENSORS
+from .tensor_names import TENSOR_RULES, TRACKER_TENSORS, UNUSED_TENSORS
 from .tensor_rule import TensorRule
 
 
@@ -26,7 +26,7 @@ class TensorConverter:
     """
 
     rules: Sequence[TensorRule] = TENSOR_RULES
-    unused: Sequence[str] = UNUSED_TENSORS
+    unused: Sequence[str] = (*UNUSED_TENSORS, *TRACKER_TENSORS)
 
     def convert(self, tensors: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
         """

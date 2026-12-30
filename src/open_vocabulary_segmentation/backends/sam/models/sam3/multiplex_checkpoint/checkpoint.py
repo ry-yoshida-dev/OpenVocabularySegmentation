@@ -25,7 +25,8 @@ class MultiplexCheckpoint:
     Its configuration and processor files are those of SAM 3, so the file of its weights is what tells it from SAM 3.
     The tensors are given the names of ``transformers`` in memory each time a model is loaded; nothing is written to the
     disk. The detector and promptable segmentation are the architecture of SAM 3 with one feature level less. The
-    tracker, which follows up to 16 objects at once, is another architecture that ``transformers`` does not have.
+    tracker, which follows up to 16 objects at once, is another architecture that ``transformers`` does not have; it
+    is in ``multiplex_tracker``.
 
     Attributes
     ----------
@@ -67,14 +68,16 @@ class MultiplexCheckpoint:
         return checkpoint.has_file(cls.WEIGHTS_FILE)
 
     @classmethod
-    def refuse_tracking(cls, checkpoint: Checkpoint) -> None:
+    def refuse(cls, checkpoint: Checkpoint, task: str) -> None:
         """
-        Raise if a checkpoint is one of SAM 3.1, whose tracker cannot be run.
+        Raise if a checkpoint is one of SAM 3.1, for a task only SAM 3 can do.
 
         Parameters
         ----------
         checkpoint : Checkpoint
-            SAM 3 or SAM 3.1 checkpoint to track with.
+            SAM 3 or SAM 3.1 checkpoint to do the task with.
+        task : str
+            What SAM 3.1 is not supported for, for the message.
 
         Raises
         ------
@@ -82,10 +85,7 @@ class MultiplexCheckpoint:
             If the checkpoint is one of SAM 3.1.
         """
         if cls.is_present_in(checkpoint):
-            raise ValueError(
-                f"{checkpoint.location} is SAM 3.1, whose video tracker is not supported, only concept and promptable "
-                + "segmentation of images; track with facebook/sam3."
-            )
+            raise ValueError(f"{checkpoint.location} is SAM 3.1, which is not supported for {task}; use facebook/sam3.")
 
     def load_detector(self, attention_implementation: str | None = None) -> Sam3Model:
         """
@@ -135,18 +135,62 @@ class MultiplexCheckpoint:
         """
         return self._load_model(Sam3TrackerModel, None)
 
+    def load_tensors(self) -> Mapping[str, torch.Tensor]:
+        """
+        Read every tensor of the weights file.
+
+        Returns
+        -------
+        Mapping[str, torch.Tensor]
+            Tensors by their name in Meta's checkpoint, mapped from the file.
+
+        Raises
+        ------
+        model_downloader.UnsafeFormatError
+            If the settings of the checkpoint do not allow pickles.
+        model_downloader.UnsafePickleError
+            If the pickle imports anything but tensors.
+        """
+        return self.checkpoint.load_pickled_tensors(self.WEIGHTS_FILE, self.COMPLEX_STORAGE)
+
+    def load_configuration(self) -> Sam3VideoConfig:
+        """
+        Load the configuration of the checkpoint, which is that of SAM 3, with the feature levels SAM 3.1 has.
+
+        Returns
+        -------
+        Sam3VideoConfig
+            Configuration of the detector and the tracker.
+        """
+        configuration: Sam3VideoConfig = Sam3VideoConfig.from_pretrained(**self.checkpoint.keywords)
+        parts: tuple[Sam3Config, Sam3TrackerVideoConfig] = cast(
+            tuple[Sam3Config, Sam3TrackerVideoConfig], (configuration.detector_config, configuration.tracker_config)
+        )
+        for part in parts:
+            cast(Sam3VisionConfig, part.vision_config).scale_factors = list(self.SCALE_FACTORS)
+        return configuration
+
+    def load_tracker_configuration(self) -> Sam3TrackerVideoConfig:
+        """
+        Load the configuration of the tracker alone.
+
+        Returns
+        -------
+        Sam3TrackerVideoConfig
+            ``tracker_config`` of ``load_configuration``.
+        """
+        return cast(Sam3TrackerVideoConfig, self.load_configuration().tracker_config)
+
     def _load_model[ModelT: PreTrainedModel](
         self, model_class: type[ModelT], attention_implementation: str | None
     ) -> ModelT:
-        weights: dict[str, torch.Tensor] = TensorConverter().convert(
-            self.checkpoint.load_pickled_tensors(self.WEIGHTS_FILE, self.COMPLEX_STORAGE)
-        )
+        weights: dict[str, torch.Tensor] = TensorConverter().convert(self.load_tensors())
         from_pretrained: Callable[..., tuple[ModelT, Mapping[str, Collection[object]]]] = cast(
             Callable[..., tuple[ModelT, Mapping[str, Collection[object]]]], model_class.from_pretrained
         )
         model, loading_info = from_pretrained(
             None,
-            config=self._configuration(),
+            config=self.load_configuration(),
             state_dict=weights,
             attn_implementation=attention_implementation,
             output_loading_info=True,
@@ -157,15 +201,3 @@ class MultiplexCheckpoint:
         if problems:
             raise ValueError(f"{self.checkpoint.location} does not fit {model_class.__name__}: {problems}")
         return model
-
-    def _configuration(self) -> Sam3VideoConfig:
-        """
-        Configuration of the checkpoint, which is that of SAM 3, with the feature levels SAM 3.1 has.
-        """
-        configuration: Sam3VideoConfig = Sam3VideoConfig.from_pretrained(**self.checkpoint.keywords)
-        parts: tuple[Sam3Config, Sam3TrackerVideoConfig] = cast(
-            tuple[Sam3Config, Sam3TrackerVideoConfig], (configuration.detector_config, configuration.tracker_config)
-        )
-        for part in parts:
-            cast(Sam3VisionConfig, part.vision_config).scale_factors = list(self.SCALE_FACTORS)
-        return configuration

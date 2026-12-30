@@ -22,7 +22,6 @@ from open_vocabulary_segmentation import (
     ObjectPrompt,
     ObjectSegmentationResult,
     ObjectTrackerBackend,
-    ObjectTrackerLoader,
     Prompt,
     PromptableBackend,
     PromptableSegmenterSettings,
@@ -34,6 +33,7 @@ from open_vocabulary_segmentation import (
     load_segmenter,
 )
 from open_vocabulary_segmentation.backends.sam.mask_decoder.export.onnx import PromptableSegmenterOnnxExporter
+from open_vocabulary_segmentation.backends.sam.memory_tracker.export.onnx import ObjectTrackerOnnxExporter
 from open_vocabulary_segmentation.backends.sam.models.sam3.concept_export.onnx import Sam3ConceptOnnxExporter
 from open_vocabulary_segmentation.backends.sam.models.sam3.multiplex_checkpoint import (
     MultiplexCheckpoint,
@@ -178,18 +178,18 @@ def test_a_pickle_that_runs_code_is_refused(
     assert capsys.readouterr().out == ""
 
 
-def test_video_trackers_refuse_sam31(sam31_checkpoint: Path) -> None:
+def test_concept_tracking_and_tracker_exports_refuse_sam31(sam31_checkpoint: Path, tmp_path: Path) -> None:
     # The settings do not allow pickles, so an attempt to read the weights would fail with another error.
-    with pytest.raises(ValueError, match="video tracker is not supported"):
+    with pytest.raises(ValueError, match="not supported for concept tracking"):
         ConceptTrackerLoader.load(concept_settings_of(sam31_checkpoint))
-    with pytest.raises(ValueError, match="video tracker is not supported"):
-        ObjectTrackerLoader.load(settings_of(ObjectTrackerBackend.SAM3, sam31_checkpoint))
+    with pytest.raises(ValueError, match="not supported for exporting its tracker"):
+        ObjectTrackerOnnxExporter().export(settings_of(ObjectTrackerBackend.SAM3, sam31_checkpoint), tmp_path)
 
 
 def test_a_sam3_checkpoint_is_not_taken_for_sam31(sam3_video_checkpoint: Path) -> None:
     checkpoint: Checkpoint = checkpoint_of(sam3_video_checkpoint)
     assert not MultiplexCheckpoint.is_present_in(checkpoint)
-    MultiplexCheckpoint.refuse_tracking(checkpoint)
+    MultiplexCheckpoint.refuse(checkpoint, "a test")
     with pytest.raises(FileNotFoundError):
         MultiplexCheckpoint(checkpoint)
 

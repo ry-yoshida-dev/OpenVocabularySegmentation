@@ -1,6 +1,7 @@
 from inference_engine import RuntimeKind
 from model_downloader import ModelDownloader
 
+from ...backends import ObjectTrackerBackend
 from .settings import ObjectTrackerSettings
 from .tracker import ObjectTracker
 
@@ -40,11 +41,14 @@ class ObjectTrackerLoader:
         match settings.execution.runtime:
             case RuntimeKind.PYTORCH:
                 from ...backends.sam.memory_tracker import MemoryObjectTracker
+                from ...backends.sam.models.sam3.multiplex_checkpoint import MultiplexCheckpoint
+                from ...backends.sam.models.sam3.multiplex_tracker import MultiplexObjectTracker
                 from ...loading.checkpoint import Checkpoint
 
-                return MemoryObjectTracker.from_checkpoint(
-                    settings, Checkpoint.locate(settings.backend.catalog, settings.weights, model_downloader)
-                )
+                checkpoint: Checkpoint = Checkpoint.locate(settings.backend.catalog, settings.weights, model_downloader)
+                if settings.backend is ObjectTrackerBackend.SAM3 and MultiplexCheckpoint.is_present_in(checkpoint):
+                    return MultiplexObjectTracker.from_checkpoint(settings, checkpoint)
+                return MemoryObjectTracker.from_checkpoint(settings, checkpoint)
             case RuntimeKind.ONNX | RuntimeKind.TRITON:
                 from ...backends.sam.memory_tracker.export import ObjectTrackerExportLoader
 

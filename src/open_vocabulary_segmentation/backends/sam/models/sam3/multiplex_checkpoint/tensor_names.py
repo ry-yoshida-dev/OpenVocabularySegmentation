@@ -337,6 +337,10 @@ UNUSED_TENSORS: tuple[str, ...] = (
     "detector.backbone.vision_backbone.trunk.blocks.*.attn.freqs_cis",
     # Point prompts of concepts, which neither transformers nor this package has.
     "detector.geometry_encoder.points_*",
+)
+"""Tensors no model computes with, by name patterns whose ``*`` stands for any text."""
+
+TRACKER_TENSORS: tuple[str, ...] = (
     # Mask prompts and object pointers of tracked objects.
     "tracker.model.interactive_mask_downsample.*",
     "tracker.model.interactive_obj_ptr_proj.*",
@@ -353,4 +357,4 @@ UNUSED_TENSORS: tuple[str, ...] = (
     "tracker.model.sam_mask_decoder.*",
     "tracker.model.transformer.encoder.*",
 )
-"""Tensors left out on purpose, by name patterns whose ``*`` stands for any text."""
+"""Tensors only the video tracker computes with, by the same patterns."""

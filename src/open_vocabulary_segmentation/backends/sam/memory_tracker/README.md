@@ -4,7 +4,7 @@
 
 `ObjectTracker` backed by the `transformers` video predictors with a memory of past frames: SAM 2 / SAM 2.1
 (`Sam2VideoModel`, `sam2_video` checkpoints), the SAM 3 tracker (`Sam3TrackerVideoModel`, loaded from the
-`sam3_video` checkpoint, not that of SAM 3.1) and EdgeTAM (`EdgeTamVideoModel`, `edgetam_video`, driven by the SAM 2
+`sam3_video` checkpoint, not that of SAM 3.1, which has a [tracker of its own](../models/sam3/multiplex_tracker/README.md)) and EdgeTAM (`EdgeTamVideoModel`, `edgetam_video`, driven by the SAM 2
 video processor and session). They share one implementation; calls that pair a processor or model with its own inference
 session dispatch on the pair.
 

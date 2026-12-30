@@ -1,0 +1,23 @@
+SAM Materials are licensed under the SAM License, Copyright (c) Meta Platforms, Inc. and affiliates.
+
+The code in this folder and its subfolders is a derivative work of SAM 3 by Meta
+(https://github.com/facebookresearch/sam3, commit 8a0d491a3db545df8ef4a72893a01dbb5de8a33d), distributed under the terms
+of the SAM License in the file LICENSE next to this notice.
+
+It was written from these files of that repository:
+
+- sam3/model/decoder.py
+- sam3/model/memory.py
+- sam3/model/multiplex_mask_decoder.py
+- sam3/model/multiplex_utils.py
+- sam3/model/position_encoding.py
+- sam3/model/sam3_multiplex_base.py
+- sam3/model/sam3_multiplex_tracking.py
+- sam3/model/video_tracking_multiplex.py
+- sam3/model/video_tracking_multiplex_demo.py
+- sam3/model_builder.py
+- sam3/sam/rope.py
+
+Changes were made: the code was restructured and rewritten for this package, uses modules of Hugging Face transformers
+where they compute the same, leaves out training, detection and concept tracking, and differs in the distribution of
+objects over buckets, the correction of tracked objects and the forgetting of old frames, as README.md describes.
