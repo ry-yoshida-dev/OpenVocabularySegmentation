@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
 ### Added
 
 - Video object tracking with SAM 3.1 through `ObjectTrackerLoader` and the `tracker/sam3/v3_1` preset, offline and
