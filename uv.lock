@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-23T23:17:31.558629Z"
+exclude-newer = "2026-12-24T11:43:21.489641Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -1516,7 +1516,7 @@ wheels = [
 
 [[package]]
 name = "model-downloader"
-version = "0.6.0"
+version = "0.8.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "file-downloader" },
@@ -1524,9 +1524,9 @@ dependencies = [
     { name = "huggingface-hub" },
     { name = "license-kit" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.6.0/model_downloader-0.6.0.tar.gz", hash = "sha256:9c520abaf628375d1efda5eec33b15a06a6f1bf2b10c479a4da9c65e93f85f5c" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.8.0/model_downloader-0.8.0.tar.gz", hash = "sha256:7c895ae901b1202319229cbc65cafbe32acda19e20618d38f864bd6fe17795c5" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.6.0/model_downloader-0.6.0-py3-none-any.whl", hash = "sha256:577775e21d4017270a5fbb3d0829f37e4a5b715898682f2e37b133ce4dcbd3d7" },
+    { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.8.0/model_downloader-0.8.0-py3-none-any.whl", hash = "sha256:a584bd38d8cc6caf96156a1ca6918e91ebc73f11dc763ce574195ce5cd7098f3" },
 ]
 
 [[package]]
