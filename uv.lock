@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-24T11:43:21.489641Z"
+exclude-newer = "2026-12-25T07:15:53.906993Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -243,15 +243,15 @@ wheels = [
 
 [[package]]
 name = "array-utility"
-version = "0.2.0"
+version = "0.3.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
     { name = "numpy" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.2.0/array_utility-0.2.0.tar.gz", hash = "sha256:d2b6f7485d7815b77dcc2817d7d136a08ba2ad5fdf60aa8b5bf81f45bf8182dd" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.3.0/array_utility-0.3.0.tar.gz", hash = "sha256:065da1fa63c8f3cb297bf022fd788740bffc138bcb3585e6e696ee651a864257" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.2.0/array_utility-0.2.0-py3-none-any.whl", hash = "sha256:abe3e8f127a8e5885fa128e10a3fb22a7a900fbbebafbc2af12ce1506e0a1eca" },
+    { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.3.0/array_utility-0.3.0-py3-none-any.whl", hash = "sha256:bbadfba7a810402ff0a49cf2d35795bf395c9b834d37b747e05b049a344e5dcd" },
 ]
 
 [[package]]
@@ -724,7 +724,7 @@ wheels = [
 
 [[package]]
 name = "geometry"
-version = "0.5.0"
+version = "0.5.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -736,9 +736,9 @@ dependencies = [
     { name = "shapely" },
     { name = "units" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.5.0/geometry-0.5.0.tar.gz", hash = "sha256:4d90e9cf220d5c5820dd447e3dd1330454a827ea8b83c35fd509061eb57eaf10" }
+sdist = { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.5.1/geometry-0.5.1.tar.gz", hash = "sha256:20d0e77ecb055b2806b02de5529542d6bbc32e9f9d92f11e9ccb037de06581e9" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.5.0/geometry-0.5.0-py3-none-any.whl", hash = "sha256:15ec24eb0d6bc18d045bbd497cd74192d0c6f1fb4d3f96fb3bd960b59f0bd4fc" },
+    { url = "https://github.com/ry-yoshida-dev/Geometry/releases/download/v0.5.1/geometry-0.5.1-py3-none-any.whl", hash = "sha256:d5bc6a7c054b6c631f430a8ffdb3ed25894dbb2190d4a68cda224f85e5ca0cca" },
 ]
 
 [[package]]
@@ -953,7 +953,7 @@ wheels = [
 
 [[package]]
 name = "handedness-rotation"
-version = "0.1.1"
+version = "0.1.2"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -963,9 +963,9 @@ dependencies = [
     { name = "scipy" },
     { name = "units" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/HandednessRotation/releases/download/v0.1.1/handedness_rotation-0.1.1.tar.gz", hash = "sha256:f14e893ef20646508fe77398d838dd2349e80d0ef77105847707ceaa590c2c9d" }
+sdist = { url = "https://github.com/ry-yoshida-dev/HandednessRotation/releases/download/v0.1.2/handedness_rotation-0.1.2.tar.gz", hash = "sha256:3d70f55e6c7912e842768880b23c038546b4f4148379474837b49932e9223095" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/HandednessRotation/releases/download/v0.1.1/handedness_rotation-0.1.1-py3-none-any.whl", hash = "sha256:0a57cd3b590eeb498eebbe6c81f0cc5cd1ae8a5ef7640e9eac7cb13ea4f73cd8" },
+    { url = "https://github.com/ry-yoshida-dev/HandednessRotation/releases/download/v0.1.2/handedness_rotation-0.1.2-py3-none-any.whl", hash = "sha256:e9df9a4e3638d0d37ebf9aa3283e5a734345177e1d9957ec344b085b90034cba" },
 ]
 
 [[package]]
@@ -1107,7 +1107,7 @@ wheels = [
 
 [[package]]
 name = "image-tools"
-version = "0.3.0"
+version = "0.4.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -1118,9 +1118,9 @@ dependencies = [
     { name = "pillow" },
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.3.0/image_tools-0.3.0.tar.gz", hash = "sha256:feb2846013aa306163f77e6009d6116a1d04205f32b934c3c038e8dd0c98c7e5" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.4.0/image_tools-0.4.0.tar.gz", hash = "sha256:eb6fc080e2e20b3d8448f76ba9224c9c0ab3adaf1ef20216e80dc374820f357e" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.3.0/image_tools-0.3.0-py3-none-any.whl", hash = "sha256:1f88090dd2912155534d7f655a68691a7945ca65d4185f30f4bfbdf8938a7dab" },
+    { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.4.0/image_tools-0.4.0-py3-none-any.whl", hash = "sha256:7ed13e754dab056366e2ed287ab96787eaff4d5b9eff133d7030f97ad23432cb" },
 ]
 
 [[package]]
@@ -1531,14 +1531,14 @@ wheels = [
 
 [[package]]
 name = "model-loader"
-version = "0.2.0"
+version = "0.2.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.2.0/model_loader-0.2.0.tar.gz", hash = "sha256:a3a5a4993f12cebe9a61b3e66d86034a1e8cd7c96e8e904fcb646e588e3dbb33" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.2.1/model_loader-0.2.1.tar.gz", hash = "sha256:34dccdf0916daeb0f8046b1556b51b8e0d1633cc96026428c0b12653b128e252" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.2.0/model_loader-0.2.0-py3-none-any.whl", hash = "sha256:6305165c7a5dea28071482a65612feced1dc7766b553f628d828b7f7edc4bd78" },
+    { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.2.1/model_loader-0.2.1-py3-none-any.whl", hash = "sha256:faaec43de8b4096a1bbf7cc94677ee55645cfe8c255a70e2c5923d50e4cfda71" },
 ]
 
 [package.optional-dependencies]
@@ -2969,15 +2969,15 @@ wheels = [
 
 [[package]]
 name = "rotation"
-version = "0.4.0"
+version = "0.4.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
     { name = "numpy" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/Rotation/releases/download/v0.4.0/rotation-0.4.0.tar.gz", hash = "sha256:bccf0037a9814cefc973babc986b6fa5a92a00f1d8919766f7f357581ab1a333" }
+sdist = { url = "https://github.com/ry-yoshida-dev/Rotation/releases/download/v0.4.1/rotation-0.4.1.tar.gz", hash = "sha256:06b3d31dd2ea57d46064f2b8e2a79ea52194a48a93b6145e80423c5013d5e1bc" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/Rotation/releases/download/v0.4.0/rotation-0.4.0-py3-none-any.whl", hash = "sha256:4b8c46852b3d327acaa7e04d901e4b12ca224fafc1bae3dd01f00957f59fe0a2" },
+    { url = "https://github.com/ry-yoshida-dev/Rotation/releases/download/v0.4.1/rotation-0.4.1-py3-none-any.whl", hash = "sha256:f3d9db7787f7826e0cebbd4daabf02c54454a07bf583ad33b14d6bbf8a8f5e1d" },
 ]
 
 [[package]]
