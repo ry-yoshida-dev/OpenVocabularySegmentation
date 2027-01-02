@@ -7,13 +7,53 @@ the API.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+### Added
+
+- Video object tracking with SAM 3.1 through `ObjectTrackerLoader` and the `tracker/sam3/v3_1` preset, offline and
+  streaming, from points, boxes and masks, with PyTorch only. Objects given by masks on one frame are tracked up to 16 in
+  one pass. SAM 3 stays the default of the `sam3` backend. Concept tracking and the export of the object tracker still
+  refuse SAM 3.1.
+- The `sam31-tracking` extra, which this tracker needs. It installs sam31-tracker, a package under Meta's SAM License;
+  this package stays under the MIT License.
+
+### Changed
+
+- Building the package needs setuptools 77.
+
+## [0.5.0] - 2026-12-31
+
+### Added
+
+- SAM 3.1 (`facebook/sam3.1`): concept segmentation, promptable segmentation and mask generation through the `sam3`
+  backend, with exports and the `v3_1` presets. Meta's checkpoint file is converted in memory while it is loaded; it is a
+  pickle, so the settings need `weights.is_pickle_allowed: true`. Its video tracker is not supported, and both trackers
+  refuse it.
+- `Checkpoint.has_file` and `Checkpoint.load_pickled_tensors`, which scans a pickle before it reads its tensors.
+
+### Changed
+
+- **Breaking:** exports of SAM 3 concept segmentation and concept tracking made before must be made again: their vision
+  part now also returns `cls_token`, and exports without it are refused.
+
+### Fixed
+
+- **Breaking:** SAM 3, SAM 3.1 and SAM 3-LiteText give the scores and masks of Meta's code for text and visual queries,
+  in images and in concept tracking. Prompts without box exemplars lacked the CLS token of the geometry encoder, as they
+  do in `transformers`. Scores of found objects move by about 0.01 to 0.13, so check your thresholds; prompts with box
+  exemplars give the same results as before.
+
+## [0.4.0] - 2026-12-29
+
 ### Added
 
 - `postprocessing.MaskBinarizer` upscales predicted masks to the image and binarizes them a few at a time.
 
 ### Changed
 
-- Needs InferenceEngine 0.8.0, ModelDownloader 0.6.0, ModelLoader 0.2.0, ImageContainer 0.5.1 and ImageTools 0.3.0.
+- Needs OpenVocabularyDetector 0.5.0, InferenceEngine 0.8.0, ModelDownloader 0.6.0, ModelLoader 0.2.0,
+  ImageContainer 0.5.1 and ImageTools 0.3.0.
 - The presets list `fixed_batch_size` of the Core ML settings.
 - **Breaking:** `SegmentationResult` and `MaskGenerationResult` refuse confidences and scores outside `[0, 1]`, which
   they always documented, and `SegmentationResult.from_masks` refuses masks of another height and width than the image
@@ -22,6 +62,9 @@ the API.
 - **Breaking:** `Florence2Engine.detect_regions`, `segment_regions` and `segment_referred` take the image features of the
   new `encode_images` instead of pixel values, and the Florence-2 `EncodedImage` holds them.
 - Florence-2 encodes each image once for all its queries and boxes instead of once per generation.
+- In half precision, Florence-2 polygons no longer depend on how many boxes are generated together, so they can differ
+  from those of 0.3.0.
+- In half precision, SAM 3 instance masks are upscaled in 32 bits, which moves a few pixels at their borders.
 
 ### Fixed
 

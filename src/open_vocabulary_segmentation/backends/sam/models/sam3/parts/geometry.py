@@ -18,7 +18,7 @@ class Sam3GeometryModule(SegmenterModule):
     """
 
     BOX_INPUT_NAMES: ClassVar[tuple[str, ...]] = ("boxes", "box_labels")
-    FEATURE_NAMES: ClassVar[tuple[str, ...]] = Sam3VisionModule.OUTPUT_NAMES[-2:]
+    FEATURE_NAMES: ClassVar[tuple[str, ...]] = Sam3VisionModule.FEATURE_NAMES[-2:]
     OUTPUT_NAMES: ClassVar[tuple[str, ...]] = ("geometry_features", "geometry_mask")
     BOX_AXIS: ClassVar[str] = "boxes"
     PADDING_LABEL: ClassVar[int] = -10

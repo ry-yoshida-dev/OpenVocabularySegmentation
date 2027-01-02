@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from dataclasses import fields, replace
+from functools import partial
 from pathlib import Path
 from typing import cast
 
@@ -12,7 +13,7 @@ from open_vocabulary_detector import Prompt
 from PIL import Image
 from recording_runtime import RecordingRuntime
 from tracking_scenarios import FRAME_COUNT, assert_same_concept_frames, concept_settings_of, noise_frames
-from transformers import Sam3VideoProcessor
+from transformers import Sam3Model, Sam3VideoProcessor
 
 from open_vocabulary_segmentation import (
     ConceptFrame,
@@ -31,6 +32,7 @@ from open_vocabulary_segmentation.backends.sam.models.sam3 import (
 )
 from open_vocabulary_segmentation.backends.sam.models.sam3.parts import (
     Sam3ConceptParts,
+    Sam3GeometryModule,
     Sam3VideoParts,
 )
 from open_vocabulary_segmentation.loading.checkpoint import Checkpoint
@@ -39,14 +41,23 @@ PROMPT: Prompt = Prompt.from_class_names(("car",))
 
 
 def plain_session(checkpoint: Path, frames: list[Image.Image] | None) -> ConceptTrackingSession:
-    """Session of the ``transformers`` video model itself; only the prompt encoder runs the detector as parts."""
+    """
+    Session of the ``transformers`` video model itself; only the prompt encoder runs the detector as parts.
+
+    The detector is given an ignored box, without which it leaves the CLS token of the frame out of the prompt.
+    """
     device_placement: TorchDevicePlacement = TorchDevicePlacement(Device.CPU, Precision.FLOAT32)
     settings: ConceptTrackerSettings = concept_settings_of(checkpoint)
     model, processor = Sam3ConceptTracker.load_model(checkpoint_of(checkpoint))
     device_placement.prepare_model(model)
-    concept: Sam3ConceptParts[ModelRuntime] = Sam3ConceptParts.modules_of(Sam3VideoParts.detector_of(model)).to_runtime(
-        device_placement
+    detector: Sam3Model = Sam3VideoParts.detector_of(model)
+    concept: Sam3ConceptParts[ModelRuntime] = Sam3ConceptParts.modules_of(detector).to_runtime(device_placement)
+    forward: partial[object] = partial(
+        detector.forward,
+        input_boxes=torch.zeros(1, 1, 4),
+        input_boxes_labels=cast(torch.LongTensor, torch.full((1, 1), Sam3GeometryModule.PADDING_LABEL)),
     )
+    vars(detector)["forward"] = forward
     return Sam3ConceptTrackingSession(
         model=model,
         processor=processor,

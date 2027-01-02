@@ -19,6 +19,7 @@ from .....video.concept_tracking import (
     ConceptTrackingSession,
 )
 from .concept_tracking_session import Sam3ConceptTrackingSession
+from .multiplex_checkpoint import MultiplexCheckpoint
 from .parts import Sam3VideoParts
 from .prompt_encoder import PromptEncoder
 
@@ -130,9 +131,10 @@ class Sam3ConceptTracker(ConceptTracker):
         Raises
         ------
         ValueError
-            If the checkpoint is not a ``sam3_video`` checkpoint.
+            If the checkpoint is not a ``sam3_video`` checkpoint, or one of SAM 3.1.
         """
         checkpoint.require_model_type(cls.MODEL_TYPES)
+        MultiplexCheckpoint.refuse(checkpoint, "concept tracking, only for object tracking")
         return (
             checkpoint.load_model(Sam3VideoModel, attn_implementation=attention_implementation),
             checkpoint.load_processor(Sam3VideoProcessor),

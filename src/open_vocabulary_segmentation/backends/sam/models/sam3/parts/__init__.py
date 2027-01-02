@@ -1,3 +1,4 @@
+from .cls_token import ClsTokenEncoder
 from .concept import Sam3ConceptParts
 from .detector import Sam3DetectorModule
 from .detector_adapter import DetectorAdapter
@@ -9,6 +10,7 @@ from .video_vision import Sam3VideoVisionModule
 from .vision import Sam3VisionModule
 
 __all__ = [
+    "ClsTokenEncoder",
     "DetectorAdapter",
     "Sam3ConceptParts",
     "Sam3DetectorModule",

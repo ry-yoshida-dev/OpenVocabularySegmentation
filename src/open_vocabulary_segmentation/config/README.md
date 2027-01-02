@@ -13,12 +13,12 @@ so theirs leaves out `batch_size`.
 | ------ | ------- | -------- | ------- |
 | [sam/](./sam) | `segmenter` | `SegmenterSettings` | SAM `vit_base`, `vit_large`, `vit_huge` + Grounding DINO tiny |
 | [sam2/](./sam2) | `segmenter` | `SegmenterSettings` | SAM 2.1 `hiera_tiny`, `hiera_small`, `hiera_base_plus`, `hiera_large` + Grounding DINO tiny |
-| [sam3/](./sam3) | `segmenter` | `SegmenterSettings` | SAM 3 `original` (gated weights); SAM 3-LiteText `litetext_s0`, `litetext_s1`, `litetext_l` (light MobileCLIP-style text encoders) |
+| [sam3/](./sam3) | `segmenter` | `SegmenterSettings` | SAM 3 `original` and SAM 3.1 `v3_1` (gated weights, SAM 3.1 as a pickle); SAM 3-LiteText `litetext_s0`, `litetext_s1`, `litetext_l` (light MobileCLIP-style text encoders) |
 | [edgetam/](./edgetam) | `segmenter` | `SegmenterSettings` | EdgeTAM `original` + Grounding DINO tiny |
 | [florence2/](./florence2) | `segmenter` | `SegmenterSettings` | `base`, `base_ft`, `large`, `large_ft` |
 | [florence2_referring/](./florence2_referring) | `segmenter` | `SegmenterSettings` | `base`, `base_ft`, `large`, `large_ft` |
 | [promptable/](./promptable) | `promptable_segmenter` | `PromptableSegmenterSettings` | `sam/`, `sam2/`, `sam3/`, `edgetam/`, `florence2/` variants |
-| [tracker/](./tracker) | `object_tracker` | `ObjectTrackerSettings` | `sam2/` SAM 2.1 variants, `sam3/original`, `edgetam/original` |
+| [tracker/](./tracker) | `object_tracker` | `ObjectTrackerSettings` | `sam2/` SAM 2.1 variants, `sam3/original`, `sam3/v3_1`, `edgetam/original` |
 | [concept_tracker/](./concept_tracker) | `concept_tracker` | `ConceptTrackerSettings` | `sam3/original` |
 | [mask_generation/](./mask_generation) | `mask_generator` | `MaskGeneratorSettings` | `sam/`, `sam2/`, `sam3/`, `edgetam/` variants with SAM's (SAM) or SAM 2's (SAM 2, SAM 3, EdgeTAM) defaults |
 
@@ -30,6 +30,7 @@ checkpoint with ONNX Runtime or Triton, export it (box-prompted segmenters expor
 `execution.runtime` and point `weights.name` at the export directory.
 A checkpoint the package declares is named without its Hub owner and is pinned and verified; `license`, `revision` and
 `is_pickle_allowed` are for others.
+SAM 3.1 has no concept tracker preset, since only its object tracker is supported.
 A preset is a starting point to copy into an application config.
 
 ## Examples

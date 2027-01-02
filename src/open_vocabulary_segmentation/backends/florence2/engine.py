@@ -1,4 +1,4 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import ClassVar, Self, cast
 
@@ -6,7 +6,7 @@ import torch
 from array_type import BoolArray
 from image_tools import ImageSize
 from inference_engine import HostUploader, RuntimeSettings, TorchDevicePlacement
-from open_vocabulary_detector.backends.florence2 import LocationParser, TaskTextWriter
+from open_vocabulary_detector.backends.florence2 import LocationParser, TaskTextWriter, TokenGenerator
 from PIL import Image
 from transformers import BatchEncoding, BatchFeature, Florence2ForConditionalGeneration, Florence2Processor
 from transformers.modeling_outputs import BaseModelOutput, BaseModelOutputWithPooling
@@ -245,14 +245,11 @@ class Florence2Engine:
         encoding: BatchEncoding = self.processor.tokenizer(
             list(task_texts), add_special_tokens=False, padding=True, return_tensors="pt"
         )
-        self._check_tokens(encoding["input_ids"], int(image_features.shape[1]), task_texts)
+        self._check_length(encoding["input_ids"], task_texts)
         input_ids: torch.Tensor = self.device_placement.to_device(encoding["input_ids"])
         attention_mask: torch.Tensor = self.device_placement.to_device(encoding["attention_mask"])
-        generate: Callable[..., torch.Tensor] = cast(
-            Callable[..., torch.Tensor], cast(torch.nn.Module, self.model).generate
-        )
         with torch.inference_mode():
-            generated_ids: torch.Tensor = generate(
+            generated_ids: torch.Tensor = cast(TokenGenerator, self.model).generate(
                 input_ids=input_ids,
                 attention_mask=attention_mask,
                 encoder_outputs=self._encode_tasks(input_ids, attention_mask, image_features),
@@ -263,18 +260,13 @@ class Florence2Engine:
         generated_texts: list[str] = self.processor.tokenizer.batch_decode(generated_ids, skip_special_tokens=False)
         return generated_texts
 
-    def _check_tokens(self, input_ids: torch.Tensor, image_token_count: int, task_texts: Sequence[str]) -> None:
-        # The model itself fails with errors about tensor indices and shapes that do not name the text.
+    def _check_length(self, input_ids: torch.Tensor, task_texts: Sequence[str]) -> None:
+        # The model itself fails with an error about tensor indices that does not name the text.
         position_count: int = int(self.model.config.get_text_config().max_position_embeddings)
         if input_ids.shape[1] > position_count:
             raise ValueError(
                 f"Florence-2 reads at most {position_count} tokens of image and text. got {input_ids.shape[1]} for "
                 + f"{max(task_texts, key=len)!r}"
-            )
-        placeholder_counts: torch.Tensor = (input_ids == self.model.config.image_token_id).sum(dim=1)
-        if not bool((placeholder_counts == image_token_count).all()):
-            raise ValueError(
-                f"a text must not contain the image token {self.processor.image_token!r}. got {list(task_texts)}"
             )
 
     def _encode_tasks(

@@ -3,11 +3,12 @@
 ## Overview
 
 SAM 3 concept segmentation as four parts, run by PyTorch or exported to ONNX: the PyTorch modules wrapping the
-`transformers` detector are the parts exported. Together they compute `Sam3Model.forward` (and
-`Sam3LiteTextModel.forward`) exactly.
+`transformers` detector are the parts exported. Together they compute what Meta's code does: `Sam3Model.forward` (and
+`Sam3LiteTextModel.forward`), except that a prompt without boxes on the image also reads the CLS token of its geometry.
 
-- **Vision**: `pixel_values` of a mini-batch in, the three FPN levels the detector reads and the position encoding of
-  the last one out.
+- **Vision**: `pixel_values` of a mini-batch in, the three FPN levels the detector reads (all of SAM 3.1, all but the
+  last of SAM 3), the position encoding of the last one and the CLS token the geometry encoder gives each image without
+  boxes out. The token depends on the image alone, so it is encoded here once for all queries.
 - **Text**: token ids and attention masks in, the text features projected to the detector width out.
 - **Geometry**: the normalized CXCYWH boxes of one image with their labels, and the last FPN level of that image in,
   one token per box followed by the CLS token out. The batch is one image, since `roi_align` pools from a list of
@@ -29,10 +30,11 @@ detections and tracks.
 | --------- | ----------- |
 | [concept.py](./concept.py) | `Sam3ConceptParts`: the four parts of concept segmentation, as PyTorch modules or run by any `ModelRuntime`. |
 | [video.py](./video.py) | `Sam3VideoParts`: the concept and tracker parts of SAM 3 video, as PyTorch modules or run by any `ModelRuntime`, and their installation in the model. |
-| [vision.py](./vision.py) | `Sam3VisionModule`: the vision encoder. |
+| [vision.py](./vision.py) | `Sam3VisionModule`: the vision encoder, with the CLS token of each image. |
+| [cls_token.py](./cls_token.py) | `ClsTokenEncoder`: the token the geometry encoder gives an image without boxes. |
 | [text.py](./text.py) | `Sam3TextModule`: the text encoder and its projection. |
 | [geometry.py](./geometry.py) | `Sam3GeometryModule`: the geometry encoder of the boxes of one image. |
 | [detector.py](./detector.py) | `Sam3DetectorModule`: DETR encoder and decoder, scoring and mask decoder on prompt rows. |
 | [video_vision.py](./video_vision.py) | `Sam3VideoVisionModule`: the vision encoder of SAM 3 video, giving the detector and tracker features of a frame. |
-| [detector_adapter.py](./detector_adapter.py) | `DetectorAdapter`: runs the vision and detector parts in place of the detector of the video model. |
+| [detector_adapter.py](./detector_adapter.py) | `DetectorAdapter`: runs the vision and detector parts in place of the detector of the video model, ending each prompt with the CLS token of the frame. |
 | [tracker_features_adapter.py](./tracker_features_adapter.py) | `TrackerFeaturesAdapter`: gives the tracker features of a frame from the video vision part. |

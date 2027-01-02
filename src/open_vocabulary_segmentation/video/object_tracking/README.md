@@ -9,7 +9,7 @@ already tracked condition later propagations.
 
 - **Offline** (`ObjectTracker.start_session(frames)`): prompt objects on any frames with `prompt_objects`, then
   `propagate` forward, backward or bidirectionally from a start frame. Frames are preprocessed and stored on the CPU
-  unless `is_frame_storage_on_device`, and per-frame outputs are kept on the CPU unless `is_tracking_state_on_device`,
+  unless `is_frame_storage_on_device` (SAM 3.1 keeps the images and preprocesses each when it is tracked), and per-frame outputs are kept on the CPU unless `is_tracking_state_on_device`,
   so long videos fit in GPU memory.
 - **Streaming** (`ObjectTracker.start_stream()`): `track_next(frame, prompts)` segments each new frame and takes the
   prompts drawn on it; frames before the first object are stored without inference. Only the memory the model reads
@@ -21,6 +21,10 @@ Each `TrackedFrame` holds the mask and the presence probability of every object;
 each frame attends to. With `runtime: onnx` or `runtime: triton` in `execution`, `weights.name` is an export directory
 written by [`ObjectTrackerOnnxExporter`](../../backends/sam/memory_tracker/export/onnx/README.md) for that runtime, and the
 tracker runs the exported parts.
+
+The `sam3` backend tracks with SAM 3 or with [SAM 3.1](../../backends/sam/models/sam3/multiplex_tracker/README.md),
+whichever `weights` names. SAM 3 takes one pass per object; SAM 3.1 tracks up to 16 objects given by masks in one, needs
+the `sam31-tracking` extra and runs with PyTorch only.
 
 ## Components
 

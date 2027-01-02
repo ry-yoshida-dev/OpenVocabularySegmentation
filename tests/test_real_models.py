@@ -44,6 +44,7 @@ from open_vocabulary_segmentation import (
     load_segmenter,
 )
 from open_vocabulary_segmentation.backends.sam.models.sam3 import Sam3Segmenter
+from open_vocabulary_segmentation.backends.sam.models.sam3.multiplex_checkpoint import MultiplexCheckpoint
 
 pytestmark = pytest.mark.slow
 
@@ -51,6 +52,11 @@ IMAGE_WIDTH: int = 320
 IMAGE_HEIGHT: int = 240
 CIRCLE_XYXY: tuple[int, int, int, int] = (90, 50, 230, 190)
 GATED_SAM3_WEIGHTS: str = "facebook/sam3"
+GATED_SAM31_WEIGHTS: str = "facebook/sam3.1"
+GATED_WEIGHTS: dict[str, str] = {
+    GATED_SAM3_WEIGHTS: "config.json",
+    GATED_SAM31_WEIGHTS: MultiplexCheckpoint.WEIGHTS_FILE,
+}
 SAM3_LITE_TEXT_WEIGHTS: str = "vil-uob/sam3-litetext-s0"
 EDGETAM_WEIGHTS: str = "yonigozlan/EdgeTAM-hf"
 FLORENCE2_WEIGHTS: str = "florence-community/Florence-2-base"
@@ -62,10 +68,14 @@ FLORENCE2_BACKENDS: frozenset[SegmenterBackend] = frozenset(
 
 
 def skip_if_gated(weights_name: str) -> None:
-    if weights_name == GATED_SAM3_WEIGHTS and not isinstance(
-        try_to_load_from_cache(GATED_SAM3_WEIGHTS, "config.json"), str
-    ):
-        pytest.skip(f"{GATED_SAM3_WEIGHTS} is gated; download it once after `hf auth login`.")
+    file_name: str | None = GATED_WEIGHTS.get(weights_name)
+    if file_name is not None and not isinstance(try_to_load_from_cache(weights_name, file_name), str):
+        pytest.skip(f"{weights_name} is gated; download it once after `hf auth login`.")
+
+
+def weights_of(name: str) -> WeightsSettings:
+    # SAM 3.1 is published as a pickle.
+    return WeightsSettings(name=name, is_pickle_allowed=name == GATED_SAM31_WEIGHTS)
 
 
 def build_circle_image() -> Image.Image:
@@ -110,7 +120,7 @@ def build_grounding_dino_settings() -> DetectorSettings:
 def build_settings(backend: SegmenterBackend, weights_name: str) -> SegmenterSettings:
     return SegmenterSettings(
         backend=backend,
-        weights=WeightsSettings(name=weights_name),
+        weights=weights_of(weights_name),
         thresholds=DetectionThresholds(confidence_threshold=0.3, nms_iou_threshold=0.5),
         box_detector=build_grounding_dino_settings() if backend.is_box_prompted else None,
         execution=RuntimeSettings(device=Device.CPU, batch_size=2),
@@ -123,6 +133,7 @@ def build_settings(backend: SegmenterBackend, weights_name: str) -> SegmenterSet
         (SegmenterBackend.SAM, "facebook/sam-vit-base"),
         (SegmenterBackend.SAM2, "facebook/sam2.1-hiera-tiny"),
         (SegmenterBackend.SAM3, GATED_SAM3_WEIGHTS),
+        (SegmenterBackend.SAM3, GATED_SAM31_WEIGHTS),
         (SegmenterBackend.SAM3, SAM3_LITE_TEXT_WEIGHTS),
         (SegmenterBackend.EDGETAM, EDGETAM_WEIGHTS),
         (SegmenterBackend.FLORENCE2, FLORENCE2_WEIGHTS),
@@ -151,6 +162,7 @@ def test_real_model_segments_a_circle(backend: SegmenterBackend, weights_name: s
         (PromptableBackend.SAM, "facebook/sam-vit-base"),
         (PromptableBackend.SAM2, "facebook/sam2.1-hiera-tiny"),
         (PromptableBackend.SAM3, GATED_SAM3_WEIGHTS),
+        (PromptableBackend.SAM3, GATED_SAM31_WEIGHTS),
         (PromptableBackend.EDGETAM, EDGETAM_WEIGHTS),
     ],
 )
@@ -158,7 +170,7 @@ def test_promptable_model_segments_points_boxes_and_refinements(backend: Prompta
     skip_if_gated(weights_name)
     segmenter: PromptableSegmenter = load_promptable_segmenter(
         PromptableSegmenterSettings(
-            backend=backend, weights=WeightsSettings(name=weights_name), execution=RuntimeSettings(device=Device.CPU)
+            backend=backend, weights=weights_of(weights_name), execution=RuntimeSettings(device=Device.CPU)
         )
     )
     encoding = segmenter.encode(build_circle_image())
@@ -183,6 +195,7 @@ def test_promptable_model_segments_points_boxes_and_refinements(backend: Prompta
         (PromptableBackend.SAM, "facebook/sam-vit-base", False),
         (PromptableBackend.SAM2, "facebook/sam2.1-hiera-tiny", True),
         (PromptableBackend.SAM3, GATED_SAM3_WEIGHTS, True),
+        (PromptableBackend.SAM3, GATED_SAM31_WEIGHTS, True),
         (PromptableBackend.EDGETAM, EDGETAM_WEIGHTS, True),
     ],
 )
@@ -192,7 +205,7 @@ def test_appearance_finds_the_reference_object_on_another_image(
     skip_if_gated(weights_name)
     segmenter: PromptableSegmenter = load_promptable_segmenter(
         PromptableSegmenterSettings(
-            backend=backend, weights=WeightsSettings(name=weights_name), execution=RuntimeSettings(device=Device.CPU)
+            backend=backend, weights=weights_of(weights_name), execution=RuntimeSettings(device=Device.CPU)
         )
     )
     appearance: ObjectAppearance = segmenter.learn_appearance(build_circle_image(), BinaryImage(value=circle_mask()))
@@ -244,6 +257,7 @@ def test_automatic_mask_generation_finds_the_circle() -> None:
     [
         (ObjectTrackerBackend.SAM2, "facebook/sam2.1-hiera-tiny"),
         (ObjectTrackerBackend.SAM3, GATED_SAM3_WEIGHTS),
+        (ObjectTrackerBackend.SAM3, GATED_SAM31_WEIGHTS),
         (ObjectTrackerBackend.EDGETAM, EDGETAM_WEIGHTS),
     ],
 )
@@ -251,7 +265,7 @@ def test_object_tracker_follows_a_moving_circle(backend: ObjectTrackerBackend, w
     skip_if_gated(weights_name)
     tracker = ObjectTrackerLoader.load(
         ObjectTrackerSettings(
-            backend=backend, weights=WeightsSettings(name=weights_name), execution=RuntimeSettings(device=Device.CPU)
+            backend=backend, weights=weights_of(weights_name), execution=RuntimeSettings(device=Device.CPU)
         )
     )
     frames: list[Image.Image] = build_moving_frames(4)
@@ -308,9 +322,10 @@ def test_concept_tracker_keeps_identities() -> None:
     assert removed_tracks
 
 
-def test_sam3_exemplars_and_semantics() -> None:
-    skip_if_gated(GATED_SAM3_WEIGHTS)
-    segmenter: OpenVocabularySegmenter = load_segmenter(build_settings(SegmenterBackend.SAM3, GATED_SAM3_WEIGHTS))
+@pytest.mark.parametrize("weights_name", [GATED_SAM3_WEIGHTS, GATED_SAM31_WEIGHTS])
+def test_sam3_exemplars_and_semantics(weights_name: str) -> None:
+    skip_if_gated(weights_name)
+    segmenter: OpenVocabularySegmenter = load_segmenter(build_settings(SegmenterBackend.SAM3, weights_name))
     assert isinstance(segmenter, Sam3Segmenter)
     image: Image.Image = Image.new("RGB", (IMAGE_WIDTH, IMAGE_HEIGHT), (255, 255, 255))
     drawing: ImageDraw.ImageDraw = ImageDraw.Draw(image)

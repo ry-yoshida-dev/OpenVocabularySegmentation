@@ -1,3 +1,4 @@
+import dataclasses
 import sys
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -7,6 +8,7 @@ import numpy as np
 import pytest
 import torch
 from array_type import FloatArray
+from conftest import DECODER_HIDDEN_SIZE, randomized, sam3_vision_config
 from geometry import Box2DFormat, Boxes2D
 from inference_engine import Device, ModelRuntime, Precision, RuntimeSettings, TorchDevicePlacement
 from local_checkpoint import checkpoint_of
@@ -14,7 +16,7 @@ from model_downloader import WeightsSettings
 from PIL import Image
 from recording_runtime import RecordingRuntime
 from torch.nn.utils.rnn import pad_sequence
-from transformers import BatchEncoding, Sam3Model, Sam3Processor
+from transformers import BatchEncoding, Sam3LiteTextConfig, Sam3LiteTextModel, Sam3Model, Sam3Processor
 
 from open_vocabulary_segmentation import (
     BoxExemplars,
@@ -35,6 +37,7 @@ from open_vocabulary_segmentation.backends.sam.models.sam3 import (
     Sam3Segmenter,
 )
 from open_vocabulary_segmentation.backends.sam.models.sam3.parts import (
+    ClsTokenEncoder,
     Sam3ConceptParts,
     Sam3DetectorModule,
     Sam3GeometryModule,
@@ -42,8 +45,8 @@ from open_vocabulary_segmentation.backends.sam.models.sam3.parts import (
 from open_vocabulary_segmentation.loading.checkpoint import Checkpoint
 
 TOLERANCE: float = 1e-5
-# Exemplars are encoded one image at a time and padded, while the reference encodes them as one batch: the two
-# sum in a different order, so float32 rounding may differ slightly more on some BLAS builds.
+# The reference encodes exemplars as one batch and has a masked-out token for images without them, while the parts encode
+# one image at a time and pad: the two sum in a different order, so float32 rounding differs slightly more.
 PADDED_TOLERANCE: float = 1e-4
 IMAGE_SIZES: tuple[tuple[int, int], ...] = ((40, 30), (30, 50), (36, 36))
 
@@ -117,11 +120,101 @@ def padded_box_inputs(
     return boxes, labels
 
 
+def no_box_inputs(count: int) -> dict[str, torch.Tensor]:
+    """
+    One ignored box per image, the only way ``Sam3Model.forward`` runs its geometry encoder without boxes; its token is
+    masked out, so the prompt gets the CLS token as in Meta's code.
+    """
+    return {
+        "input_boxes": torch.zeros(count, 1, 4),
+        "input_boxes_labels": torch.full((count, 1), Sam3GeometryModule.PADDING_LABEL),
+    }
+
+
 def assert_same_outputs(outputs: Mapping[str, torch.Tensor], expected: object, tolerance: float = TOLERANCE) -> None:
     for name in Sam3DetectorModule.OUTPUT_NAMES:
         reference: object = getattr(expected, name)
         assert isinstance(reference, torch.Tensor)
         torch.testing.assert_close(outputs[name], reference, atol=tolerance, rtol=tolerance)
+
+
+def tiny_lite_text_model() -> Sam3LiteTextModel:
+    """SAM 3-LiteText with the tiny vision and geometry encoders of the other tests."""
+    layers: dict[str, object] = {
+        "hidden_size": DECODER_HIDDEN_SIZE,
+        "num_attention_heads": 2,
+        "intermediate_size": 64,
+        "num_layers": 1,
+    }
+    text_config: dict[str, object] = {
+        "vocab_size": 8,
+        "hidden_size": 32,
+        "intermediate_size": 64,
+        "num_hidden_layers": 1,
+        "num_attention_heads": 2,
+        "projection_dim": 32,
+    }
+    config: Sam3LiteTextConfig = Sam3LiteTextConfig.from_dict(
+        {
+            "vision_config": sam3_vision_config(),
+            "text_config": text_config,
+            "geometry_encoder_config": layers,
+            "detr_encoder_config": layers,
+            "detr_decoder_config": {**layers, "num_queries": 8},
+            "mask_decoder_config": {"hidden_size": DECODER_HIDDEN_SIZE, "num_attention_heads": 2},
+        }
+    )
+    return randomized(Sam3LiteTextModel(config))
+
+
+@pytest.mark.parametrize("is_lite_text", [False, True])
+def test_the_cls_token_is_that_of_the_geometry_encoder_without_boxes(model: Sam3Model, is_lite_text: bool) -> None:
+    detector: Sam3Model | Sam3LiteTextModel = tiny_lite_text_model() if is_lite_text else model
+    detector.train(False)
+    image_count: int = 2
+    generator: torch.Generator = torch.Generator().manual_seed(0)
+    features, positions = torch.randn((2, image_count, DECODER_HIDDEN_SIZE, 4, 4), generator=generator).unbind()
+    with torch.inference_mode():
+        tokens: torch.Tensor = ClsTokenEncoder(detector)(features, positions)
+        expected = detector.geometry_encoder(
+            box_embeddings=torch.zeros(image_count, 0, 4),
+            box_mask=torch.zeros(image_count, 0, dtype=torch.bool),
+            box_labels=torch.zeros(image_count, 0, dtype=torch.long),
+            img_feats=(features,),
+            img_pos_embeds=(positions,),
+        )
+    assert tuple(tokens.shape) == (image_count, 1, DECODER_HIDDEN_SIZE)
+    torch.testing.assert_close(tokens, expected.last_hidden_state, atol=TOLERANCE, rtol=TOLERANCE)
+    assert not torch.allclose(tokens[0], tokens[1])
+
+
+def test_every_prompt_row_ends_with_the_geometry_of_its_image(
+    recorded: tuple[Sam3Segmenter, RecordingRuntime],
+) -> None:
+    segmenter, detector = recorded
+    images: list[Image.Image] = [noise_image(size, seed) for seed, size in enumerate(IMAGE_SIZES[:2])]
+    reference: VisualReference = VisualReference(image=images[0], boxes=xyxy([[4.0, 6.0, 30.0, 24.0]]))
+    prompt: Prompt = Prompt({"car": (TextQuery("car"), VisualQuery((reference,)))})
+    segmenter.segment_images(images, prompt)
+    features: dict[str, torch.Tensor] = PromptEncoder(segmenter.parts, segmenter.processor).encode_images(images)
+    assert len(detector.calls) == 2
+    reference_token_count: int = 2
+    text_token_counts: list[int] = [
+        int(text_inputs(segmenter.processor, text, 1)["attention_mask"].sum())
+        for text in ("car", PromptEncoder.VISUAL_TEXT)
+    ]
+    for (inputs, _), geometry_count, text_count in zip(
+        detector.calls, (0, reference_token_count), text_token_counts, strict=True
+    ):
+        assert inputs["prompt_mask"].sum(dim=1).tolist() == [text_count + geometry_count + 1] * len(images)
+        assert inputs["prompt_mask"][:, -1].tolist() == [1] * len(images)
+        torch.testing.assert_close(inputs["prompt_features"][:, -1:], features["cls_token"])
+
+
+def test_a_vision_part_without_the_cls_token_is_refused(recorded: tuple[Sam3Segmenter, RecordingRuntime]) -> None:
+    segmenter, _ = recorded
+    with pytest.raises(ValueError, match="must return cls_token; export the checkpoint again"):
+        dataclasses.replace(segmenter.parts, vision=segmenter.parts.text)
 
 
 def test_text_queries_match_the_model_forward(
@@ -137,9 +230,12 @@ def test_text_queries_match_the_model_forward(
         tokens: BatchEncoding = text_inputs(processor, text, len(images))
         with torch.inference_mode():
             expected: object = model(
-                pixel_values=pixel_values, input_ids=tokens["input_ids"], attention_mask=tokens["attention_mask"]
+                pixel_values=pixel_values,
+                input_ids=tokens["input_ids"],
+                attention_mask=tokens["attention_mask"],
+                **no_box_inputs(len(images)),
             )
-        assert_same_outputs(outputs, expected)
+        assert_same_outputs(outputs, expected, PADDED_TOLERANCE)
 
 
 def test_exemplars_of_several_images_match_the_padded_model_forward(
@@ -165,6 +261,7 @@ def test_exemplars_of_several_images_match_the_padded_model_forward(
             pixel_values=pixel_values[2:],
             input_ids=plain_tokens["input_ids"],
             attention_mask=plain_tokens["attention_mask"],
+            **no_box_inputs(1),
         )
         expected_exemplars: object = model(
             pixel_values=pixel_values[:2],
@@ -173,7 +270,7 @@ def test_exemplars_of_several_images_match_the_padded_model_forward(
             input_boxes=boxes,
             input_boxes_labels=labels,
         )
-    assert_same_outputs(plain_outputs, expected_plain)
+    assert_same_outputs(plain_outputs, expected_plain, PADDED_TOLERANCE)
     assert exemplar_inputs["prompt_mask"].sum(dim=1).tolist() == [
         int(exemplar_tokens["attention_mask"][0].sum()) + 3 + 1,
         int(exemplar_tokens["attention_mask"][0].sum()) + 1 + 1,
@@ -220,9 +317,13 @@ def test_instances_are_those_of_the_transformers_post_processing(
         outputs = model(
             pixel_values=processor.image_processor(images=[image], return_tensors="pt")["pixel_values"],
             **text_inputs(processor, "a", 1),
+            **no_box_inputs(1),
         )
     scores: torch.Tensor = outputs.pred_logits.sigmoid() * outputs.presence_logits.sigmoid()
-    threshold: float = float(scores.median())
+    # In the widest gap between two scores, so that rounding moves none of them across the threshold.
+    ordered: torch.Tensor = scores.flatten().sort().values
+    gap: int = int(ordered.diff().argmax())
+    threshold: float = float(ordered[gap : gap + 2].mean())
     expected = processor.post_process_instance_segmentation(outputs, threshold=threshold, target_sizes=[(70, 90)])[0]
     segmenter: Sam3Segmenter = Sam3Segmenter.from_checkpoint(
         SegmenterSettings(

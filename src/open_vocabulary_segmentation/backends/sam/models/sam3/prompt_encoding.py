@@ -16,7 +16,7 @@ class PromptEncoding:
 
     SAM 3 encodes a query independently of the segmented image, so the encoders run once per prompt instead of once
     per query and image. A row holds the text tokens of a query, followed by the geometry tokens of its reference
-    boxes for a visual query.
+    boxes for a visual query; the geometry of the segmented image is put after it for the detector.
 
     Attributes
     ----------

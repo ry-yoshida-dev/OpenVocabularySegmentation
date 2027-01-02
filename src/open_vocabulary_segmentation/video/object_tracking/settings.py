@@ -25,7 +25,8 @@ class ObjectTrackerSettings:
         GPU, but a preprocessed frame takes about 12 MB, so long videos are kept on the CPU by default.
     is_tracking_state_on_device : bool
         Whether the per-frame outputs and memories of an offline session stay on the model device; faster on a GPU,
-        but they take about 6 MB per object and frame, so they are kept on the CPU by default.
+        but they take about 6 MB per object and frame (with SAM 3.1, 5 MB per frame and 3 MB per group of up to 16
+        objects), so they are kept on the CPU by default.
     stream_conditioning_frame_limit : int
         Maximum number of prompted frames per object a stream keeps in its memory: the first one and the latest
         ones, so re-prompting a stream again and again keeps its footprint bounded.

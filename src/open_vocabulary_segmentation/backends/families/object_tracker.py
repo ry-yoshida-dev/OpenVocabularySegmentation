@@ -12,7 +12,8 @@ class ObjectTrackerBackend(StrEnum):
     SAM2 : str
         SAM 2 and SAM 2.1 video predictor through Hugging Face ``transformers`` (``Sam2VideoModel``).
     SAM3 : str
-        SAM 3 tracker through Hugging Face ``transformers`` (``Sam3TrackerVideoModel``).
+        SAM 3 tracker through Hugging Face ``transformers`` (``Sam3TrackerVideoModel``), and the tracker of SAM 3.1,
+        which needs the ``sam31-tracking`` extra and runs with PyTorch only.
     EDGETAM : str
         EdgeTAM video predictor through Hugging Face ``transformers`` (``EdgeTamVideoModel``): SAM 2 with a light
         image encoder and a spatial perceiver over its memory; needs the ``timm`` package.

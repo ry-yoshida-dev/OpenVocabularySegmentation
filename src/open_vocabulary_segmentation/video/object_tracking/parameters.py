@@ -7,7 +7,9 @@ class ObjectTrackingParameters:
     Overrides of the mask head and memory selection of a video object tracker; ``None`` keeps the value of the
     checkpoint.
 
-    Defaults in brackets are those of SAM 2.1 and EdgeTAM, then of the SAM 3 tracker where they differ.
+    Defaults in brackets are those of SAM 2.1 and EdgeTAM, then of the SAM 3 tracker where they differ;
+    those of SAM 3.1 are those of the SAM 3 tracker. SAM 3.1 has no single-mask head for tracked frames, so it refuses
+    values that ask for one.
 
     The three-mask head resolves ambiguous prompts by keeping the candidate with the highest predicted IoU. It is used
     on a frame when it is enabled, the object is prompted on a frame it was not tracked on yet or
